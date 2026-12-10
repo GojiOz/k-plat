@@ -3,6 +3,12 @@ using System.Numerics;
 namespace KPlat.Engine;
 
 public static class CombatValidation {
+  public static void ActorTraversal(string id, ActorSpec spec, TraversalSettings? traversal) {
+    if (traversal is { GravityStartsUp: true } or { GravityZones: true })
+      Require(spec.Behavior != "airborne" && spec.Phases?.Any(p => p.Behavior == "airborne") != true,
+        $"{id}: scripted airborne AI cannot use a gravity zone or inverted spawn.");
+  }
+
   public static void Catalog(CombatCatalog catalog) {
     Require(catalog.Actors is not null && catalog.Moves is not null && catalog.Projectiles is not null,
       "Catalog requires actors, moves and projectiles.");

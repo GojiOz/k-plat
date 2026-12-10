@@ -1,0 +1,54 @@
+{
+  "points": [
+    {
+      "id": "pull-ledge",
+      "x": 665,
+      "y": 615,
+      "mode": "pull"
+    },
+    {
+      "id": "blocked-decoy",
+      "x": 325,
+      "y": 510
+    },
+    {
+      "id": "pit-swing",
+      "x": 1460,
+      "y": 432,
+      "mode": "swing"
+    },
+    {
+      "id": "pit-exit",
+      "x": 1840,
+      "y": 520
+    },
+    {
+      "id": "shuttle-anchor",
+      "x": 68,
+      "y": 46,
+      "platform": "moving-anchor"
+    },
+    {
+      "id": "gate-anchor",
+      "x": 3000,
+      "y": 593
+    },
+    {
+      "id": "hazard-anchor",
+      "x": 8040,
+      "y": 635
+    }
+  ],
+  "zones": [
+    {
+      "id": "return-up",
+      "area": {
+        "x": 5390,
+        "y": 490,
+        "width": 500,
+        "height": 478
+      },
+      "up": true
+    }
+  ]
+}

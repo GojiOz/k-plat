@@ -4,7 +4,7 @@ using KPlat.Engine;
 namespace KPlat.Sandbox;
 
 internal static class Course {
-  public static IReadOnlyList<string> Ids { get; } = ["course", "practice", "combat-hp", "combat-arcade", "environment", "physical", "traversal"];
+  public static IReadOnlyList<string> Ids { get; } = ["course", "practice", "combat-hp", "combat-arcade", "environment", "physical", "traversal", "exotic"];
   public static IReadOnlyList<(int X, int Y, string Text)> Signs { get; } = [
     (128, 1380, "01   WALK / RUN / STOP"),
     (930, 1260, "02   LOW CEILING / SHORT JUMP"),
@@ -17,6 +17,7 @@ internal static class Course {
   ];
 
   public static SceneDefinition Build(string id, CombatCourse? combat = null, EnvironmentDefinition? environment = null) {
+    if (id == "exotic") return ExoticLayout.Build(combat);
     if (id == "traversal") return TraversalLayout.Build(combat);
     if (id == "physical") return PhysicalLayout.Build(combat);
     if (id == "environment") return EnvironmentLayout.Build(id, combat, environment);

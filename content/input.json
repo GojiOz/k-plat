@@ -2,7 +2,7 @@
   "keyboard": {
     "Left": ["A", "Left"], "Right": ["D", "Right"], "Up": ["W", "Up"],
     "Down": ["S", "Down"], "Jump": ["K", "Space"], "Run": ["LeftShift", "RightShift"],
-    "Primary": ["J"], "Secondary": ["I"], "Special": ["U"], "Dash": ["O"], "Traversal": ["Q"], "Interact": ["E"], "Grab": ["L"],
+    "Primary": ["J"], "Secondary": ["I"], "Special": ["U"], "Dash": ["O"], "Traversal": ["Q"], "Grapple": ["R"], "GravityFlip": ["T"], "Interact": ["E"], "Grab": ["L"],
     "Pause": ["Tab"], "Debug": ["F1"], "Reset": ["F2"], "Fullscreen": ["F11"],
     "Scene": ["F3"], "Profile": ["F4"]
   },
@@ -10,7 +10,7 @@
     "Left": ["LeftFaceLeft"], "Right": ["LeftFaceRight"], "Up": ["LeftFaceUp"],
     "Down": ["LeftFaceDown"], "Jump": ["RightFaceDown"],
     "Primary": ["RightFaceLeft"], "Secondary": ["RightFaceUp"], "Context": ["RightFaceRight"], "Pause": ["MiddleRight"],
-    "Dash": ["RightTrigger1"], "Traversal": ["LeftTrigger1"]
+    "Dash": ["RightTrigger1"], "Traversal": ["LeftTrigger1"], "Grapple": ["LeftThumb"], "GravityFlip": ["RightThumb"]
   },
   "axes": {
     "Left": ["LeftX-"], "Right": ["LeftX+"], "Up": ["LeftY-"], "Down": ["LeftY+"],

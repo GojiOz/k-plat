@@ -1,0 +1,24 @@
+{
+  "id": "exotic:lab",
+  "name": "Exotic Lab",
+  "actor": "sandbox:hybrid",
+  "movement": {},
+  "combatOnly": true,
+  "traversalOnly": true,
+  "exoticOnly": true,
+  "traversal": {
+    "grappleSwing": true,
+    "grappleNeutralUp": true,
+    "grappleAttack": true,
+    "grappleRange": 900,
+    "ropeMax": 900,
+    "grappleUses": 3,
+    "grapplePull": true,
+    "pullStop": 65,
+    "gravityFlip": true,
+    "gravityZones": true,
+    "surfaceCrawl": true,
+    "crawlAttack": true,
+    "surfaceReach": 28
+  }
+}

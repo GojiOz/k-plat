@@ -4,7 +4,9 @@ namespace KPlat.Engine;
 
 public sealed class Locomotion(TraversalSettings settings) {
   public TraversalSettings Settings { get; } = settings;
-  public string Mode { get; private set; } = "normal";
+  public ExoticMotion Exotic { get; } = new(settings);
+  public string Mode { get => Exotic.Mode ?? mode; private set => mode = value; }
+  private string mode = "normal";
   public TraversalRegion? Region { get; private set; }
   public int Jumps { get; private set; }
   public int Dashes { get; private set; }
@@ -19,6 +21,8 @@ public sealed class Locomotion(TraversalSettings settings) {
   public bool SlamStep { get; private set; }
   public Shape? SlamLanding { get; private set; }
   public bool AllowsAttack => Mode switch {
+    "pull" or "swing" => Settings.GrappleAttack,
+    "surfaceCrawl" => Settings.CrawlAttack,
     "climb" => Settings.ClimbAttack,
     "swim" => Settings.SwimAttack,
     "hang" or "mantle" or "slam" or "slamRecovery" => false,
@@ -39,6 +43,7 @@ public sealed class Locomotion(TraversalSettings settings) {
   public void CancelInput() => ChargeTicks = 0;
 
   internal void CancelMotion() {
+    Exotic.Cancel();
     ChargeTicks = remaining = SteeringLock = 0;
     Mode = "normal";
     Region = null;
@@ -68,7 +73,7 @@ public sealed class Locomotion(TraversalSettings settings) {
   internal bool Step(Motor motor, SceneInstance scene, Tuning tuning, Actions held, ref Actions pressed,
     Actions released) {
     var s = Settings;
-    if (motor.Grounded && Mode is not "swim" and not "climb") {
+    if (motor.Grounded && Exotic.Anchor is null && Exotic.Face is null && mode is not "swim" and not "climb") {
       Refill();
       usedRegionRefill = false;
     }
@@ -81,6 +86,22 @@ public sealed class Locomotion(TraversalSettings settings) {
     Rejected = null;
     bool carried = scene.Physical?.Carrier == motor;
     bool restricted = carried || scene.Physical?.Grip is not null;
+    if (s.UsesExoticTraversal) {
+      bool conventional = mode is not ("normal" or "crouch" or "wallSlide");
+      if (Exotic.Step(motor, scene, tuning, held, ref pressed, conventional, restricted)) {
+        ChargeTicks = 0;
+        mode = "normal";
+        Region = null;
+        Rejected = Exotic.Rejected;
+        return true;
+      }
+      Rejected = Exotic.Rejected;
+      if (motor.GravitySign < 0) {
+        mode = "normal";
+        Region = null;
+        return false;
+      }
+    }
     bool jump = pressed.HasFlag(Actions.Jump);
     bool down = held.HasFlag(Actions.Down);
     bool traversal = pressed.HasFlag(Actions.Traversal);

@@ -23,7 +23,7 @@ internal sealed class SandboxView : IDisposable {
   private readonly CombatView? combatView;
   private readonly TraversalView? traversalView;
 
-  public SandboxView(string art, DesktopInput input, Dictionary<string, CombatSprite>? combatSprites, string[] environmentArt, bool traversal = false) {
+  public SandboxView(string art, DesktopInput input, Dictionary<string, CombatSprite>? combatSprites, string[] environmentArt, bool traversal, bool exotic) {
     sprite = ContentJson.Read<SpriteSpec>(Path.Combine(art, "sprite.json"));
     if (sprite.Width is < 1 or > 1024 || sprite.Height is < 1 or > 1024 ||
         sprite.FootX < 0 || sprite.FootX > sprite.Width || sprite.FootY < 0 || sprite.FootY > sprite.Height ||
@@ -34,7 +34,7 @@ internal sealed class SandboxView : IDisposable {
       input.Help(Actions.Jump, Actions.Run, Actions.Pause),
       input.Help(Actions.Debug, Actions.Reset, Actions.Scene, Actions.Profile, Actions.Fullscreen)
     ];
-    if (traversal) traversalView = new(art, input);
+    if (traversal) traversalView = new(art, input, exotic);
     actorArt = LoadArt(art, "actor.png", sprite.Width * 7, sprite.Height);
     tile = LoadArt(art, "solid.png", 64, 64);
     ledge = LoadArt(art, "one-way.png", 64, 16);
@@ -72,7 +72,9 @@ internal sealed class SandboxView : IDisposable {
     DrawGrid(center - half, center + half);
     foreach (Shape shape in session.Scene.Definition.Geometry) DrawShape(shape);
     var combat = session.Scene.Combat;
-    traversalView?.DrawWorld(session.Scene.Definition.Traversal);
+    traversalView?.DrawWorld(session);
+    if (session.Scene.Definition.Id == "exotic")
+      foreach (var sign in ExoticLayout.Signs) DrawText(sign.Text, sign.X, sign.Y, 23, Ink);
     if (session.Scene.Definition.Id == "traversal")
       foreach (var sign in TraversalLayout.Signs) DrawText(sign.Text, sign.X, sign.Y, 23, Ink);
     if (combat is null && session.Scene.Environment is null)
@@ -89,7 +91,7 @@ internal sealed class SandboxView : IDisposable {
         foreach (var sign in PhysicalLayout.Signs) DrawText(sign.Text, sign.X, sign.Y, 23, Ink);
       environmentView.DrawPhysicalWorld(physical, session.Viewport, session.Debug);
     }
-    if (combat is not null) combatView!.DrawWorld(session, combat);
+    if (combat is not null) combatView!.DrawWorld(session, combat, traversalView);
     if (session.Debug) DrawWorldDebug(session);
     EndMode2D();
     if (session.Rules.ShowHud) {
@@ -195,10 +197,14 @@ internal sealed class SandboxView : IDisposable {
     Motor actor = session.Actor;
     DrawRectangleLinesEx(Rect(actor.Collider), 2, Amber);
     DrawCircleV(actor.Feet, 4, Mint);
+    if (actor.SupportNormal != Vector2.Zero) {
+      Vector2 contact = actor.LocalPoint(Vector2.Zero);
+      DrawLineEx(contact, contact + 52 * actor.SupportNormal, 3, Mint);
+    }
     if (actor.Support is Shape support) {
-      DrawLineEx(actor.Feet, actor.Feet + 52 * support.Normal, 3, Mint);
-      DrawLineEx(new(support.Bounds.X, support.Floor(support.Bounds.X)),
-        new(support.Bounds.Right, support.Floor(support.Bounds.Right)), 2, Mint);
+      float leftY = actor.GravitySign < 0 ? support.Bounds.Bottom : support.Floor(support.Bounds.X);
+      float rightY = actor.GravitySign < 0 ? support.Bounds.Bottom : support.Floor(support.Bounds.Right);
+      DrawLineEx(new(support.Bounds.X, leftY), new(support.Bounds.Right, rightY), 2, Mint);
     }
     var body = actor.Collider;
     if (actor.WallNormal != Vector2.Zero) {
@@ -206,7 +212,8 @@ internal sealed class SandboxView : IDisposable {
       DrawLineEx(contact, contact + actor.WallNormal * 48, 3, Amber);
     }
     if (actor.CeilingNormal != Vector2.Zero)
-      DrawLineEx(new(actor.Feet.X, body.Y), new(actor.Feet.X, body.Y + 48), 3, Amber);
+      DrawLineEx(new(actor.Feet.X, actor.GravitySign < 0 ? body.Bottom : body.Y),
+        new(actor.Feet.X, actor.GravitySign < 0 ? body.Bottom - 48 : body.Y + 48), 3, Amber);
     DrawRectangleLinesEx(Rect(session.Scene.Definition.Bounds), 3, Amber);
     var c = session.CameraSettings;
     Vector2 center = session.Camera.Center;

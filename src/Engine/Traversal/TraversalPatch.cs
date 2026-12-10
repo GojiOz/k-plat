@@ -67,4 +67,46 @@ public sealed record TraversalPatch {
   public int? FlightCooldown { get; init; }
   public float? FlightSpeed { get; init; }
   public float? FlightAcceleration { get; init; }
+  public bool? GrapplePull { get; init; }
+  public bool? GrappleSwing { get; init; }
+  public bool? GrappleAttack { get; init; }
+  public bool? GrappleNeutralUp { get; init; }
+  public float? GrappleRange { get; init; }
+  public float? GrappleAimCos { get; init; }
+  public float? GrappleAttachX { get; init; }
+  public float? GrappleAttachY { get; init; }
+  public float? PullAcceleration { get; init; }
+  public float? PullSpeed { get; init; }
+  public float? PullStop { get; init; }
+  public bool? PullAutoRelease { get; init; }
+  public float? RopeMin { get; init; }
+  public float? RopeMax { get; init; }
+  public float? RopeInitial { get; init; }
+  public float? RopeReelSpeed { get; init; }
+  public float? RopePump { get; init; }
+  public float? RopeGravity { get; init; }
+  public float? RopeTangentCap { get; init; }
+  public int? GrappleCooldown { get; init; }
+  public int? GrappleTicks { get; init; }
+  public string? GrappleTag { get; init; }
+  public bool? GrappleRecharge { get; init; }
+  public int? GrappleUses { get; init; }
+  public bool? GravityFlip { get; init; }
+  public bool? GravityZones { get; init; }
+  public bool? GravityStartsUp { get; init; }
+  public float? InvertedGravity { get; init; }
+  public int? FlipCooldown { get; init; }
+  public int? FlipUses { get; init; }
+  public string? FlipVelocity { get; init; }
+  public bool? SurfaceCrawl { get; init; }
+  public bool? CrawlWalls { get; init; }
+  public bool? CrawlCeiling { get; init; }
+  public bool? CrawlAttack { get; init; }
+  public float? SurfaceSpeed { get; init; }
+  public float? SurfaceReach { get; init; }
+  public float? SurfaceJump { get; init; }
+  public int? SurfaceLock { get; init; }
+  public int? SurfaceCooldown { get; init; }
+  public int? SurfaceTicks { get; init; }
+  public int? SurfaceUses { get; init; }
 }

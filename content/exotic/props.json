@@ -1,0 +1,14 @@
+[
+  {
+    "id": "lab-crate",
+    "prop": "crate",
+    "x": 7530,
+    "y": 960
+  },
+  {
+    "id": "lab-stone",
+    "prop": "stone",
+    "x": 7730,
+    "y": 960
+  }
+]

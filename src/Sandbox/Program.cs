@@ -19,7 +19,7 @@ try {
     SetTargetFPS(120);
     var session = new SandboxSession(content);
     using var view = new SandboxView(content.ArtPath, input, content.CombatSprites, content.EnvironmentArt.Concat(content.PhysicalArt).Distinct(StringComparer.Ordinal).ToArray(),
-      content.Definitions.Values.Any(scene => scene.Traversal?.Enabled == true));
+      content.Definitions.Values.Any(scene => scene.Traversal?.Enabled == true), content.HasExoticArt);
     while (!WindowShouldClose()) {
       var (held, taps) = input.Poll();
       session.Advance(GetFrameTime(), held, taps);

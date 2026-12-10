@@ -69,6 +69,51 @@ public sealed record TraversalSettings {
   public float FlightSpeed { get; private init; } = 540f;
   public float FlightAcceleration { get; private init; } = 3200f;
 
+  public bool GrapplePull { get; private init; } = false;
+  public bool GrappleSwing { get; private init; } = false;
+  public bool GrappleAttack { get; private init; } = false;
+  public bool GrappleNeutralUp { get; private init; } = false;
+  public float GrappleRange { get; private init; } = 800;
+  public float GrappleAimCos { get; private init; } = 0.65f;
+  public float GrappleAttachX { get; private init; } = 0;
+  public float GrappleAttachY { get; private init; } = 0;
+  public float PullAcceleration { get; private init; } = 3600;
+  public float PullSpeed { get; private init; } = 1050;
+  public float PullStop { get; private init; } = 80;
+  public bool PullAutoRelease { get; private init; } = true;
+  public float RopeMin { get; private init; } = 80;
+  public float RopeMax { get; private init; } = 800;
+  public float RopeInitial { get; private init; } = 0;
+  public float RopeReelSpeed { get; private init; } = 200;
+  public float RopePump { get; private init; } = 850;
+  public float RopeGravity { get; private init; } = 1;
+  public float RopeTangentCap { get; private init; } = 1200;
+  public int GrappleCooldown { get; private init; } = 18;
+  public int GrappleTicks { get; private init; } = 0;
+  public string GrappleTag { get; private init; } = "";
+  public bool GrappleRecharge { get; private init; } = true;
+  public int GrappleUses { get; private init; } = 0;
+  public bool GravityFlip { get; private init; } = false;
+  public bool GravityZones { get; private init; } = false;
+  public bool GravityStartsUp { get; private init; } = false;
+  public float InvertedGravity { get; private init; } = 1;
+  public int FlipCooldown { get; private init; } = 24;
+  public int FlipUses { get; private init; } = 1;
+  public string FlipVelocity { get; private init; } = "preserve";
+  public bool SurfaceCrawl { get; private init; } = false;
+  public bool CrawlWalls { get; private init; } = true;
+  public bool CrawlCeiling { get; private init; } = true;
+  public bool CrawlAttack { get; private init; } = false;
+  public float SurfaceSpeed { get; private init; } = 290;
+  public float SurfaceReach { get; private init; } = 18;
+  public float SurfaceJump { get; private init; } = 560;
+  public int SurfaceLock { get; private init; } = 10;
+  public int SurfaceCooldown { get; private init; } = 18;
+  public int SurfaceTicks { get; private init; } = 0;
+  public int SurfaceUses { get; private init; } = 0;
+
+  public bool UsesExoticTraversal => GrapplePull || GrappleSwing || GravityFlip || GravityZones || SurfaceCrawl;
+
   public static TraversalSettings Resolve(params (string Source, TraversalPatch? Patch)[] layers) {
     TraversalSettings result = new();
     var sources = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -142,8 +187,55 @@ public sealed record TraversalSettings {
         FlightCooldown = Apply(patch.FlightCooldown, result.FlightCooldown, nameof(FlightCooldown)),
         FlightSpeed = Apply(patch.FlightSpeed, result.FlightSpeed, nameof(FlightSpeed)),
         FlightAcceleration = Apply(patch.FlightAcceleration, result.FlightAcceleration, nameof(FlightAcceleration)),
+        GrapplePull = Apply(patch.GrapplePull, result.GrapplePull, nameof(GrapplePull)),
+        GrappleSwing = Apply(patch.GrappleSwing, result.GrappleSwing, nameof(GrappleSwing)),
+        GrappleAttack = Apply(patch.GrappleAttack, result.GrappleAttack, nameof(GrappleAttack)),
+        GrappleNeutralUp = Apply(patch.GrappleNeutralUp, result.GrappleNeutralUp, nameof(GrappleNeutralUp)),
+        GrappleRange = Apply(patch.GrappleRange, result.GrappleRange, nameof(GrappleRange)),
+        GrappleAimCos = Apply(patch.GrappleAimCos, result.GrappleAimCos, nameof(GrappleAimCos)),
+        GrappleAttachX = Apply(patch.GrappleAttachX, result.GrappleAttachX, nameof(GrappleAttachX)),
+        GrappleAttachY = Apply(patch.GrappleAttachY, result.GrappleAttachY, nameof(GrappleAttachY)),
+        PullAcceleration = Apply(patch.PullAcceleration, result.PullAcceleration, nameof(PullAcceleration)),
+        PullSpeed = Apply(patch.PullSpeed, result.PullSpeed, nameof(PullSpeed)),
+        PullStop = Apply(patch.PullStop, result.PullStop, nameof(PullStop)),
+        PullAutoRelease = Apply(patch.PullAutoRelease, result.PullAutoRelease, nameof(PullAutoRelease)),
+        RopeMin = Apply(patch.RopeMin, result.RopeMin, nameof(RopeMin)),
+        RopeMax = Apply(patch.RopeMax, result.RopeMax, nameof(RopeMax)),
+        RopeInitial = Apply(patch.RopeInitial, result.RopeInitial, nameof(RopeInitial)),
+        RopeReelSpeed = Apply(patch.RopeReelSpeed, result.RopeReelSpeed, nameof(RopeReelSpeed)),
+        RopePump = Apply(patch.RopePump, result.RopePump, nameof(RopePump)),
+        RopeGravity = Apply(patch.RopeGravity, result.RopeGravity, nameof(RopeGravity)),
+        RopeTangentCap = Apply(patch.RopeTangentCap, result.RopeTangentCap, nameof(RopeTangentCap)),
+        GrappleCooldown = Apply(patch.GrappleCooldown, result.GrappleCooldown, nameof(GrappleCooldown)),
+        GrappleTicks = Apply(patch.GrappleTicks, result.GrappleTicks, nameof(GrappleTicks)),
+        GrappleTag = ApplyText(patch.GrappleTag, result.GrappleTag, nameof(GrappleTag)),
+        GrappleRecharge = Apply(patch.GrappleRecharge, result.GrappleRecharge, nameof(GrappleRecharge)),
+        GrappleUses = Apply(patch.GrappleUses, result.GrappleUses, nameof(GrappleUses)),
+        GravityFlip = Apply(patch.GravityFlip, result.GravityFlip, nameof(GravityFlip)),
+        GravityZones = Apply(patch.GravityZones, result.GravityZones, nameof(GravityZones)),
+        GravityStartsUp = Apply(patch.GravityStartsUp, result.GravityStartsUp, nameof(GravityStartsUp)),
+        InvertedGravity = Apply(patch.InvertedGravity, result.InvertedGravity, nameof(InvertedGravity)),
+        FlipCooldown = Apply(patch.FlipCooldown, result.FlipCooldown, nameof(FlipCooldown)),
+        FlipUses = Apply(patch.FlipUses, result.FlipUses, nameof(FlipUses)),
+        FlipVelocity = ApplyText(patch.FlipVelocity, result.FlipVelocity, nameof(FlipVelocity)),
+        SurfaceCrawl = Apply(patch.SurfaceCrawl, result.SurfaceCrawl, nameof(SurfaceCrawl)),
+        CrawlWalls = Apply(patch.CrawlWalls, result.CrawlWalls, nameof(CrawlWalls)),
+        CrawlCeiling = Apply(patch.CrawlCeiling, result.CrawlCeiling, nameof(CrawlCeiling)),
+        CrawlAttack = Apply(patch.CrawlAttack, result.CrawlAttack, nameof(CrawlAttack)),
+        SurfaceSpeed = Apply(patch.SurfaceSpeed, result.SurfaceSpeed, nameof(SurfaceSpeed)),
+        SurfaceReach = Apply(patch.SurfaceReach, result.SurfaceReach, nameof(SurfaceReach)),
+        SurfaceJump = Apply(patch.SurfaceJump, result.SurfaceJump, nameof(SurfaceJump)),
+        SurfaceLock = Apply(patch.SurfaceLock, result.SurfaceLock, nameof(SurfaceLock)),
+        SurfaceCooldown = Apply(patch.SurfaceCooldown, result.SurfaceCooldown, nameof(SurfaceCooldown)),
+        SurfaceTicks = Apply(patch.SurfaceTicks, result.SurfaceTicks, nameof(SurfaceTicks)),
+        SurfaceUses = Apply(patch.SurfaceUses, result.SurfaceUses, nameof(SurfaceUses)),
       };
 
+      string ApplyText(string? value, string inherited, string field) {
+        if (value is null) return inherited;
+        sources[field] = source;
+        return value;
+      }
       T Apply<T>(T? value, T inherited, string field) where T : struct {
         if (value is not T authored) return inherited;
         sources[field] = source;
@@ -153,7 +245,14 @@ public sealed record TraversalSettings {
     if (result.ChargeMin > result.ChargeMax || result.Slide && result.CrouchHeight == 0 ||
         result.UnlimitedFlight && !result.Flight)
       throw new InvalidDataException("Traversal: incompatible charge, slide or flight settings.");
-    return result with { Sources = string.Join(", ", sources.GroupBy(pair => pair.Value)
+    if (result.RopeMin > result.RopeMax ||
+        result.RopeInitial != 0 && (result.RopeInitial < result.RopeMin || result.RopeInitial > result.RopeMax) ||
+        result.GravityStartsUp && !result.GravityFlip && !result.GravityZones ||
+        result.SurfaceCrawl && !result.CrawlWalls && !result.CrawlCeiling ||
+        result.GrappleSwing && result.GrappleRange < result.RopeMin ||
+        result.GrapplePull && result.PullStop >= result.GrappleRange)
+      throw new InvalidDataException("Traversal: incompatible grapple, gravity or surface settings.");
+    return result with { Sources = sources.Count == 0 ? "engine" : string.Join(", ", sources.GroupBy(pair => pair.Value)
       .Select(group => $"{group.Key}: {string.Join("/", group.Select(pair => pair.Key))}")) };
   }
 
@@ -199,6 +298,37 @@ public sealed record TraversalSettings {
     Range(patch.FlightCooldown, 0, 600, nameof(FlightCooldown));
     Range(patch.FlightSpeed, 1, 2400, nameof(FlightSpeed));
     Range(patch.FlightAcceleration, 1, 24000, nameof(FlightAcceleration));
+
+    Range(patch.GrappleRange, 16, 2400, nameof(GrappleRange));
+    Range(patch.GrappleAimCos, 0, 1, nameof(GrappleAimCos));
+    Range(patch.GrappleAttachX, -0.45f, 0.45f, nameof(GrappleAttachX));
+    Range(patch.GrappleAttachY, -0.45f, 0.45f, nameof(GrappleAttachY));
+    Range(patch.PullAcceleration, 1, 24000, nameof(PullAcceleration));
+    Range(patch.PullSpeed, 1, 2400, nameof(PullSpeed));
+    Range(patch.PullStop, 8, 2400, nameof(PullStop));
+    Range(patch.RopeMin, 8, 2400, nameof(RopeMin));
+    Range(patch.RopeMax, 8, 2400, nameof(RopeMax));
+    Range(patch.RopeInitial, 0, 2400, nameof(RopeInitial));
+    Range(patch.RopeReelSpeed, 0, 1200, nameof(RopeReelSpeed));
+    Range(patch.RopePump, 0, 12000, nameof(RopePump));
+    Range(patch.RopeGravity, 0, 4, nameof(RopeGravity));
+    Range(patch.RopeTangentCap, 1, 2400, nameof(RopeTangentCap));
+    Range(patch.GrappleCooldown, 0, 3600, nameof(GrappleCooldown));
+    Range(patch.GrappleTicks, 0, 3600, nameof(GrappleTicks));
+    if (patch.GrappleTag is { Length: > 0 } tag) CombatValidation.Id(tag);
+    Range(patch.GrappleUses, 0, 32, nameof(GrappleUses));
+    Range(patch.InvertedGravity, 0.05f, 4, nameof(InvertedGravity));
+    Range(patch.FlipCooldown, 0, 3600, nameof(FlipCooldown));
+    Range(patch.FlipUses, 0, 32, nameof(FlipUses));
+    if (patch.FlipVelocity is not (null or "preserve" or "reflect" or "clear"))
+      throw new InvalidDataException($"{source}: invalid flip velocity policy.");
+    Range(patch.SurfaceSpeed, 1, 1200, nameof(SurfaceSpeed));
+    Range(patch.SurfaceReach, 0, 64, nameof(SurfaceReach));
+    Range(patch.SurfaceJump, 1, 2400, nameof(SurfaceJump));
+    Range(patch.SurfaceLock, 0, 120, nameof(SurfaceLock));
+    Range(patch.SurfaceCooldown, 0, 3600, nameof(SurfaceCooldown));
+    Range(patch.SurfaceTicks, 0, 3600, nameof(SurfaceTicks));
+    Range(patch.SurfaceUses, 0, 32, nameof(SurfaceUses));
 
     void Range(float? value, float min, float max, string name) {
       if (value is float number && (!float.IsFinite(number) || number < min || number > max))

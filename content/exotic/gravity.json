@@ -1,0 +1,13 @@
+{
+  "id": "exotic:gravity",
+  "name": "Gravity",
+  "actor": "sandbox:hybrid",
+  "movement": {},
+  "combatOnly": true,
+  "traversalOnly": true,
+  "exoticOnly": true,
+  "traversal": {
+    "gravityFlip": true,
+    "gravityZones": true
+  }
+}

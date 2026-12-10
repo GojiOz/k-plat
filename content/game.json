@@ -11,7 +11,8 @@
     "combat-arcade": "combat/arcade.json",
     "environment": "environment/scene.json",
     "physical": "physical/scene.json",
-    "traversal": "traversal/scene.json"
+    "traversal": "traversal/scene.json",
+    "exotic": "exotic/scene.json"
   },
   "profiles": [
     "precise.json",
@@ -20,7 +21,12 @@
     "traversal/agile.json",
     "traversal/river.json",
     "traversal/aerial.json",
-    "traversal/all.json"
+    "traversal/all.json",
+    "exotic/grappler.json",
+    "exotic/puller.json",
+    "exotic/gravity.json",
+    "exotic/crawler.json",
+    "exotic/lab.json"
   ],
   "combat": "combat/catalog.json",
   "environment": "environment/catalog.json",

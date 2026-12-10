@@ -32,7 +32,7 @@ internal sealed class CombatView : IDisposable {
     foreach (var (_, texture) in art.Values) UnloadTexture(texture);
   }
 
-  private void DrawActor(CombatActor actor, bool player, bool debug) {
+  private void DrawActor(CombatActor actor, bool player, bool debug, TraversalView? traversal) {
     int facing = actor.Attack?.Facing ?? (player ? actor.Motor.Facing : actor.Direction);
     int frame = actor.Attack?.Phase switch { "startup" => 1, "active" => 2, _ => 0 };
     string id = actor.Spec.Art;
@@ -46,7 +46,7 @@ internal sealed class CombatView : IDisposable {
     }
     Color tint = actor.Flash > 0 && actor.Flash % 4 >= 2 ? Amber :
       actor.Boss is not null && !actor.Vulnerable ? Color.Gray : Color.White;
-    DrawSprite(id, feet, tint, frame, facing);
+    if (traversal?.DrawExoticPose(actor.Motor, actor.Flash > 0) != true) DrawSprite(id, feet, tint, frame, facing);
     if (actor.Attack?.Phase == "startup")
       DrawCircleV(feet - new Vector2(0, art[id].Sprite.Height * art[id].Sprite.Scale + 18), 8, Amber);
     if (actor.Boss is not null && actor.Vulnerable)
@@ -55,7 +55,7 @@ internal sealed class CombatView : IDisposable {
       DrawRectangleLinesEx(Rect(actor.Motor.Collider), 2, Color.Blue);
       DrawRectangleLinesEx(Rect(actor.Hurtbox), 2, Mint);
       if (actor.Hitbox is Box hit) DrawRectangleLinesEx(Rect(hit), 3, frame == 2 ? Color.Red : Amber);
-      DrawCircleV(feet + new Vector2(actor.Spec.MuzzleX * facing, actor.Spec.MuzzleY), 4, Amber);
+      DrawCircleV(actor.Motor.LocalPoint(new(actor.Spec.MuzzleX * facing, actor.Spec.MuzzleY)), 4, Amber);
       DrawText($"{actor.Spawn.Id} HP {actor.Hp:0.##} IF {actor.Iframes}", (int)feet.X - 55, (int)actor.Hurtbox.Y - 57, 17, Mint);
       DrawText($"{actor.Attack?.Id ?? "-"} {actor.Attack?.Phase ?? "-"} CD {actor.Cooldown}  aggro {actor.Aggro}",
         (int)feet.X - 55, (int)actor.Hurtbox.Y - 37, 16, Amber);
@@ -130,7 +130,7 @@ internal sealed class CombatView : IDisposable {
     DrawText("F2 starts a fresh sandbox run", 753, 522, 22, Ink);
   }
 
-  public void DrawWorld(SandboxSession session, CombatScene combat) {
+  public void DrawWorld(SandboxSession session, CombatScene combat, TraversalView? traversal) {
     var course = session.Scene.Definition.Combat!;
     if (session.Scene.Definition.Id is "combat-hp" or "combat-arcade")
       foreach (var sign in CombatLayout.Signs) DrawText(sign.Text, sign.X, sign.Y, 21, Ink);
@@ -151,11 +151,11 @@ internal sealed class CombatView : IDisposable {
       DrawText(combat.GoalOpen ? "OPEN" : "LOCKED", (int)goal.X, (int)goal.Y - 30, 21, Ink);
     }
     foreach (var spawn in combat.Spawns) {
-      if (spawn.Actor is { } actor) DrawActor(actor, false, session.Debug);
+      if (spawn.Actor is { } actor) DrawActor(actor, false, session.Debug, traversal);
       if (session.Debug) DrawCircleV(spawn.Definition.Feet, 5, Amber);
     }
     if (combat.Player.Attack is not null || combat.Player.Charge > 0 || session.Debug)
-      DrawActor(combat.Player, true, session.Debug);
+      DrawActor(combat.Player, true, session.Debug, traversal);
     foreach (var projectile in combat.Projectiles) {
       DrawSprite(projectile.Spec.Art, projectile.Position, Color.White);
       if (!session.Debug) continue;

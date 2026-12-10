@@ -25,14 +25,15 @@ public sealed class CombatActor {
   public bool Vulnerable => Boss is not { } phase || PhaseAge % phase.Period >= phase.Period - phase.OpenTicks;
   public Box Hurtbox {
     get {
+      if (Motor.Locomotion?.Exotic.Face is not null) return Motor.Collider;
       Box shape = Spec.Hurt ?? new(-Spec.Width / 2, -Spec.Height, Spec.Width, Spec.Height);
       if (Motor.IsCrouched && Motor.Locomotion?.Settings.CrouchHurtHeight is > 0 and var height)
         shape = shape with { Y = shape.Bottom - height, Height = height };
-      return AtFeet(shape, Motor.Feet);
+      return WorldBox(shape);
     }
   }
   public Box? Hitbox => Attack?.Spec.Volume is Box volume
-    ? AtFeet(volume with { X = Attack.Facing > 0 ? volume.X : -volume.Right }, Motor.Feet) : null;
+    ? WorldBox(volume with { X = Attack.Facing > 0 ? volume.X : -volume.Right }) : null;
   internal Box PreviousHurtbox { get; set; }
   internal int Hitstun { get; set; }
 
@@ -44,5 +45,11 @@ public sealed class CombatActor {
     PreviousHurtbox = Hurtbox;
   }
 
-  private static Box AtFeet(Box box, Vector2 feet) => box with { X = box.X + feet.X, Y = box.Y + feet.Y };
+  private Box WorldBox(Box box) {
+    if (Motor.GravitySign > 0 && Motor.Locomotion?.Exotic.Face is null)
+      return box with { X = box.X + Motor.Feet.X, Y = box.Y + Motor.Feet.Y };
+    Vector2 a = Motor.LocalPoint(new(box.X, box.Y));
+    Vector2 b = Motor.LocalPoint(new(box.Right, box.Bottom));
+    return new(Math.Min(a.X, b.X), Math.Min(a.Y, b.Y), Math.Abs(a.X - b.X), Math.Abs(a.Y - b.Y));
+  }
 }

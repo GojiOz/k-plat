@@ -1,0 +1,14 @@
+{
+  "id": "exotic:crawler",
+  "name": "Crawler",
+  "actor": "sandbox:hybrid",
+  "movement": {},
+  "combatOnly": true,
+  "traversalOnly": true,
+  "exoticOnly": true,
+  "traversal": {
+    "surfaceCrawl": true,
+    "crawlAttack": true,
+    "surfaceReach": 28
+  }
+}

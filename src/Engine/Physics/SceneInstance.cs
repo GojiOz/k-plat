@@ -38,7 +38,8 @@ public sealed class SceneInstance {
     foreach (Shape shape in GeometryFor(actor)) {
       if (shape.Id == platform || ignored?.Contains(shape.Id) == true) continue;
       if (shape.Surface == Surface.Solid && EnvironmentSweep.Time(start, delta, shape.Bounds) <= 1) return false;
-      if (shape.IsSlope && actor.Feet.X + delta.X >= shape.Bounds.X && actor.Feet.X + delta.X <= shape.Bounds.Right &&
+      if (shape.IsSlope && (actor.GravitySign > 0 || delta.Y > 0 && start.Bottom <= shape.Floor(actor.Feet.X)) &&
+          actor.Feet.X + delta.X >= shape.Bounds.X && actor.Feet.X + delta.X <= shape.Bounds.Right &&
           end.Bottom > shape.Floor(actor.Feet.X + delta.X) + 0.001f && end.Y < shape.Bounds.Bottom) return false;
       if (shape.Surface != Surface.OneWay || delta.Y <= 0 || actor.IgnoredPlatform?.Id == shape.Id) continue;
       float time = (shape.Bounds.Y - start.Bottom) / delta.Y;
@@ -71,9 +72,25 @@ public sealed class SceneInstance {
     slope.IsSlope && flat.Surface == Surface.Solid &&
     (slope.Bounds.X == edge || slope.Bounds.Right == edge) && slope.Floor(edge) == flat.Bounds.Y;
 
-  public void Move(Motor actor, float seconds, float belt = 0) {
+  public Vector2? GrapplePosition(GrapplePoint point) {
+    if (!point.Enabled) return null;
+    if (point.Platform is null) return point.Position;
+    var platform = Environment?.Objects.FirstOrDefault(o => o.Definition.Placement.Id == point.Platform);
+    return platform?.Collider is null ? null : new Vector2(platform.Area.X, platform.Area.Y) + point.Position;
+  }
+
+  internal bool GrappleVisible(Motor motor, Vector2 from, Vector2 to) {
+    Vector2 delta = to - from;
+    return !GeometryFor(motor).Any(shape => shape.Surface == Surface.Solid &&
+      ProjectileSweep.Time(from, delta, shape.Bounds, 0) < 0.99999f);
+  }
+
+  public void Move(Motor actor, float seconds, float belt = 0) => Move(actor, seconds, belt, true);
+
+  private void Move(Motor actor, float seconds, float belt, bool physicalInput) {
     Vector2 motion = (actor.Velocity + new Vector2(belt, 0)) * seconds;
-    motion.X = Physical?.LimitX(actor, motion.X) ?? motion.X;
+    physicalInput &= actor.Locomotion?.Exotic.BlocksPhysical != true;
+    if (physicalInput) motion.X = Physical?.LimitX(actor, motion.X) ?? motion.X;
     int steps = Math.Max(1, (int)MathF.Ceiling(Math.Max(Math.Abs(motion.X), Math.Abs(motion.Y)) / 4));
     actor.WallNormal = Vector2.Zero;
     actor.CeilingNormal = Vector2.Zero;
@@ -85,8 +102,8 @@ public sealed class SceneInstance {
         dx = 0;
         actor.Velocity = actor.Velocity with { X = 0 };
       }
-      MoveHorizontal(actor, dx, seconds / steps);
-      Physical?.Pull(actor, actor.Feet.X - start.X);
+      MoveHorizontal(actor, dx, seconds / steps, physicalInput);
+      if (physicalInput) Physical?.Pull(actor, actor.Feet.X - start.X);
       Physical?.MoveAttachment(actor, new(actor.Feet.X - start.X, 0));
       if (Physical?.CanCarryTransport(actor, new(0, dy), null) == false) {
         dy = 0;
@@ -102,7 +119,12 @@ public sealed class SceneInstance {
     }
   }
 
-  private void MoveHorizontal(Motor actor, float dx, float dt) {
+  internal void MoveTraversal(Motor actor, Vector2 velocity) {
+    actor.Velocity = velocity;
+    Move(actor, (float)FixedStep.Seconds, 0, false);
+  }
+
+  private void MoveHorizontal(Motor actor, float dx, float dt, bool physicalInput) {
     if (dx == 0) return;
     Vector2 feet = actor.Feet;
     Box body = actor.Collider;
@@ -121,7 +143,7 @@ public sealed class SceneInstance {
         }
       }
     }
-    if (obstruction is not null && Physical?.Push(actor, obstruction, feet.X + dx - x, dt) is float shift && shift != 0)
+    if (physicalInput && obstruction is not null && Physical?.Push(actor, obstruction, feet.X + dx - x, dt) is float shift && shift != 0)
       x += shift - MathF.CopySign(0.001f, shift);
     actor.Feet = new(x, feet.Y);
     if (x != feet.X + dx) {
@@ -131,6 +153,10 @@ public sealed class SceneInstance {
   }
 
   private void MoveVertical(Motor actor, float dx, float dy) {
+    if (actor.GravitySign < 0) {
+      MoveVerticalInverted(actor, dy);
+      return;
+    }
     Box body = actor.Collider;
     Vector2 feet = actor.Feet;
     Shape? previous = actor.Support;
@@ -196,6 +222,31 @@ public sealed class SceneInstance {
       actor.IgnoredPlatform = null;
   }
 
+  private void MoveVerticalInverted(Motor actor, float dy) {
+    Box body = actor.Collider;
+    float target = actor.Feet.Y + dy;
+    Shape? support = null;
+    foreach (Shape shape in GeometryFor(actor)) {
+      Box bounds = shape.Bounds;
+      if (shape.IsSlope ? actor.Feet.X < bounds.X || actor.Feet.X > bounds.Right :
+          !bounds.OverlapsX(body.X, body.Right)) continue;
+      if (dy <= 0) {
+        if (shape.Surface != Surface.Solid || body.Y < bounds.Bottom - 0.001f ||
+            target - body.Height > bounds.Bottom) continue;
+        target = bounds.Bottom + body.Height;
+        support = Physical?.IsBody(shape.Id) == true ? null : shape;
+      } else {
+        float top = shape.Floor(actor.Feet.X);
+        if (body.Bottom > top + 0.001f || target < top) continue;
+        target = top;
+        actor.CeilingNormal = shape.Normal;
+      }
+      actor.Velocity = actor.Velocity with { Y = 0 };
+    }
+    actor.Support = support;
+    actor.Feet = actor.Feet with { Y = target };
+  }
+
   public bool Safe(Vector2 feet, Vector2 size) {
     var body = new Box(feet.X - size.X / 2, feet.Y - size.Y, size.X, size.Y);
     return !(Physical?.Geometry().Any(s => s.Bounds.Overlaps(body)) ?? false) &&
@@ -210,6 +261,7 @@ public sealed class SceneInstance {
 
   public Motor Spawn(Vector2 size, Vector2 feet, TraversalSettings? traversal = null) {
     Motor actor = new(feet, size, Definition.Traversal?.Enabled == true ? traversal : null);
+    actor.Locomotion?.Exotic.Initialize();
     MoveVertical(actor, 0, 0);
     return actor;
   }

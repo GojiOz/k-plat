@@ -114,6 +114,8 @@ public sealed class PhysicalScene {
       from.Bottom <= slope.Floor(fromX);
   }
 
+  internal bool IsBody(string id) => Targets.Any(t => t.Id == id);
+
   internal bool CanCarryTransport(Motor motor, Vector2 delta, IReadOnlySet<string>? ignored) =>
     motor != Carrier || Carried is not { } target || Clear(target, target.Motor.Collider, delta, ignored);
 
@@ -127,10 +129,14 @@ public sealed class PhysicalScene {
       reason = "Physical interactions disabled for this profile";
       return null;
     }
+    if (motor.Locomotion?.Exotic.BlocksPhysical == true) {
+      reason = "Grab requires ordinary orientation and free movement";
+      return null;
+    }
     Box body = motor.Collider;
     Vector2 origin = Center(body);
     var options = Targets.Where(t => t.Present && !t.Held && !t.Settling && t.Rearm == 0 &&
-        t.Actor?.Alive != false && (policy.CanLift == true && t.Settings.Values.Lift == true || policy.CanPull == true && t.Settings.Values.Pull == true))
+        t.Actor?.Alive != false && t.Motor.Locomotion?.Exotic.BlocksPhysical != true && (policy.CanLift == true && t.Settings.Values.Lift == true || policy.CanPull == true && t.Settings.Values.Pull == true))
       .Select(t => (Target: t, Point: Closest(t.Motor.Collider, origin),
         Distance: Gap(body, t.Motor.Collider).LengthSquared()))
       .Where(x => x.Distance <= policy.Range!.Value * policy.Range.Value)
@@ -252,7 +258,7 @@ public sealed class PhysicalScene {
     if (!direct && !context) return pressed;
     if (Carried is not null) Release(motor, held);
     else {
-      if (motor.IsCrouched || motor.Locomotion?.Mode is "hang" or "mantle" or "dash" or "slide" or "slam" or
+      if (motor.IsCrouched || motor.Locomotion?.Exotic.BlocksPhysical == true || motor.Locomotion?.Mode is "hang" or "mantle" or "dash" or "slide" or "slam" or
           "charge" or "flight" or "hover" or "glide" ||
           motor.Locomotion is { Mode: "climb", Settings.ClimbCarry: false } or { Mode: "swim", Settings.SwimCarry: false })
         return context ? pressed | Actions.Interact : pressed;

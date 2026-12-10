@@ -1,0 +1,26 @@
+{
+  "rules": {
+    "traversal": {
+      "enabled": true
+    },
+    "environment": {
+      "enabled": true
+    },
+    "physical": {
+      "enabled": true,
+      "player": {
+        "strength": 7,
+        "range": 70
+      }
+    },
+    "combat": {
+      "player": {
+        "hp": 8
+      }
+    }
+  },
+  "combatCourse": "combat.json",
+  "environmentCourse": "objects.json",
+  "physicalCourse": "props.json",
+  "exoticCourse": "placements.json"
+}

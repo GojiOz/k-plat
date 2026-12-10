@@ -4,7 +4,7 @@ namespace KPlat.Engine;
 public enum Actions {
   None = 0, Left = 1, Right = 2, Up = 4, Down = 8, Jump = 16, Run = 32,
   Pause = 64, Debug = 128, Reset = 256, Fullscreen = 512, Scene = 1024, Profile = 2048, Primary = 4096, Secondary = 8192, Special = 16384, Interact = 32768,
-  Grab = 65536, Context = 131072, Dash = 262144, Traversal = 524288
+  Grab = 65536, Context = 131072, Dash = 262144, Traversal = 524288, Grapple = 1048576, GravityFlip = 2097152
 }
 
 public sealed class ActionBuffer {

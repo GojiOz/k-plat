@@ -313,7 +313,7 @@ public sealed class EnvironmentScene {
     string team = Team(actor);
     if (scene.Physical?.Target(actor) is { Prop: not null } prop && prop.Settings.Values.Surfaces != true)
       return (belt, traction, wind);
-    if (actor.Support is { } floor && byId.TryGetValue(floor.Id, out var obj) && Eligible(obj.Definition.Spec, team)) {
+    if (actor.GravitySign > 0 && actor.Support is { } floor && byId.TryGetValue(floor.Id, out var obj) && Eligible(obj.Definition.Spec, team)) {
       if (obj.Definition.Spec.Kind == "conveyor") belt = obj.Definition.Spec.Belt;
       if (obj.Definition.Spec.Kind == "ice") traction = obj.Definition.Spec.Traction;
     }
@@ -329,7 +329,7 @@ public sealed class EnvironmentScene {
       var spec = obj.Definition.Spec;
       if (spec.Kind is not ("spring" or "crumble") || !Eligible(spec, team)) continue;
       bool contact = spec.Activation == "trigger" ? obj.Area.Overlaps(actor.Collider) :
-        actor.Support?.Id == obj.Definition.Placement.Id;
+        actor.GravitySign > 0 && actor.Support?.Id == obj.Definition.Placement.Id;
       if (spec.Kind == "spring") {
         if (!contact) obj.Contacts.Remove(actor);
         else if (obj.Contacts.Add(actor) && TickIndex >= obj.Deadline) {
@@ -398,7 +398,7 @@ public sealed class EnvironmentScene {
       bool landing = oneWay && !rider;
       if (landing) push.X = 0;
       if (!oneWay) obj.Contacts.Add(motor);
-      pushes[motor] = (push, landing || rider);
+      pushes[motor] = (push, landing && motor.GravitySign > 0 || rider);
     }
     if (scene.Physical is { } physical) {
       foreach (var (motor, move) in pushes.ToArray()) {
@@ -426,9 +426,9 @@ public sealed class EnvironmentScene {
       motor.Feet += delta;
       if (land) {
         if (motor.Collider.Right > obj.Area.X && motor.Collider.X < obj.Area.Right) {
-          motor.Feet = motor.Feet with { Y = obj.Area.Y };
+          motor.Feet = motor.Feet with { Y = motor.GravitySign < 0 ? obj.Area.Bottom + motor.Collider.Height : obj.Area.Y };
           motor.Support = obj.Collider;
-          if (motor.Velocity.Y > 0) motor.Velocity = motor.Velocity with { Y = 0 };
+          if (motor.Velocity.Y * motor.GravitySign > 0) motor.Velocity = motor.Velocity with { Y = 0 };
         } else motor.Support = null;
       }
       scene.Physical?.MoveAttachment(motor, motor.Feet - previous);
