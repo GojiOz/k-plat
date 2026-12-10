@@ -78,6 +78,7 @@ public sealed class PhysicalScene {
     reserve = respawn;
     TickIndex++;
     foreach (var t in Targets) {
+      if (t.SeparatingFrom != motor) t.SeparatingFrom = null;
       t.WasThrown = t.Thrown;
       t.Previous = t.Motor.Collider;
       if (!t.Held) t.Rearm = Math.Max(0, t.Rearm - 1);
@@ -96,6 +97,7 @@ public sealed class PhysicalScene {
       p.ResetPending = false;
       p.Hp = p.Prop.Spec.Hp;
       p.Thrower = p.ThrowTeam = null;
+      p.SeparatingFrom = null;
       p.Rearm = p.Flight = 0;
       p.FallingAttack = false;
       p.Registry.Clear();
@@ -169,7 +171,7 @@ public sealed class PhysicalScene {
     if (scene.Terrain.Any(s => ignored?.Contains(s.Id) != true &&
         (s.Surface == Surface.Solid && EnvironmentSweep.Time(from, delta, s.Bounds) <= 1 ||
          s.IsSlope && BlocksSlope(s, from, to, delta)))) return false;
-    if (!ignorePlayer && player is { } motor && !target.Held &&
+    if (!ignorePlayer && player is { } motor && !target.Held && target.SeparatingFrom != motor &&
         EnvironmentSweep.Time(from, delta, motor.Collider) <= 1) return false;
     return !Targets.Any(t => t != target && t.Present && t.Actor?.Alive != false &&
       ignored?.Contains(t.Id) != true && EnvironmentSweep.Time(from, delta, t.Motor.Collider) <= 1);
@@ -219,11 +221,10 @@ public sealed class PhysicalScene {
     new(Math.Max(0, Math.Max(a.X - b.Right, b.X - a.Right)), Math.Max(0, Math.Max(a.Y - b.Bottom, b.Y - a.Bottom)));
 
   internal IEnumerable<Shape> Geometry(Motor? motor = null) {
-    if (motor is not null && motor != player && player is not null && Target(motor) is { } dropping &&
-        (dropping.Settling || dropping.Prop is not null))
-      yield return new("physical:rider-clearance", player.Collider, Surface.OneWay);
+    if (motor is not null && RiderClearance(motor) is { } rider) yield return rider;
     foreach (var target in Targets) {
-      if (target.Motor == motor || target.Collider is not { } shape) continue;
+      if (target.Motor == motor || motor is not null && target.SeparatingFrom == motor ||
+          target.Collider is not { } shape) continue;
       if (target.Actor is not null && (motor != player || playerSettings.Values.Ride != true)) continue;
       yield return shape;
     }
@@ -236,6 +237,9 @@ public sealed class PhysicalScene {
     return time <= 1 && to.OverlapsX(from.X + delta.X * time, from.Right + delta.X * time) ?
       time : float.PositiveInfinity;
   }
+
+  internal bool IgnoresReleasePair(Motor a, Motor b) =>
+    Target(a)?.SeparatingFrom == b || Target(b)?.SeparatingFrom == a;
 
   internal Actions Input(Motor motor, Actions held, Actions pressed, bool stunned) {
     grabDown = !stunned && (held & (Actions.Grab | Actions.Context)) != 0;
@@ -345,6 +349,7 @@ public sealed class PhysicalScene {
     target.Settling = true;
     target.FallingAttack = false;
     target.Thrown = !drop && target.Flight > 0;
+    target.SeparatingFrom = drop ? null : carrier;
     Vector2 velocity = drop ? Vector2.Zero :
       Vector2.Normalize(new(x, y)) * new Vector2(policy.ThrowX!.Value, policy.ThrowY!.Value) +
       carrier.Velocity * policy.Inherit!.Value;
@@ -360,6 +365,7 @@ public sealed class PhysicalScene {
     if (target == Carried) { Carrier = null; Carried = null; }
     if (target == Grip) Grip = null;
     target.Held = target.Present = target.Thrown = target.Settling = false;
+    target.SeparatingFrom = null;
     target.ResetPending = recover;
     target.Recovery = recover ? target.Settings.Values.RecoveryTicks!.Value : 0;
     target.Motor.Impulse(Vector2.Zero);
@@ -375,10 +381,16 @@ public sealed class PhysicalScene {
     foreach (var target in props)
       if (target.Settings.Values.Reset == true) {
         target.Settling = target.Thrown = false;
+        target.SeparatingFrom = null;
         target.ResetPending = true;
         target.Recovery = 0;
       }
   }
+
+  private Shape? RiderClearance(Motor motor) =>
+    player is { } rider && motor != rider && Target(motor) is { } target &&
+    target.SeparatingFrom != rider && (target.Settling || target.Prop is not null)
+      ? new("physical:rider-clearance", rider.Collider, Surface.OneWay) : null;
 
   internal IEnumerable<Motor> Riders(Motor root, string id) {
     var queue = new Queue<(Motor Motor, string? Id)>();
@@ -399,7 +411,7 @@ public sealed class PhysicalScene {
     var ids = group.Select(Target).OfType<PhysicalTarget>().Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
     var delta = new Vector2(dx, 0);
     if (group.Any(m => !scene.CanTransport(m, delta, target.Id, ids) ||
-        Motors().Any(other => !group.Contains(other) && !Excluded(other) &&
+        Motors().Any(other => !group.Contains(other) && !Excluded(other) && !IgnoresReleasePair(m, other) &&
           EnvironmentSweep.Time(m.Collider, delta, other.Collider) <= 1))) return false;
     foreach (var m in group) {
       m.Feet += delta;
@@ -434,8 +446,10 @@ public sealed class PhysicalScene {
     Motor motor = target.Motor;
     Vector2 delta = motor.Velocity * Dt;
     Box from = motor.Collider;
-    var geometry = SweepGeometry(motor, target.WasThrown)
-      .Select(s => (s.Shape, Time: ImpactTime(from, delta - s.Delta, s.Previous, s.Shape.Surface)))
+    var obstacles = SweepGeometry(motor, target.WasThrown);
+    if (RiderClearance(motor) is { } rider)
+      obstacles = obstacles.Append((rider, rider.Bounds, Vector2.Zero));
+    var geometry = obstacles.Select(s => (s.Shape, Time: ImpactTime(from, delta - s.Delta, s.Previous, s.Shape.Surface)))
       .Where(h => h.Time <= 1).OrderBy(h => h.Time).ThenBy(h => h.Shape.Id, StringComparer.Ordinal).FirstOrDefault();
     float limit = geometry.Shape is null ? float.PositiveInfinity : geometry.Time;
     var rule = target.Settings.Values;
@@ -471,8 +485,8 @@ public sealed class PhysicalScene {
       }
       if (rule.Response == "bounce") {
         bool vertical = motor.Grounded || motor.CeilingNormal != Vector2.Zero ||
-          geometry.Shape is { } block && hit.Target is null &&
-          !block.Bounds.OverlapsY(from.Y, from.Bottom);
+          geometry.Shape is { } block && geometry.Time == limit &&
+          (block.Surface == Surface.OneWay || !block.Bounds.OverlapsY(from.Y, from.Bottom));
         motor.Impulse(vertical ? new(velocity.X * 0.65f, -velocity.Y * 0.55f) :
           new(-velocity.X * 0.55f, Math.Min(-120, velocity.Y * 0.5f)));
       } else {
@@ -515,8 +529,9 @@ public sealed class PhysicalScene {
         } else scene.Move(motor, Dt, belt);
         if (motor.Grounded) {
           target.FallingAttack = false;
-          if (!target.Thrown && motor.Support?.Id != "physical:rider-clearance") target.Settling = false;
+          if (!target.Thrown && !target.Separating && motor.Support?.Id != "physical:rider-clearance") target.Settling = false;
         }
+        UpdateSeparation(target);
       }
       if (target.Prop is null || !target.Present) continue;
       if (motor.Feet.Y > scene.Definition.Bounds.Bottom) Remove(target, target.Settings.Values.Recover == true);
@@ -550,4 +565,16 @@ public sealed class PhysicalScene {
     RunSpeed = tuning.RunSpeed * playerSettings.Values.CarrySpeed!.Value,
     JumpSpeed = tuning.JumpSpeed * playerSettings.Values.CarryJump!.Value
   };
+
+  private static void UpdateSeparation(PhysicalTarget target) {
+    if (target.SeparatingFrom is not { } owner) return;
+    Box body = target.Motor.Collider;
+    Box carrier = owner.Collider;
+    Vector2 relative = target.Motor.Velocity - owner.Velocity;
+    // Overhead release starts with a small vertical gap. Keep the pair excluded
+    // while that gap is closing, even if the colliders have not overlapped yet.
+    if (body.Right < carrier.X && relative.X <= 0 || body.X > carrier.Right && relative.X >= 0 ||
+        body.Bottom < carrier.Y && relative.Y < 0 || body.Y > carrier.Bottom && relative.Y >= 0)
+      target.SeparatingFrom = null;
+  }
 }

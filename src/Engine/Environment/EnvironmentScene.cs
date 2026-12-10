@@ -406,6 +406,7 @@ public sealed class EnvironmentScene {
       foreach (var (motor, move) in pushes)
         if (bodies.Any(b => Blocks(b) && !pushes.ContainsKey(b.Motor) &&
             (physical.Target(motor) is not null || b.Physical is not null) &&
+            !physical.IgnoresReleasePair(motor, b.Motor) &&
             EnvironmentSweep.Time(motor.Collider, move.Delta, b.Motor.Collider) <= 1)) return false;
     }
     var ignored = pushes.Keys.Select(m => scene.Physical?.Target(m)?.Id).OfType<string>()

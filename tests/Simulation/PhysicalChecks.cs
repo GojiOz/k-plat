@@ -19,6 +19,9 @@ internal static class PhysicalChecks {
     ("physical plate exclusion, prior-tick signal, safe gate closing and deck transport", Plate),
     ("physical throw sweep, block priority, once-per-lifetime damage and renewal", Throw),
     ("physical upward, vertical down and diagonal throw inputs", Aim),
+    ("physical release clears a stationary, walking, running, ascending or falling owner", ThrowSeparation),
+    ("physical release preserves reversal and inherited velocity", ThrowInheritance),
+    ("physical release keeps adjacent walls, ceilings and returning owner collision", ThrowClearance),
     ("physical living actor suspension, safe profile switch and death release", ActorCarry),
     ("physical descending top support, ride displacement and side damage", Ride),
     ("physical recovery delay, reset clearance and permanent defeat", Recovery),
@@ -348,6 +351,107 @@ internal static class PhysicalChecks {
     for (int i = 0; i < 8; i++) Step(combat);
     Check(scene.Environment!.Objects[0].Collider is null && combat.Score == 0,
       "A thin block must win the tie with a hurtbox and absorb that throw impact.");
+  }
+
+  private static void ThrowClearance() {
+    var scene = Movement([("crate", Crate, 258, 600)], [
+      Floor, new("wall", new(330, 480, 2, 60))
+    ]);
+    Motor player = scene.Spawn(Size);
+    Move(scene, player, press: Actions.Grab);
+    var prop = Find(scene, "crate");
+    for (int i = 0; i < 40; i++) Move(scene, player, Actions.Right);
+    Check(prop.Held && prop.Motor.Collider.Right is >= 325 and <= 330, "Expected held crate beside the wall.");
+    Move(scene, player, Actions.Right, Actions.Grab);
+    Check(!prop.Thrown && prop.Motor.Collider.Right <= 330 && prop.Motor.Velocity.X == 0,
+      "A wall immediately beside the held crate must stop the throw.");
+
+    scene = Movement([("crate", Crate, 258, 600)], [Floor, new("ceiling", new(140, 488, 190, 4))]);
+    player = scene.Spawn(Size);
+    Move(scene, player, press: Actions.Grab);
+    prop = Find(scene, "crate");
+    Check(prop.Held, "The crate should fit below the ceiling before release.");
+    Move(scene, player, Actions.Up, Actions.Grab);
+    Check(!prop.Thrown && prop.Motor.Collider.Y >= 492 && prop.Motor.Velocity.Y == 0,
+      "The ceiling must stop an upward throw during separation.");
+
+    scene = Movement([("crate", Crate, 258, 600)]);
+    player = scene.Spawn(Size);
+    Move(scene, player, press: Actions.Grab);
+    prop = Find(scene, "crate");
+    Move(scene, player, Actions.Up, Actions.Grab);
+    Check(prop.Thrown && !prop.Separating, "Upward clearance should end separation without waiting for a timer.");
+    for (int i = 0; i < 65; i++) Move(scene, player);
+    Check(!prop.Thrown && prop.Motor.Support?.Id == "physical:rider-clearance" &&
+      prop.Motor.Collider.Bottom <= player.Collider.Y + 0.01f, "A returning throw must collide with its former owner.");
+
+    var (frontScene, combat) = Combat([("crate", Crate, 258, 600)], [], player: new(Anchor: "front"));
+    Step(combat, press: Actions.Grab);
+    var front = Find(frontScene, "crate");
+    Check(front.Held, "Expected the crate to attach in front of the carrier.");
+    float startX = combat.Player.Motor.Feet.X;
+    Step(combat, Actions.Right | Actions.Run, Actions.Grab);
+    Check(combat.Player.Motor.Feet.X > startX + 1 && front.Thrown,
+      "The carrier must also ignore the released prop while stepping forward into its old collider.");
+
+    scene = Make([("crate", Crate with { Rules = Crate.Rules! with { Drop = "inPlace" } }, 258, 600)],
+      null, null, null);
+    player = scene.Spawn(Size);
+    Move(scene, player, press: Actions.Grab);
+    prop = Find(scene, "crate");
+    Move(scene, player, Actions.Down, Actions.Grab);
+    for (int i = 0; i < 12; i++) Move(scene, player);
+    Check(!prop.Thrown && !prop.Separating && prop.Motor.Support?.Id == "physical:rider-clearance",
+      "An in-place drop should keep ordinary player clearance from the first tick.");
+  }
+
+  private static void ThrowInheritance() {
+    var (scene, combat) = Combat([("crate", Crate, 258, 600)], [],
+      player: new(ThrowX: 780, ThrowY: 650, Inherit: 0.5f));
+    Step(combat, press: Actions.Grab);
+    for (int i = 0; i < 10; i++) Step(combat, Actions.Right | Actions.Run);
+    for (int i = 0; i < 4; i++)
+      Step(combat, Actions.Right | Actions.Jump, i == 0 ? Actions.Jump : Actions.None);
+    Vector2 before = combat.Player.Motor.Velocity;
+    Check(before.X > 0 && before.Y < 0, "Expected a rightward, ascending carrier before reversing.");
+    Vector2 launch = Vector2.Normalize(new Vector2(-1, -1)) * new Vector2(780, 650) + before * 0.5f;
+    Step(combat, Actions.Left | Actions.Up, Actions.Grab);
+    var prop = Find(scene, "crate");
+    Vector2 expected = launch + new Vector2(0, Crate.Gravity * (float)FixedStep.Seconds);
+    Check(prop.Thrown && Vector2.Distance(prop.Motor.Velocity, expected) < 0.01f && prop.Motor.Velocity.X < 0,
+      $"Reversal should use the current aim and the carrier velocity at release. Expected {expected}, got {prop.Motor.Velocity}.");
+  }
+
+  private static void ThrowSeparation() {
+    var creature = new ActorSpec(Art: "test", Width: 40, Height: 40, Contact: 4,
+      Physical: new(Lift: true, ThrowDamage: 4, Targets: "all"));
+    foreach (bool actor in new[] { false, true }) {
+      foreach (string motion in new[] { "stationary", "walking", "running", "ascending", "falling" }) {
+        var (scene, combat) = actor ? Combat([], [("target", creature, 258, 600, null)]) :
+          Combat([("target", Crate, 258, 600)], []);
+        Step(combat, press: Actions.Grab);
+        var target = Find(scene, "target");
+        Check(target.Held, "Expected a carried entity before release.");
+        Actions movement = motion == "stationary" ? Actions.None : Actions.Right;
+        if (motion is "running" or "ascending" or "falling") movement |= Actions.Run;
+        if (motion != "stationary")
+          for (int i = 0; i < 12; i++) Step(combat, movement);
+        if (motion is "ascending" or "falling") {
+          Step(combat, movement | Actions.Jump, Actions.Jump);
+          if (motion == "falling")
+            for (int i = 0; i < 25 && combat.Player.Motor.Velocity.Y <= 150; i++) Step(combat, movement);
+          Check(!combat.Player.Motor.Grounded &&
+            (motion == "ascending" ? combat.Player.Motor.Velocity.Y < 0 : combat.Player.Motor.Velocity.Y > 0),
+            $"Expected carrier to be {motion}.");
+        }
+        float x = target.Motor.Feet.X;
+        Step(combat, movement, Actions.Grab);
+        for (int i = 0; i < 9; i++) Step(combat, movement);
+        Check(target.Thrown && target.Motor.Velocity.X == 780 && target.Motor.Feet.X > x + 120 &&
+          !target.Separating && combat.Player.Hp == combat.Player.MaxHp,
+          $"{(actor ? "Creature" : "Prop")} throw lost momentum, failed to separate, or hit its {motion} carrier.");
+      }
+    }
   }
 
   private static void Validation() {

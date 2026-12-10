@@ -12,6 +12,7 @@ public sealed class PhysicalTarget {
   public string Team => Actor?.Spec.Team ?? Prop!.Spec.Team;
   public bool Held { get; internal set; }
   public bool Settling { get; internal set; }
+  public bool Separating => SeparatingFrom is not null;
   public bool Thrown { get; internal set; }
   public string? Thrower { get; internal set; }
   public string? ThrowTeam { get; internal set; }
@@ -24,6 +25,7 @@ public sealed class PhysicalTarget {
   public int Recovery { get; internal set; }
   public int Flight { get; internal set; }
   internal bool FallingAttack { get; set; }
+  internal Motor? SeparatingFrom { get; set; }
   internal bool WasThrown { get; set; }
   internal Box Previous { get; set; }
   internal HashSet<string> Registry { get; } = new(StringComparer.Ordinal);
