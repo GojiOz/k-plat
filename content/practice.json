@@ -1,0 +1,4 @@
+{
+  "rules": { "showHud": false, "camera": { "zoom": 0.85 }, "movement": { "gravity": 2000 } },
+  "placement": { "buffer": 0.15 }
+}

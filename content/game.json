@@ -1,0 +1,9 @@
+{
+  "id": "k-plat:sandbox",
+  "rules": "rules.json",
+  "input": "input.json",
+  "art": "art",
+  "entry": "course",
+  "scenes": { "course": "course.json", "practice": "practice.json" },
+  "profiles": ["precise.json", "momentum.json"]
+}
