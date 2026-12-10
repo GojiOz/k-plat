@@ -9,7 +9,9 @@ Each commission has acceptance tests and a standalone specification. Implement i
    - **3B Physical interactions**: push/pull, carry/lift/throw objects and enemies, riding eligible creatures, thrown attacks, object collision and reset policies.
    - **3C.1 Advanced conventional locomotion**: ladders/ropes/vines, swimming/currents, wall slide/jump, dash/slide/crouch, ledge grab/mantle, multiple jumps, charge jump/slam, glide/hover/flight.
    - **3C.2 Exotic traversal**: grappling/swinging, gravity reversal, wall/ceiling crawling and interactions with existing support/collision.
-4. **Tiled and scene management**: tile/image layers, parallax, collision/object layers, named transitions, exits/checkpoints, camera zones, scene cache and reset semantics, authored test maps with no owner art.
+4. **Tiled and scene management** (two separately commissioned parts):
+   - **4A Tiled import and level authoring**: source-neutral finite orthogonal JSON maps, tile/image layers, parallax, collision and gameplay object placements for existing systems, named marker metadata, editable test maps and authoring guide.
+   - **4B Named scene travel and management**: entry/exit transitions, camera zones, connected scenes, player/held-entity transfer policy, cache and reset semantics, scene-re-entry renewal, transition validation.
 5. **Characters, abilities and power-ups**: ability costs/cooldowns/charges, unlocks, configurable characters and switching, forms, mounts/vehicles, weapons/equipment, companions and party capability foundations.
 6. **World structure and progression**: stage select, node maps/secret exits, connected world, ability gates, optional RPG inventory/stats/XP/levels, progression rules and character recruitment.
 7. **Narrative and persistence**: independent game discovery/selection and slots, versioned save/resume, NPC dialogue/portraits/choices, shops, quests, flags, scripts, persistence of actors and world changes.
