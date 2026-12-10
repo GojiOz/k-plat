@@ -1,0 +1,57 @@
+{
+  "type": "tileset",
+  "version": "1.10",
+  "tiledversion": "1.11.2",
+  "name": "structure",
+  "image": "../art/structure.png",
+  "imagewidth": 266,
+  "imageheight": 134,
+  "tilewidth": 64,
+  "tileheight": 64,
+  "tilecount": 8,
+  "columns": 4,
+  "margin": 2,
+  "spacing": 2,
+  "tiles": [
+    {
+      "id": 0,
+      "properties": [
+        {
+          "name": "surface",
+          "type": "string",
+          "value": "solid"
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "properties": [
+        {
+          "name": "surface",
+          "type": "string",
+          "value": "solid"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "properties": [
+        {
+          "name": "surface",
+          "type": "string",
+          "value": "slopeUp"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "properties": [
+        {
+          "name": "surface",
+          "type": "string",
+          "value": "oneWay"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,151 @@
+using System.Numerics;
+using KPlat.Engine;
+
+namespace KPlat.Sandbox;
+
+internal sealed partial class TiledImporter {
+  private TiledMap Placements(string id) {
+    Dictionary<int, TiledObject> byNumber = [];
+    Dictionary<string, TiledObject> byId = new(StringComparer.Ordinal);
+    foreach (var obj in objects) {
+      obj.Node.Require(byNumber.TryAdd(obj.Number, obj), "duplicate Tiled object ID");
+      AddId(obj.Node, obj.Id);
+      byId.Add(obj.Id, obj);
+    }
+
+    TiledObject? Target(TiledObject obj, string property, string kind) {
+      var (number, key) = obj.Reference(property);
+      if (number is null && key is null) return null;
+      var target = number.HasValue ? byNumber.GetValueOrDefault(number.Value) : byId.GetValueOrDefault(key!);
+      obj.Node.Require(target?.Kind == kind, $"property '{property}' must reference a {kind} object");
+      return target;
+    }
+
+    Box Area(TiledObject obj) {
+      Box area = obj.Area();
+      Rectangle(obj.Node, area);
+      return area;
+    }
+
+    T? Patch<T>(TiledObject obj) where T : class => obj.File("patch") is string file
+      ? ContentJson.Read<T>(ContentPath.Resolve(root, path, file)) : null;
+
+    Dictionary<string, Vector2> entries = new(StringComparer.Ordinal);
+    Dictionary<string, Box> cameraZones = new(StringComparer.Ordinal);
+    List<SceneExit> exits = [];
+    List<ActorPlacement> actors = [];
+    List<CheckpointSpec> checkpoints = [];
+    List<PickupSpec> pickups = [];
+    List<EnvironmentPlacement> environment = [];
+    List<PhysicalPlacement> props = [];
+    List<TraversalRegion> regions = [];
+    List<GrapplePoint> grapples = [];
+    List<GravityZone> gravity = [];
+    string? defaultEntry = null;
+    Box? goal = null;
+    foreach (var obj in objects) {
+      switch (obj.Kind) {
+        case "Entry":
+          string name = obj.Required("entry");
+          CombatValidation.Id(name);
+          obj.Node.Require(entries.TryAdd(name, CheckedPosition(obj.Node, obj.Point())), $"duplicate entry '{name}'");
+          if (obj.Bool("default", false)) {
+            obj.Node.Require(defaultEntry is null, "multiple default entries");
+            defaultEntry = name;
+          }
+          break;
+        case "Exit":
+          string destination = obj.Required("scene");
+          string destinationEntry = obj.Required("entry");
+          CombatValidation.Id(destination);
+          CombatValidation.Id(destinationEntry);
+          exits.Add(new(obj.Id, Area(obj), destination, destinationEntry));
+          break;
+        case "CameraZone":
+          cameraZones.Add(obj.Id, Area(obj));
+          break;
+        case "Solid":
+        case "OneWay":
+        case "SlopeUp":
+        case "SlopeDown":
+          Box area = Area(obj);
+          Surface surface = SurfaceOf(obj.Node, char.ToLowerInvariant(obj.Kind[0]) + obj.Kind[1..]);
+          obj.Node.Require(surface is not (Surface.RiseLeft or Surface.RiseRight) || area.Width == 64 && area.Height == 64,
+            "slope collision must be 64×64");
+          geometry.Add(new(obj.Id, area, surface, obj.Bool("traversable", true)));
+          break;
+        case "Actor":
+          Vector2 actor = CheckedPosition(obj.Node, obj.Feet());
+          var actorPatch = Patch<TiledActorPatch>(obj);
+          actors.Add(new(obj.Id, obj.Required("catalog"), actor.X, actor.Y,
+            actorPatch?.Rules, actorPatch?.Movement, actorPatch?.Physical, actorPatch?.Traversal));
+          break;
+        case "Prop":
+          Vector2 prop = CheckedPosition(obj.Node, obj.Feet());
+          props.Add(new(obj.Id, obj.Required("catalog"), prop.X, prop.Y, Patch<PhysicalPolicy>(obj)));
+          break;
+        case "Checkpoint":
+          Vector2 spawn = CheckedPosition(obj.Node, (Target(obj, "spawn", "Spawn") ??
+            throw new InvalidDataException($"{obj.Node.Context}: missing property 'spawn'.")).Point());
+          checkpoints.Add(new(obj.Id, Area(obj), spawn.X, spawn.Y));
+          break;
+        case "Pickup":
+          pickups.Add(new(obj.Id, Area(obj), obj.NumberValue("hp"), obj.Int("ammo")));
+          break;
+        case "Goal":
+          obj.Node.Require(goal is null, "duplicate goal");
+          goal = Area(obj);
+          break;
+        case "Environment":
+          Box box = Area(obj);
+          var route = Target(obj, "path", "Path")?.Polyline();
+          var drop = Target(obj, "drop", "Drop");
+          var policy = Patch<EnvironmentPolicy>(obj);
+          if (obj.Has("enabled")) policy = (policy ?? new()) with { Enabled = obj.Bool("enabled", true) };
+          environment.Add(new(obj.Id, obj.Required("catalog"), box, route, obj.Text("signal"),
+            obj.Text("key"), policy, drop is null ? null : Area(drop)));
+          break;
+        case "Traversal":
+          regions.Add(new(obj.Id, obj.Required("kind"), Area(obj), obj.Int("priority"), obj.NumberValue("currentX"),
+            obj.NumberValue("currentY"), obj.Bool("align", false), obj.Bool("automatic", false),
+            obj.Bool("topEntry", true), obj.Bool("bottomEntry", true)));
+          break;
+        case "Grapple":
+          Vector2 point = CheckedPosition(obj.Node, obj.Point());
+          var platform = Target(obj, "platform", "Environment");
+          if (platform is not null) point -= platform.Position;
+          grapples.Add(new(obj.Id, point.X, point.Y, platform?.Id, obj.Text("mode"),
+            obj.Bool("enabled", true), obj.Text("tag")));
+          break;
+        case "GravityZone":
+          obj.Node.Require(obj.Has("up"), "missing property 'up'");
+          gravity.Add(new(obj.Id, Area(obj), obj.Bool("up", false), obj.Int("priority"), obj.Bool("returnOnExit", true)));
+          break;
+        case "Path":
+          var waypoints = obj.Polyline();
+          obj.Node.Require(waypoints.Length >= 2, "a path needs at least two vertices");
+          foreach (var waypoint in waypoints) CheckedPosition(obj.Node, waypoint.Vector);
+          break;
+        case "Drop":
+          Area(obj);
+          break;
+        case "Spawn":
+          CheckedPosition(obj.Node, obj.Point());
+          break;
+        default:
+          obj.Node.Require(false, $"unknown gameplay class '{obj.Kind}'");
+          break;
+      }
+    }
+    map.Require(defaultEntry is not null, "one Entry needs boolean default=true");
+    SceneMarkers markers = new(defaultEntry!, new System.Collections.ObjectModel.ReadOnlyDictionary<string, Vector2>(entries),
+      exits.AsReadOnly(), new System.Collections.ObjectModel.ReadOnlyDictionary<string, Box>(cameraZones));
+    SceneDefinition scene = new(id, bounds, geometry, entries[defaultEntry!], markers: markers);
+    CombatCourse? combat = actors.Count + checkpoints.Count + pickups.Count > 0 || goal is not null
+      ? new(actors.ToArray(), checkpoints.ToArray(), pickups.ToArray(), goal) : null;
+    MapVisuals presentation = new(Path.GetRelativePath(root, path),
+      new(map.At("parallaxoriginx").Number(), map.At("parallaxoriginy").Number()), visuals.AsReadOnly());
+    return new(scene, presentation, combat, environment.Count == 0 ? null : new(environment.ToArray()),
+      props.ToArray(), regions.ToArray(), new(grapples.ToArray(), gravity.ToArray()), ids);
+  }
+}

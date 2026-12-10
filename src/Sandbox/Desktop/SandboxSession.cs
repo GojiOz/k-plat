@@ -6,6 +6,7 @@ using static Raylib_cs.Raylib;
 namespace KPlat.Sandbox;
 
 internal sealed class SandboxSession {
+  public MapVisuals? Map => content.MapVisuals.GetValueOrDefault(sceneId);
   public bool Paused { get; private set; }
   public bool Debug { get; private set; }
   public SceneInstance Scene { get; private set; } = null!;
@@ -44,7 +45,7 @@ internal sealed class SandboxSession {
 
   public SandboxSession(SandboxContent content) {
     this.content = content;
-    sceneIds = Course.Ids.Where(content.Scenes.ContainsKey).ToArray();
+    sceneIds = content.Scenes.Keys.ToArray();
     sceneId = content.Manifest.Entry;
     SelectProfile(false);
     Restart();

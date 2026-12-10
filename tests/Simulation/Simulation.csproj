@@ -6,6 +6,6 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../src/Engine/Engine.csproj" />
+    <ProjectReference Include="../../src/Sandbox/Sandbox.csproj" />
   </ItemGroup>
 </Project>

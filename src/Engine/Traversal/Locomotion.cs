@@ -173,7 +173,7 @@ public sealed class Locomotion(TraversalSettings settings) {
         return Move(motor, scene, new(x * s.ClimbSpeed, 0));
       }
       if (y > 0 && motor.Support?.Surface == Surface.OneWay && motor.Feet.Y <= climb.Area.Y + 0.01f)
-        motor.IgnoreSupport();
+        motor.IgnoreSupport(scene);
       return Move(motor, scene, new(horizontal, y < 0
         ? Math.Max(-s.ClimbSpeed, (climb.Area.Y - motor.Feet.Y) / Dt) : y * s.ClimbSpeed));
     }

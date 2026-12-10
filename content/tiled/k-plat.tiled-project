@@ -1,0 +1,337 @@
+{
+  "automappingRulesFile": "",
+  "commands": [],
+  "extensionsPath": "extensions",
+  "folders": [
+    "."
+  ],
+  "propertyTypes": [
+    {
+      "id": 1,
+      "name": "Entry",
+      "type": "class",
+      "color": "#ffc59866",
+      "drawFill": true,
+      "useAs": [
+        "object"
+      ],
+      "members": [
+        {
+          "name": "default",
+          "type": "bool",
+          "value": false
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Exit",
+      "type": "class",
+      "color": "#ff789fbd",
+      "drawFill": true,
+      "useAs": [
+        "object"
+      ],
+      "members": []
+    },
+    {
+      "id": 3,
+      "name": "CameraZone",
+      "type": "class",
+      "color": "#ff84b9a5",
+      "drawFill": true,
+      "useAs": [
+        "object"
+      ],
+      "members": []
+    },
+    {
+      "id": 4,
+      "name": "Solid",
+      "type": "class",
+      "color": "#ffc59866",
+      "drawFill": true,
+      "useAs": [
+        "object"
+      ],
+      "members": [
+        {
+          "name": "traversable",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "name": "OneWay",
+      "type": "class",
+      "color": "#ff789fbd",
+      "drawFill": true,
+      "useAs": [
+        "object"
+      ],
+      "members": [
+        {
+          "name": "traversable",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "name": "SlopeUp",
+      "type": "class",
+      "color": "#ff84b9a5",
+      "drawFill": true,
+      "useAs": [
+        "object"
+      ],
+      "members": [
+        {
+          "name": "traversable",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "name": "SlopeDown",
+      "type": "class",
+      "color": "#ffc59866",
+      "drawFill": true,
+      "useAs": [
+        "object"
+      ],
+      "members": [
+        {
+          "name": "traversable",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "name": "Actor",
+      "type": "class",
+      "color": "#ff789fbd",
+      "drawFill": true,
+      "useAs": [
+        "object"
+      ],
+      "members": [
+        {
+          "name": "catalog",
+          "type": "string",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "name": "Prop",
+      "type": "class",
+      "color": "#ff84b9a5",
+      "drawFill": true,
+      "useAs": [
+        "object"
+      ],
+      "members": [
+        {
+          "name": "catalog",
+          "type": "string",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "name": "Checkpoint",
+      "type": "class",
+      "color": "#ffc59866",
+      "drawFill": true,
+      "useAs": [
+        "object"
+      ],
+      "members": [
+        {
+          "name": "spawn",
+          "type": "object",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "name": "Spawn",
+      "type": "class",
+      "color": "#ff789fbd",
+      "drawFill": true,
+      "useAs": [
+        "object"
+      ],
+      "members": []
+    },
+    {
+      "id": 12,
+      "name": "Pickup",
+      "type": "class",
+      "color": "#ff84b9a5",
+      "drawFill": true,
+      "useAs": [
+        "object"
+      ],
+      "members": [
+        {
+          "name": "hp",
+          "type": "float",
+          "value": 0
+        },
+        {
+          "name": "ammo",
+          "type": "int",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "name": "Goal",
+      "type": "class",
+      "color": "#ffc59866",
+      "drawFill": true,
+      "useAs": [
+        "object"
+      ],
+      "members": []
+    },
+    {
+      "id": 14,
+      "name": "Environment",
+      "type": "class",
+      "color": "#ff789fbd",
+      "drawFill": true,
+      "useAs": [
+        "object"
+      ],
+      "members": [
+        {
+          "name": "catalog",
+          "type": "string",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "name": "Path",
+      "type": "class",
+      "color": "#ff84b9a5",
+      "drawFill": true,
+      "useAs": [
+        "object"
+      ],
+      "members": []
+    },
+    {
+      "id": 16,
+      "name": "Drop",
+      "type": "class",
+      "color": "#ffc59866",
+      "drawFill": true,
+      "useAs": [
+        "object"
+      ],
+      "members": []
+    },
+    {
+      "id": 17,
+      "name": "Traversal",
+      "type": "class",
+      "color": "#ff789fbd",
+      "drawFill": true,
+      "useAs": [
+        "object"
+      ],
+      "members": [
+        {
+          "name": "priority",
+          "type": "int",
+          "value": 0
+        },
+        {
+          "name": "currentX",
+          "type": "float",
+          "value": 0
+        },
+        {
+          "name": "currentY",
+          "type": "float",
+          "value": 0
+        },
+        {
+          "name": "align",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "automatic",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "topEntry",
+          "type": "bool",
+          "value": true
+        },
+        {
+          "name": "bottomEntry",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "name": "Grapple",
+      "type": "class",
+      "color": "#ff84b9a5",
+      "drawFill": true,
+      "useAs": [
+        "object"
+      ],
+      "members": [
+        {
+          "name": "enabled",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "name": "GravityZone",
+      "type": "class",
+      "color": "#ffc59866",
+      "drawFill": true,
+      "useAs": [
+        "object"
+      ],
+      "members": [
+        {
+          "name": "priority",
+          "type": "int",
+          "value": 0
+        },
+        {
+          "name": "returnOnExit",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    }
+  ]
+}

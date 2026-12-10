@@ -557,7 +557,7 @@ public sealed class PhysicalScene {
     }
     Box old = EnvironmentSweep.Offset(body.Collider, -delta);
     if (!supported && (delta.Y >= 0 || rider.Feet.Y > old.Y || rider.Feet.Y < body.Collider.Y ||
-        !rider.Collider.OverlapsX(body.Collider.X, body.Collider.Right) || rider.IgnoredPlatform?.Id == id)) return;
+        !rider.Collider.OverlapsX(body.Collider.X, body.Collider.Right) || rider.IgnoresPlatform(id))) return;
     Vector2 move = supported ? delta : new(0, body.Collider.Y - rider.Feet.Y);
     if (!scene.CanTransport(rider, move, id)) {
       body.Feet = start;

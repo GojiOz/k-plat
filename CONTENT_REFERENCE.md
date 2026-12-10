@@ -1,6 +1,6 @@
 # Sandbox content reference
 
-The desktop executable reads `content/game.json` from its executable directory. Keys are case-sensitive. JSON types must match the tables. Omit optional fields to inherit. Null, duplicate keys and unknown properties are rejected. Paths must be relative to the owning manifest directory and stay inside it. There is one sandbox game with two movement scenes, two variants of a shared combat layout, a dynamic environment layout, a physical interaction course, and an advanced traversal course.
+The desktop executable reads `content/game.json` from its executable directory. Keys are case-sensitive. JSON types must match the tables. Omit optional fields to inherit. Engine JSON rejects null, duplicate keys and unknown properties. Legacy references resolve relative to their owning file and stay within its directory. Tiled map, tileset, image and object patch paths can refer to sibling directories inside the content root. The Tiled schema is documented in [TILED_REFERENCE.md](TILED_REFERENCE.md).
 
 ## Manifest
 
@@ -11,13 +11,13 @@ The desktop executable reads `content/game.json` from its executable directory. 
 | `rules` | string | Required. Game rules file. |
 | `input` | string | Required. Input bindings file. |
 | `art` | string | Required. Artwork directory. |
-| `scenes` | object | Required. Maps `course`, `practice` and optionally `combat-hp`, `combat-arcade`, `environment`, `physical` and `traversal` to patch files. |
+| `scenes` | object | Required. Maps scene IDs to patch files in F3 order. A patch with `map` accepts a new scene ID. A patch without it uses the legacy builder for `course`, `practice`, `combat-hp`, `combat-arcade`, `environment`, `physical`, `traversal` or `exotic`. |
 | `profiles` | string array | Required. At least two non-combat-only profiles. First eligible profile is selected at startup. |
 | `combat` | string | Optional path to a combat catalog. |
 | `environment` | string | Optional path to an environment archetype dictionary. |
 | `physical` | string | Optional path to a prop archetype dictionary. |
 
-A game rules document has optional `showHud` (boolean), `camera` (object), `movement` (object), `combat` (object), `environment` (object) and `physical` (object). A scene patch document has optional `rules` (same structure as game rules) and `placement` (movement object for the sandbox's controlled actor). A profile has required `id` (unique nonempty string), `name` (nonempty display string), and `movement` (object, possibly empty).
+A game rules document has optional `showHud` (boolean), `camera` (object), `movement` (object), `combat` (object), `environment` (object) and `physical` (object). A scene patch document has optional `rules` (same structure as game rules) `placement` (movement object for the sandbox's controlled actor), and `map` (relative Tiled .tmj or .json path). A profile has required `id` (unique nonempty string), `name` (nonempty display string), and `movement` (object, possibly empty).
 
 Scene settings resolve engine → game → scene. Movement resolves engine → game → scene → profile/archetype → placement → session. Fields merge independently. A present zero or false overrides inherited values. F1 displays the source of each effective field. A scene cannot inherit a prior scene's overrides. For example, `practice.json` contains:
 
@@ -389,7 +389,7 @@ An obstruction can leave an actor crouched after releasing Down. Mantles follow 
 
 ## Milestone 3C.2 exotic traversal
 
-Exotic capabilities use the same `traversal` gate, HUD rules and typed precedence as conventional capabilities. Each flag defaults to false except where indicated. A profile can use `exoticOnly: true` to appear only in enabled traversal scenes with an `exoticCourse`. `Grapple` and `GravityFlip` are remappable input actions. Surface crawl uses `Traversal`.
+Exotic capabilities use the same `traversal` gate, HUD rules and typed precedence as conventional capabilities. Each flag defaults to false except where indicated. A profile can use `exoticOnly: true` to appear only in enabled traversal scenes with an `exoticCourse` or imported grapple points or gravity zones. `Grapple` and `GravityFlip` are remappable input actions. Surface crawl uses `Traversal`.
 
 The scene patch can specify `"exoticCourse":"placements.json"`, relative to its file. The JSON object accepts optional `points` and `zones` arrays, empty by default. IDs are unique across traversal regions, points and zones.
 
@@ -451,3 +451,10 @@ Surface attach sweeps a short perpendicular approach to an eligible static `Trav
 | Moving geometry, combat and hazard | Motion and clearance use the shared solver. Blocked rope and displaced/invalid crawl contact release. Damage cancels exotic attachments and keeps world-space knockback. A hit preserves an inverted gravity assignment. |
 
 Recharge uses actual ground or ceiling support for the active gravity. A wall touch, a rope attachment and turning a corner cannot recharge. Timers stop on pause, hit-stop and while a cached scene is inactive. Suppressed input cannot fabricate a toggle or release. F3 retains motor and scene state, F2 deliberately starts fresh, and checkpoint or accepted profile change constructs a new motor with default orientation and standing clearance. Ordinary death preserves existing permanent defeat and reward provenance.
+
+
+## Milestone 4A Tiled placement sources
+
+The map supplies bounds, static collision and named entries. The usual scene patch owns rules and catalog references remain in the game manifest. A Tiled scene may mix map placements and JSON sidecars by category. Combat, environment, physical props, traversal regions, and exotic points/zones are each exclusive within their own category. IDs are unique across the imported scene, including map and sidecar placements. Empty enabled systems may use empty definitions in Tiled scenes. The game availability gates still apply.
+
+Facility-specific placement patch files use the same strict JSON as sidecars. An Actor patch wraps optional `rules`, `movement`, `physical` and `traversal` objects. Environment and Prop patches contain the fields of their existing placement `rules` object directly. A Tiled Environment object may set `enabled`, which takes precedence over its patch's `enabled`. Ordinary scene, archetype and placement precedence still preserves explicit false and zero.

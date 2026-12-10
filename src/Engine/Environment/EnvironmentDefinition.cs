@@ -72,6 +72,22 @@ public sealed class EnvironmentDefinition {
           $"{active[i].Definition.Placement.Id}: overlaps {active[j].Definition.Placement.Id}.");
   }
 
+  public void ValidatePaths(IEnumerable<Shape> geometry) {
+    Shape[] solids = geometry.Where(shape => shape.Surface == Surface.Solid).ToArray();
+    foreach (var obj in Objects.Where(obj => Enabled && obj.Enabled && obj.Placement.Path is not null)) {
+      var placement = obj.Placement;
+      var path = placement.Path!;
+      int segments = obj.Spec.Travel == "loop" ? path.Count : path.Count - 1;
+      for (int i = 0; i < segments; i++) {
+        Box from = placement.Area with { X = path[i].X, Y = path[i].Y };
+        var delta = path[(i + 1) % path.Count].Vector - path[i].Vector;
+        foreach (var shape in solids)
+          CombatValidation.Require(EnvironmentSweep.Time(from, delta, shape.Bounds) > 1,
+            $"{placement.Id}: path segment {i + 1} crosses solid '{shape.Id}'.");
+      }
+    }
+  }
+
   public void ValidateRespawn(Box body) {
     foreach (var obj in Objects.Where(o => Enabled && o.Enabled)) {
       var p = obj.Placement;

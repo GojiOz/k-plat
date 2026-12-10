@@ -41,7 +41,7 @@ public sealed class SceneInstance {
       if (shape.IsSlope && (actor.GravitySign > 0 || delta.Y > 0 && start.Bottom <= shape.Floor(actor.Feet.X)) &&
           actor.Feet.X + delta.X >= shape.Bounds.X && actor.Feet.X + delta.X <= shape.Bounds.Right &&
           end.Bottom > shape.Floor(actor.Feet.X + delta.X) + 0.001f && end.Y < shape.Bounds.Bottom) return false;
-      if (shape.Surface != Surface.OneWay || delta.Y <= 0 || actor.IgnoredPlatform?.Id == shape.Id) continue;
+      if (shape.Surface != Surface.OneWay || delta.Y <= 0 || actor.IgnoresPlatform(shape.Id)) continue;
       float time = (shape.Bounds.Y - start.Bottom) / delta.Y;
       if (time >= 0 && time < 1 && shape.Bounds.OverlapsX(start.X + delta.X * time, start.Right + delta.X * time))
         return false;
@@ -57,6 +57,25 @@ public sealed class SceneInstance {
       previous.Floor(edge) == candidate.Floor(edge);
   }
 
+  internal OneWayDrop Drop(Shape support) {
+    if (!Definition.Geometry.Contains(support)) return new(support);
+    // Static coplanar tiles form a deck only where their intervals touch or overlap.
+    var level = Definition.Geometry.Where(shape => shape.Surface == Surface.OneWay &&
+      shape.Bounds.Y == support.Bounds.Y).OrderBy(shape => shape.Bounds.X);
+    HashSet<string> deck = new(StringComparer.Ordinal);
+    float left = float.PositiveInfinity, right = float.NegativeInfinity;
+    foreach (var shape in level) {
+      if (shape.Bounds.X > right) {
+        if (deck.Contains(support.Id)) break;
+        deck.Clear();
+        left = shape.Bounds.X;
+      }
+      right = Math.Max(right, shape.Bounds.Right);
+      deck.Add(shape.Id);
+    }
+    return new(support, deck, left, right);
+  }
+
   public CombatScene EnableCombat(CombatCatalog catalog, CombatRules rules,
     IEnumerable<CombatSpawn> spawns, CombatSpawn player) {
     if (!rules.Enabled || Definition.Combat is null || Combat is not null)
@@ -67,6 +86,15 @@ public sealed class SceneInstance {
 
   private IEnumerable<Shape> GeometryFor(Motor actor) =>
     Physical is null ? Terrain : Terrain.Concat(Physical.Geometry(actor));
+
+  private static bool FloorTie(Shape candidate, Shape floor, float x, float dx, Shape? previous) {
+    if (candidate.IsSlope != floor.IsSlope) return candidate.IsSlope;
+    // At a seam the leading half-open interval owns the center foot.
+    bool OwnsCenter(Shape shape) => dx < 0 ? x > shape.Bounds.X && x <= shape.Bounds.Right :
+      x >= shape.Bounds.X && x < shape.Bounds.Right;
+    bool candidateOwns = OwnsCenter(candidate), floorOwns = OwnsCenter(floor);
+    return candidateOwns != floorOwns ? candidateOwns : candidate.Id == previous?.Id;
+  }
 
   private static bool Joined(Shape slope, Shape flat, float edge) =>
     slope.IsSlope && flat.Surface == Surface.Solid &&
@@ -173,7 +201,7 @@ public sealed class SceneInstance {
 
       foreach (Shape shape in GeometryFor(actor)) {
         Box bounds = shape.Bounds;
-        if (shape.Id == actor.IgnoredPlatform?.Id) continue;
+        if (actor.IgnoresPlatform(shape.Id)) continue;
         if (shape.IsSlope ? feet.X < bounds.X || feet.X > bounds.Right : !bounds.OverlapsX(body.X, body.Right))
           continue;
         float height = shape.Floor(feet.X);
@@ -186,14 +214,17 @@ public sealed class SceneInstance {
         // A ramp can lift the feet horizontally into a separate ceiling.
         if (follow && dx != 0 && height < feet.Y && BlocksRise(actor, body, height)) {
           actor.Feet = feet with { X = feet.X - dx };
-        Physical?.MoveAttachment(actor, new(-dx, 0));
+          Physical?.MoveAttachment(actor, new(-dx, 0));
           actor.WallNormal = new(-MathF.Sign(dx), 0);
           actor.Velocity = actor.Velocity with { X = 0 };
           MoveVertical(actor, 0, dy);
           return;
         }
         bool crossed = feet.Y <= height + 0.001f && target >= height;
-        if ((follow || crossed) && (floor is null || height < floor.Floor(feet.X))) floor = shape;
+        if (!follow && !crossed) continue;
+        if (floor is null || height < floor.Floor(feet.X) ||
+            height == floor.Floor(feet.X) && FloorTie(shape, floor, feet.X, dx, previous))
+          floor = shape;
       }
       if (floor is not null) {
         target = floor.Floor(feet.X);
@@ -216,10 +247,7 @@ public sealed class SceneInstance {
     }
     actor.Support = floor;
     actor.Feet = new(feet.X, target);
-    if (actor.IgnoredPlatform is Shape ignored &&
-        (actor.Collider.Y >= (Environment?.DropClearance(ignored) ?? ignored.Bounds.Y) ||
-         actor.Support is not null || !ignored.Bounds.OverlapsX(body.X, body.Right)))
-      actor.IgnoredPlatform = null;
+    actor.ClearDrops(Environment);
   }
 
   private void MoveVerticalInverted(Motor actor, float dy) {

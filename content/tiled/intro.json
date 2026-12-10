@@ -1,0 +1,8 @@
+{
+  "map": "maps/intro.tmj",
+  "rules": {
+    "combat": {
+      "enabled": false
+    }
+  }
+}
