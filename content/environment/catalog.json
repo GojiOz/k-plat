@@ -175,5 +175,50 @@
     "teams": [
       "player"
     ]
+  },
+  "physical-plate": {
+    "kind": "plate",
+    "art": "env-plate",
+    "teams": [
+      "prop"
+    ],
+    "acceptProps": true,
+    "minMass": 1
+  },
+  "physical-wall": {
+    "kind": "block",
+    "art": "env-wall",
+    "hp": 4,
+    "hits": [
+      "throw"
+    ]
+  },
+  "physical-gate": {
+    "kind": "gate",
+    "art": "env-door"
+  },
+  "physical-belt": {
+    "kind": "conveyor",
+    "art": "env-belt",
+    "belt": 112,
+    "teams": [
+      "player",
+      "prop"
+    ]
+  },
+  "physical-shuttle": {
+    "kind": "platform",
+    "art": "env-shuttle",
+    "surface": "oneWay",
+    "speed": 105,
+    "dwell": 72
+  },
+  "physical-hazard": {
+    "kind": "hazard",
+    "art": "env-spike",
+    "teams": [
+      "prop"
+    ],
+    "lethal": true
   }
 }

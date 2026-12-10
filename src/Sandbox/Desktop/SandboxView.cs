@@ -73,7 +73,15 @@ internal sealed class SandboxView : IDisposable {
       foreach (var sign in Course.Signs) DrawText(sign.Text, sign.X, sign.Y, 23, Ink);
     if (combat is null || combat.Player.Alive && !session.Debug && combat.Player.Attack is null && combat.Player.Charge == 0)
       DrawActor(session);
-    if (session.Scene.Environment is { } environment) environmentView.DrawWorld(environment, session.Viewport, session.Actor, session.Debug);
+    if (session.Scene.Environment is { } environment) {
+      if (session.Scene.Definition.Id == "environment")
+        foreach (var sign in EnvironmentLayout.Signs) DrawText(sign.Text, sign.X, sign.Y, 23, Ink);
+      environmentView.DrawWorld(environment, session.Viewport, session.Actor, session.Debug);
+    }
+    if (session.Scene.Physical is { } physical) {
+      foreach (var sign in PhysicalLayout.Signs) DrawText(sign.Text, sign.X, sign.Y, 23, Ink);
+      environmentView.DrawPhysicalWorld(physical, session.Viewport, session.Debug);
+    }
     if (combat is not null) combatView!.DrawWorld(session, combat);
     if (session.Debug) DrawWorldDebug(session);
     EndMode2D();
@@ -86,7 +94,9 @@ internal sealed class SandboxView : IDisposable {
       if (combat is not null) CombatView.DrawDebug(combat);
     }
     if (combat is not null) CombatView.DrawStatus(combat);
-    if (session.Scene.Environment is { } active) environmentView.DrawOverlay(active, session.Actor, session.Rules.ShowHud, session.Debug);
+    if (session.Scene.Environment is { } active) environmentView.DrawOverlay(active, session.Actor, session.Rules.ShowHud, session.Debug, session.Scene.Physical is not null);
+    if (session.Scene.Physical is { } activePhysical)
+      environmentView.DrawPhysicalOverlay(activePhysical, session.Rules.ShowHud, session.Debug);
     if (session.Paused) {
       DrawRectangle(774, 466, 372, 112, Sky);
       DrawText("PAUSED", 873, 491, 42, Amber);

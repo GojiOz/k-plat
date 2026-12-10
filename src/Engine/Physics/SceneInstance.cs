@@ -5,27 +5,31 @@ namespace KPlat.Engine;
 public sealed class SceneInstance {
   public SceneDefinition Definition { get; }
   public EnvironmentScene? Environment { get; }
-  public IEnumerable<Shape> Geometry => Environment is null ? Definition.Geometry :
+  public PhysicalScene? Physical { get; }
+  public IEnumerable<Shape> Geometry => Physical is null ? Terrain : Terrain.Concat(Physical.Geometry());
+  internal IEnumerable<Shape> Terrain => Environment is null ? Definition.Geometry :
     Definition.Geometry.Concat(Environment.Objects.Select(o => o.Collider).OfType<Shape>());
   public CombatScene? Combat { get; private set; }
 
   public SceneInstance(SceneDefinition definition) {
     Definition = definition;
+    if (definition.Physical is { Enabled: true } physical) Physical = new(this, physical);
     if (definition.Environment is { Enabled: true } environment) Environment = new(this, environment);
   }
 
-  private bool BlocksRise(Box body, float floor) =>
-    Geometry.Any(shape => shape.Surface == Surface.Solid &&
+  private bool BlocksRise(Motor actor, Box body, float floor) =>
+    GeometryFor(actor).Any(shape => shape.Surface == Surface.Solid &&
       shape.Bounds.OverlapsX(body.X, body.Right) &&
       shape.Bounds.Bottom <= body.Y && shape.Bounds.Bottom > floor - body.Height);
 
-  internal bool CanTransport(Motor actor, Vector2 delta, string platform) {
+  internal bool CanTransport(Motor actor, Vector2 delta, string platform, IReadOnlySet<string>? ignored = null) {
     Box start = actor.Collider;
     Box end = EnvironmentSweep.Offset(start, delta);
     Box bounds = Definition.Bounds;
     if (end.X < bounds.X || end.Right > bounds.Right || end.Y < bounds.Y) return false;
-    foreach (Shape shape in Geometry) {
-      if (shape.Id == platform) continue;
+    if (Physical?.CanCarryTransport(actor, delta, ignored) == false) return false;
+    foreach (Shape shape in GeometryFor(actor)) {
+      if (shape.Id == platform || ignored?.Contains(shape.Id) == true) continue;
       if (shape.Surface == Surface.Solid && EnvironmentSweep.Time(start, delta, shape.Bounds) <= 1) return false;
       if (shape.IsSlope && actor.Feet.X + delta.X >= shape.Bounds.X && actor.Feet.X + delta.X <= shape.Bounds.Right &&
           end.Bottom > shape.Floor(actor.Feet.X + delta.X) + 0.001f && end.Y < shape.Bounds.Bottom) return false;
@@ -53,39 +57,65 @@ public sealed class SceneInstance {
     return Combat;
   }
 
+  private IEnumerable<Shape> GeometryFor(Motor actor) =>
+    Physical is null ? Terrain : Terrain.Concat(Physical.Geometry(actor));
+
   private static bool Joined(Shape slope, Shape flat, float edge) =>
     slope.IsSlope && flat.Surface == Surface.Solid &&
     (slope.Bounds.X == edge || slope.Bounds.Right == edge) && slope.Floor(edge) == flat.Bounds.Y;
 
   public void Move(Motor actor, float seconds, float belt = 0) {
     Vector2 motion = (actor.Velocity + new Vector2(belt, 0)) * seconds;
+    motion.X = Physical?.LimitX(actor, motion.X) ?? motion.X;
     int steps = Math.Max(1, (int)MathF.Ceiling(Math.Max(Math.Abs(motion.X), Math.Abs(motion.Y)) / 4));
     actor.WallNormal = Vector2.Zero;
     actor.CeilingNormal = Vector2.Zero;
     for (int i = 0; i < steps; i++) {
       float dx = actor.WallNormal == Vector2.Zero ? motion.X / steps : 0;
       float dy = actor.CeilingNormal == Vector2.Zero ? motion.Y / steps : 0;
-      float startX = actor.Feet.X;
-      MoveHorizontal(actor, dx);
-      MoveVertical(actor, actor.Feet.X - startX, dy);
+      Vector2 start = actor.Feet;
+      if (Physical?.CanCarryTransport(actor, new(dx, 0), null) == false) {
+        dx = 0;
+        actor.Velocity = actor.Velocity with { X = 0 };
+      }
+      MoveHorizontal(actor, dx, seconds / steps);
+      Physical?.Pull(actor, actor.Feet.X - start.X);
+      Physical?.MoveAttachment(actor, new(actor.Feet.X - start.X, 0));
+      if (Physical?.CanCarryTransport(actor, new(0, dy), null) == false) {
+        dy = 0;
+        actor.Velocity = actor.Velocity with { Y = 0 };
+      }
+      MoveVertical(actor, actor.Feet.X - start.X, dy);
+      Vector2 vertical = new(0, actor.Feet.Y - start.Y);
+      if (Physical?.CanCarryTransport(actor, vertical, null) == false) {
+        actor.Feet = actor.Feet with { Y = start.Y };
+        actor.LoseSupport();
+      }
+      else Physical?.MoveAttachment(actor, vertical);
     }
   }
 
-  private void MoveHorizontal(Motor actor, float dx) {
+  private void MoveHorizontal(Motor actor, float dx, float dt) {
     if (dx == 0) return;
     Vector2 feet = actor.Feet;
     Box body = actor.Collider;
     float x = feet.X + dx;
-    foreach (Shape shape in Geometry) {
+    Shape? obstruction = null;
+    foreach (Shape shape in GeometryFor(actor)) {
       if (shape.Surface != Surface.Solid || !shape.Bounds.OverlapsY(body.Y, body.Bottom)) continue;
       float edge = dx > 0 ? shape.Bounds.X : shape.Bounds.Right;
       if (actor.Support is Shape support && Joined(support, shape, edge)) continue;
       float lead = dx > 0 ? body.Right : body.X;
-      if ((edge - lead) * dx >= 0 && (edge - lead - dx) * dx < 0) {
+      if ((edge - lead) * Math.Sign(dx) >= -0.001f && (edge - lead - dx) * dx < 0) {
         float limit = edge - MathF.CopySign(body.Width / 2, dx);
-        x = dx > 0 ? Math.Min(x, limit) : Math.Max(x, limit);
+        if ((limit - x) * dx < 0) {
+          x = limit;
+          obstruction = shape;
+        }
       }
     }
+    if (obstruction is not null && Physical?.Push(actor, obstruction, feet.X + dx - x, dt) is float shift && shift != 0)
+      x += shift - MathF.CopySign(0.001f, shift);
     actor.Feet = new(x, feet.Y);
     if (x != feet.X + dx) {
       actor.WallNormal = new(-MathF.Sign(dx), 0);
@@ -101,14 +131,14 @@ public sealed class SceneInstance {
     Shape? floor = null;
     if (dy >= 0) {
       Shape? ramp = null;
-      foreach (Shape shape in Geometry) {
+      foreach (Shape shape in GeometryFor(actor)) {
         if (shape.IsSlope && feet.X >= shape.Bounds.X && feet.X <= shape.Bounds.Right) {
           ramp = shape;
           break;
         }
       }
 
-      foreach (Shape shape in Geometry) {
+      foreach (Shape shape in GeometryFor(actor)) {
         Box bounds = shape.Bounds;
         if (shape.Id == actor.IgnoredPlatform?.Id) continue;
         if (shape.IsSlope ? feet.X < bounds.X || feet.X > bounds.Right : !bounds.OverlapsX(body.X, body.Right))
@@ -121,8 +151,9 @@ public sealed class SceneInstance {
         bool follow = previous is not null && Connected(previous, shape) &&
           Math.Abs(height - feet.Y) <= Math.Abs(dx) + 0.01f;
         // A ramp can lift the feet horizontally into a separate ceiling.
-        if (follow && dx != 0 && height < feet.Y && BlocksRise(body, height)) {
+        if (follow && dx != 0 && height < feet.Y && BlocksRise(actor, body, height)) {
           actor.Feet = feet with { X = feet.X - dx };
+        Physical?.MoveAttachment(actor, new(-dx, 0));
           actor.WallNormal = new(-MathF.Sign(dx), 0);
           actor.Velocity = actor.Velocity with { X = 0 };
           MoveVertical(actor, 0, dy);
@@ -138,7 +169,7 @@ public sealed class SceneInstance {
     } else {
       Shape? ceiling = null;
       float rise = actor.Velocity.Y;
-      foreach (Shape shape in Geometry) {
+      foreach (Shape shape in GeometryFor(actor)) {
         if (shape.Surface != Surface.Solid || !shape.Bounds.OverlapsX(body.X, body.Right)) continue;
         float underside = shape.Bounds.Bottom;
         if (body.Y >= underside && target - body.Height < underside) {
@@ -160,7 +191,8 @@ public sealed class SceneInstance {
 
   public bool Safe(Vector2 feet, Vector2 size) {
     var body = new Box(feet.X - size.X / 2, feet.Y - size.Y, size.X, size.Y);
-    return CombatValidation.Safe(Definition, feet, size) &&
+    return !(Physical?.Geometry().Any(s => s.Bounds.Overlaps(body)) ?? false) &&
+      CombatValidation.Safe(Definition, feet, size) &&
       !(Environment?.Objects.Any(o => o.Collider is { } shape &&
       (shape.Surface == Surface.Solid && shape.Bounds.Overlaps(body) ||
        shape.Surface == Surface.OneWay && shape.Bounds.OverlapsX(body.X, body.Right) &&
@@ -176,13 +208,23 @@ public sealed class SceneInstance {
   }
 
   public void TickMovement(Motor actor, Tuning tuning, Actions held, Actions pressed) {
+    Vector2 size = actor.Size;
+    Vector2 entry = Definition.Entry;
+    Box reserve = new(entry.X - size.X / 2, entry.Y - size.Y, size.X, size.Y);
+    Physical?.Begin(actor, null, "player", reserve);
     if (Environment is { } environment) {
-      Vector2 size = actor.Size;
-      Vector2 entry = Definition.Entry;
-      environment.Begin([new(actor, "player")], new(entry.X - size.X / 2, entry.Y - size.Y, size.X, size.Y));
+      List<EnvironmentBody> bodies = [new(actor, "player")];
+      Physical?.AddBodies(bodies);
+      environment.Begin(bodies.ToArray(), reserve);
     }
-    actor.Tick(this, tuning, held, pressed);
-    Environment?.TickSurfaces(_ => true);
-    Environment?.Finish(actor, pressed, _ => true);
+    pressed = Physical?.Input(actor, held, pressed, false) ?? (pressed.HasFlag(Actions.Context) ? pressed | Actions.Interact : pressed);
+    actor.Tick(this, Physical?.Tune(actor, tuning) ?? tuning, held, pressed);
+    Physical?.Tick();
+    Environment?.TickSurfaces(Alive);
+    Environment?.HitProps();
+    Environment?.Finish(actor, pressed, Alive);
+    Physical?.Finish(actor);
+
+    bool Alive(Motor motor) => Physical?.Excluded(motor) != true;
   }
 }

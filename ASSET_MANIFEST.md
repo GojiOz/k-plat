@@ -49,3 +49,11 @@ Replace with the same art IDs, transparency, dimensions and frame order, or upda
 | `spike`, `lava`, `trap`, `pulse`, `crusher` | Teeth, molten strip, warning traps and press |
 
 Frame order is idle/closed, warning/blocked, active/engaged, recovery/spent/absent. Collected keys vanish. Open gates and missing blocks appear faded. Reward drops reuse `pickup.png`. Replace a strip in place at the same size and frame order, or set the archetype's `art` to a new strip ID. Run `python3 tools/generate_art.py` with Pillow to generate missing placeholder files. Existing art is preserved.
+
+## Milestone 3B placeholders
+
+`prop-heavy.png`, `prop-crate.png`, `prop-barrel.png`, `prop-sprout.png`, `prop-jar.png`, and `prop-stone.png` are 128×32 strips of four 32×32 RGBA frames. Left to right they show free, held, thrown, and rooted. Each frame uses bottom center (16, 32) and scales to the prop's authored area. The simulation uses catalog collider dimensions and the carrier's world-space attachment offsets.
+
+`physical-courier.png` and `physical-crawler.png` use three 76×64 frames (228×64 strip) anchored at (38, 64). `physical-flier.png` uses three 96×58 frames (288×58 strip) anchored at (48, 58). Their frame order and facing follow the other combat actors. `combat-sprites.json` owns these dimensions and anchors. The physical course also reuses the plate, gate, wall, belt, shuttle and spike environment strips.
+
+Run `python3 tools/generate_art.py` with Pillow to generate missing PNGs. The generator preserves files already present. Replace an individual strip with the same layout, or update combat metadata when changing actor art dimensions. Keep collider and carry offsets in the authored definitions.

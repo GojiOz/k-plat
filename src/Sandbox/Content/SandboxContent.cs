@@ -12,6 +12,7 @@ internal sealed class SandboxContent {
   public CombatCatalog? Catalog { get; }
   public Dictionary<string, CombatSprite>? CombatSprites { get; }
   public string[] EnvironmentArt { get; }
+  public string[] PhysicalArt { get; }
   public IReadOnlyDictionary<string, SceneDefinition> Definitions { get; }
   public IReadOnlyDictionary<string, CombatRules> CombatRules { get; }
   public IReadOnlyDictionary<string, CombatSpawn[]> Enemies { get; }
@@ -68,6 +69,10 @@ internal sealed class SandboxContent {
       ? ContentJson.Read<Dictionary<string, EnvironmentSpec>>(Resolve(path, environmentFile))
       : new Dictionary<string, EnvironmentSpec>();
     EnvironmentArt = environmentCatalog.Values.Select(s => s.Art).Distinct(StringComparer.Ordinal).ToArray();
+    var propCatalog = Manifest.Physical is string propFile
+      ? ContentJson.Read<Dictionary<string, PhysicalSpec>>(Resolve(path, propFile))
+      : new Dictionary<string, PhysicalSpec>();
+    PhysicalArt = propCatalog.Values.Select(s => s.Art).Distinct(StringComparer.Ordinal).ToArray();
     foreach (var (id, patch) in Scenes) {
       string scenePath = Resolve(path, Manifest.Scenes[id]);
       CombatRules combatRules = CombatRuleResolver.Scene(Rules.Combat, patch.Rules?.Combat);
@@ -83,11 +88,16 @@ internal sealed class SandboxContent {
         environmentCatalog, data?.Objects ?? [], layout.Bounds, data?.Goal);
       CombatValidation.Require(!environment.Enabled || data is not null, $"{id}: enabled environment requires course data.");
       CombatValidation.Require(!environment.Enabled || combatRules.Enabled || !environment.Objects.Any(o => o.Enabled &&
-        (o.Damage && o.Spec.Kind is ("hazard" or "trap" or "crusher") && (o.Spec.Damage > 0 || o.Spec.Lethal) ||
+        (o.Damage && o.Spec.Kind is ("hazard" or "trap" or "crusher") && (o.Spec.Damage > 0 || o.Spec.Lethal) &&
+          (o.Spec.Teams?.Contains("player") ?? true) ||
          o.Spec.RewardHp > 0 || o.Spec.RewardAmmo > 0 || o.Spec.RewardScore > 0 ||
-         o.Spec.Hits?.Any(h => h is "melee" or "projectile") == true)),
+         o.Spec.Hits?.Any(h => h is "melee" or "projectile" or "throw") == true)),
         $"{id}: enabled damage, combat rewards and attack hits require combat.");
-      SceneDefinition definition = new(layout.Id, layout.Bounds, layout.Geometry, layout.Entry, layout.Combat, environment);
+      var props = patch.PhysicalCourse is string propPath
+        ? ContentJson.Read<PhysicalPlacement[]>(Resolve(scenePath, propPath)) : [];
+      var physical = new PhysicalDefinition(Rules.Physical, patch.Rules?.Physical, propCatalog, props,
+        combatRules.Enabled, patch.PhysicalPlayer);
+      SceneDefinition definition = new(layout.Id, layout.Bounds, layout.Geometry, layout.Entry, layout.Combat, environment, physical);
       var probe = new SceneInstance(definition);
       definitions.Add(id, definition);
       CombatValidation.Require(course is null || definition.Combat is not null && Catalog is not null,
@@ -109,7 +119,8 @@ internal sealed class SandboxContent {
         CombatValidation.Require(probe.Safe(new(placement.X, placement.Y), new(actor.Width, actor.Height)),
           $"{placement.Id}: unsafe initial actor placement.");
         return new CombatSpawn(placement.Id, new(placement.X, placement.Y), actor, policy,
-          RuleResolver.Resolve(Rules, patch.Rules ?? new(), actor.Movement ?? new(), placement.Movement ?? new()).Movement);
+          RuleResolver.Resolve(Rules, patch.Rules ?? new(), actor.Movement ?? new(), placement.Movement ?? new()).Movement,
+          physical.Actor(false, actor.Physical, placement.Physical));
       }).ToArray());
       foreach (Profile profile in Profiles.Where(p => p.Actor is not null)) {
         CombatSpawn player = Player(id, profile);
@@ -120,7 +131,7 @@ internal sealed class SandboxContent {
       }
     }
 
-    EnvironmentArtwork.Validate(ArtPath, EnvironmentArt);
+    EnvironmentArtwork.Validate(ArtPath, EnvironmentArt.Concat(PhysicalArt));
 
     foreach (var scene in Scenes)
       foreach (var profile in Profiles)
@@ -144,7 +155,8 @@ internal sealed class SandboxContent {
     ActorSpec actor = Catalog!.Actors[profile.Actor!];
     var policy = CombatRuleResolver.Actor(true, Rules.Combat?.Player, patch.Rules?.Combat?.Player,
       actor.Rules, patch.Player);
-    return new("player", Definitions[scene].Entry, actor, policy, Effective(scene, profile).Movement);
+    return new("player", Definitions[scene].Entry, actor, policy, Effective(scene, profile).Movement,
+      Definitions[scene].Physical?.Actor(true, actor.Physical, patch.PhysicalPlayer));
   }
 
   private static string Resolve(string owner, string path) {

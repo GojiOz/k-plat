@@ -1,0 +1,83 @@
+{
+  "heavy": {
+    "art": "prop-heavy",
+    "width": 86,
+    "height": 80,
+    "rules": {
+      "mass": 6,
+      "weightClass": "heavy",
+      "push": true,
+      "pull": true,
+      "rideable": true,
+      "reset": true
+    }
+  },
+  "crate": {
+    "art": "prop-crate",
+    "width": 62,
+    "height": 64,
+    "rules": {
+      "mass": 2,
+      "push": true,
+      "pull": true,
+      "lift": true,
+      "rideable": true,
+      "plate": true,
+      "surfaces": true,
+      "reset": true
+    }
+  },
+  "barrel": {
+    "art": "prop-barrel",
+    "width": 58,
+    "height": 58,
+    "rolling": true,
+    "friction": 210,
+    "rules": {
+      "mass": 3,
+      "push": true,
+      "lift": true,
+      "rideable": true,
+      "surfaces": true,
+      "throwDamage": 4,
+      "response": "bounce",
+      "throwTicks": 38
+    }
+  },
+  "sprout": {
+    "art": "prop-sprout",
+    "width": 38,
+    "height": 42,
+    "rooted": true,
+    "rules": {
+      "lift": true,
+      "rideable": true,
+      "throwDamage": 2,
+      "reset": true
+    }
+  },
+  "jar": {
+    "art": "prop-jar",
+    "width": 38,
+    "height": 52,
+    "hp": 2,
+    "rules": {
+      "lift": true,
+      "throwDamage": 5,
+      "selfDamage": 2,
+      "response": "break",
+      "reset": true
+    }
+  },
+  "stone": {
+    "art": "prop-stone",
+    "width": 52,
+    "height": 42,
+    "rules": {
+      "lift": true,
+      "throwDamage": 5,
+      "response": "stop",
+      "reset": true
+    }
+  }
+}

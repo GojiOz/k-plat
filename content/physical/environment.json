@@ -1,0 +1,76 @@
+{
+  "objects": [
+    {
+      "id": "crate-plate",
+      "object": "physical-plate",
+      "area": {
+        "x": 2860,
+        "y": 948,
+        "width": 106,
+        "height": 12
+      },
+      "signal": "crate-gate"
+    },
+    {
+      "id": "crate-gate",
+      "object": "physical-gate",
+      "area": {
+        "x": 3050,
+        "y": 680,
+        "width": 48,
+        "height": 280
+      },
+      "signal": "crate-gate"
+    },
+    {
+      "id": "crate-shuttle",
+      "object": "physical-shuttle",
+      "area": {
+        "x": 3284,
+        "y": 960,
+        "width": 155,
+        "height": 26
+      },
+      "path": [
+        {
+          "x": 3284,
+          "y": 960
+        },
+        {
+          "x": 3455,
+          "y": 960
+        }
+      ]
+    },
+    {
+      "id": "crate-belt",
+      "object": "physical-belt",
+      "area": {
+        "x": 3860,
+        "y": 944,
+        "width": 205,
+        "height": 16
+      }
+    },
+    {
+      "id": "throw-wall",
+      "object": "physical-wall",
+      "area": {
+        "x": 4800,
+        "y": 720,
+        "width": 52,
+        "height": 240
+      }
+    },
+    {
+      "id": "fragile-hazard",
+      "object": "physical-hazard",
+      "area": {
+        "x": 8260,
+        "y": 947,
+        "width": 83,
+        "height": 13
+      }
+    }
+  ]
+}
