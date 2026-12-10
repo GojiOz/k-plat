@@ -1,0 +1,285 @@
+{
+  "objects": [
+    {
+      "id": "shuttle",
+      "object": "shuttle",
+      "area": {
+        "x": 730,
+        "y": 865,
+        "width": 198,
+        "height": 24
+      },
+      "path": [
+        {
+          "x": 730,
+          "y": 865
+        },
+        {
+          "x": 862,
+          "y": 865
+        }
+      ]
+    },
+    {
+      "id": "call-lift",
+      "object": "toggle",
+      "area": {
+        "x": 1100,
+        "y": 806,
+        "width": 88,
+        "height": 94
+      },
+      "signal": "lift-up"
+    },
+    {
+      "id": "lift-deck",
+      "object": "lift",
+      "area": {
+        "x": 1260,
+        "y": 862,
+        "width": 405,
+        "height": 18
+      },
+      "path": [
+        {
+          "x": 1260,
+          "y": 862
+        },
+        {
+          "x": 1260,
+          "y": 655
+        }
+      ],
+      "signal": "lift-up"
+    },
+    {
+      "id": "side-deck",
+      "object": "diagonal",
+      "area": {
+        "x": 1700,
+        "y": 710,
+        "width": 215,
+        "height": 18
+      },
+      "path": [
+        {
+          "x": 1700,
+          "y": 710
+        },
+        {
+          "x": 1920,
+          "y": 585
+        }
+      ]
+    },
+    {
+      "id": "against-belt",
+      "object": "belt",
+      "area": {
+        "x": 2200,
+        "y": 900,
+        "width": 560,
+        "height": 24
+      }
+    },
+    {
+      "id": "ice-run",
+      "object": "ice",
+      "area": {
+        "x": 2760,
+        "y": 900,
+        "width": 580,
+        "height": 24
+      }
+    },
+    {
+      "id": "wind-strip",
+      "object": "wind",
+      "area": {
+        "x": 3070,
+        "y": 710,
+        "width": 250,
+        "height": 188
+      }
+    },
+    {
+      "id": "spring-pad",
+      "object": "spring",
+      "area": {
+        "x": 3370,
+        "y": 880,
+        "width": 86,
+        "height": 20
+      }
+    },
+    {
+      "id": "crumble-first",
+      "object": "crumble",
+      "area": {
+        "x": 3525,
+        "y": 672,
+        "width": 150,
+        "height": 18
+      }
+    },
+    {
+      "id": "crumble-next",
+      "object": "crumble",
+      "area": {
+        "x": 3705,
+        "y": 660,
+        "width": 140,
+        "height": 18
+      }
+    },
+    {
+      "id": "bump-cache",
+      "drop": { "x": 4150, "y": 842, "width": 36, "height": 36 },
+      "object": "reward",
+      "area": {
+        "x": 4130,
+        "y": 730,
+        "width": 86,
+        "height": 42
+      }
+    },
+    {
+      "id": "regrowing-wall",
+      "object": "wall",
+      "area": {
+        "x": 4420,
+        "y": 690,
+        "width": 30,
+        "height": 210
+      }
+    },
+    {
+      "id": "shot-shutter",
+      "object": "shutter",
+      "area": { "x": 4545, "y": 510, "width": 32, "height": 165 },
+      "path": [{ "x": 4545, "y": 510 }, { "x": 4545, "y": 735 }]
+    },
+    {
+      "id": "amber-key",
+      "object": "key",
+      "area": {
+        "x": 4740,
+        "y": 835,
+        "width": 44,
+        "height": 44
+      },
+      "key": "amber"
+    },
+    {
+      "id": "amber-door",
+      "object": "door",
+      "area": {
+        "x": 4990,
+        "y": 625,
+        "width": 44,
+        "height": 275
+      },
+      "key": "amber"
+    },
+    {
+      "id": "latch-pad",
+      "object": "latch",
+      "area": {
+        "x": 5170,
+        "y": 886,
+        "width": 70,
+        "height": 14
+      },
+      "signal": "shortcut"
+    },
+    {
+      "id": "shortcut-door",
+      "object": "door",
+      "area": {
+        "x": 5305,
+        "y": 785,
+        "width": 30,
+        "height": 115
+      },
+      "signal": "shortcut"
+    },
+    {
+      "id": "trap-pad",
+      "object": "plate",
+      "area": {
+        "x": 5490,
+        "y": 886,
+        "width": 70,
+        "height": 14
+      },
+      "signal": "trap-fire"
+    },
+    {
+      "id": "plate-trap",
+      "object": "trap",
+      "area": {
+        "x": 5620,
+        "y": 860,
+        "width": 100,
+        "height": 40
+      },
+      "signal": "trap-fire"
+    },
+    {
+      "id": "pulse-trap",
+      "object": "pulse",
+      "area": {
+        "x": 5780,
+        "y": 860,
+        "width": 100,
+        "height": 40
+      }
+    },
+    {
+      "id": "spike-bed",
+      "object": "spike",
+      "area": {
+        "x": 6020,
+        "y": 870,
+        "width": 80,
+        "height": 30
+      }
+    },
+    {
+      "id": "lava-pool",
+      "object": "lava",
+      "area": {
+        "x": 6130,
+        "y": 946,
+        "width": 260,
+        "height": 44
+      }
+    },
+    {
+      "id": "press",
+      "object": "crusher",
+      "area": {
+        "x": 6750,
+        "y": 520,
+        "width": 108,
+        "height": 165
+      },
+      "path": [
+        {
+          "x": 6750,
+          "y": 520
+        },
+        {
+          "x": 6750,
+          "y": 735
+        }
+      ]
+    }
+  ],
+  "goal": {
+    "x": 7320,
+    "y": 765,
+    "width": 108,
+    "height": 135
+  }
+}

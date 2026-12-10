@@ -15,7 +15,11 @@ public sealed class Motor(Vector2 entry, Vector2 size) {
   public float CoyoteRemaining { get; private set; }
   public float BufferRemaining { get; private set; }
   public int Facing { get; private set; } = 1;
+  public float Belt { get; private set; }
+  public float Traction { get; private set; } = 1;
+  public float Wind { get; private set; }
   private float holdRemaining;
+  private bool lostSupport;
   private bool holdingJump;
 
   private static float Approach(float current, float target, float step) =>
@@ -30,12 +34,18 @@ public sealed class Motor(Vector2 entry, Vector2 size) {
     holdingJump = false;
   }
 
+  internal void LoseSupport() {
+    lostSupport |= Grounded;
+    Support = null;
+  }
+
   public void Tick(SceneInstance scene, Tuning tuning, Actions held, Actions pressed) {
     const float dt = (float)FixedStep.Seconds;
     bool freshJump = pressed.HasFlag(Actions.Jump);
     bool jumpDown = held.HasFlag(Actions.Jump);
     if (freshJump) BufferRemaining = tuning.Buffer;
-    if (Grounded) CoyoteRemaining = tuning.Coyote;
+    if (Grounded || lostSupport) CoyoteRemaining = tuning.Coyote;
+    if (lostSupport && !Grounded && tuning.Coyote == 0) CoyoteRemaining = 0;
 
     if (freshJump && held.HasFlag(Actions.Down) && Support?.Surface == Surface.OneWay) {
       IgnoredPlatform = Support;
@@ -58,11 +68,13 @@ public sealed class Motor(Vector2 entry, Vector2 size) {
     if (direction != 0) Facing = direction;
     float speed = held.HasFlag(Actions.Run) ? tuning.RunSpeed : tuning.WalkSpeed;
     float rate = direction == 0 ? tuning.Deceleration : tuning.Acceleration;
-    if (!Grounded) rate *= tuning.AirControl;
-    Velocity = new(Approach(Velocity.X, direction * speed, rate * dt),
+    (Belt, Traction, Wind) = scene.Environment?.SurfaceFor(this) ?? (0f, 1f, 0f);
+    rate *= Grounded ? Traction : tuning.AirControl;
+    Velocity = new(Math.Clamp(Approach(Velocity.X, direction * speed, rate * dt) + Wind * dt, -2400, 2400),
       Math.Min(tuning.FallSpeed, Velocity.Y + tuning.Gravity * gravity * dt));
-    bool wasGrounded = Grounded;
-    scene.Move(this, dt);
+    bool wasGrounded = Grounded || lostSupport;
+    lostSupport = false;
+    scene.Move(this, dt, Belt);
     if (!Grounded && !wasGrounded) CoyoteRemaining = Countdown(CoyoteRemaining, dt);
     if (!freshJump) BufferRemaining = Countdown(BufferRemaining, dt);
     holdRemaining = Countdown(holdRemaining, dt);

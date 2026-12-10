@@ -8,12 +8,14 @@
     "course": "course.json",
     "practice": "practice.json",
     "combat-hp": "combat/hp.json",
-    "combat-arcade": "combat/arcade.json"
+    "combat-arcade": "combat/arcade.json",
+    "environment": "environment/scene.json"
   },
   "profiles": [
     "precise.json",
     "momentum.json",
     "combat/hybrid.json"
   ],
-  "combat": "combat/catalog.json"
+  "combat": "combat/catalog.json",
+  "environment": "environment/catalog.json"
 }

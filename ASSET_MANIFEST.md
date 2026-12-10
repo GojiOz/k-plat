@@ -36,3 +36,16 @@ All paths below are inside `content/art/`. Actor pose sheets have three frames a
 | `pickup.png` | 44×44 | 44×44 | (22, 22) |
 
 Replace with the same art IDs, transparency, dimensions and frame order, or update `combat-sprites.json` with matching frame sizes, anchors and scale. Muzzle attachments, hurtboxes and movement bounds stay defined in the catalog. Restart after replacing installed content or rebuild to copy repository changes.
+
+## Dynamic environment artwork
+
+`content/art/env-{name}.png` files are original RGBA strips, 128×32 pixels each. Four 32×32 frames run left to right with top-left anchors. The renderer stretches one frame to the placement area with nearest-neighbor filtering. Artwork is independent of collision and triggers.
+
+| Names | Presentation |
+| --- | --- |
+| `shuttle`, `lift`, `diagonal`, `belt`, `ice`, `wind`, `spring` | Deck rails and direction arrows, belt arrow, ice, translucent wind and coil |
+| `crumble`, `reward`, `wall`, `door`, `shutter` | Cracked deck, cache, brick wall, gate and moving shutter |
+| `toggle`, `plate`, `latch`, `key` | Switch, two plate styles and amber key |
+| `spike`, `lava`, `trap`, `pulse`, `crusher` | Teeth, molten strip, warning traps and press |
+
+Frame order is idle/closed, warning/blocked, active/engaged, recovery/spent/absent. Collected keys vanish. Open gates and missing blocks appear faded. Reward drops reuse `pickup.png`. Replace a strip in place at the same size and frame order, or set the archetype's `art` to a new strip ID. Run `python3 tools/generate_art.py` with Pillow to generate missing placeholder files. Existing art is preserved.

@@ -3,7 +3,7 @@ namespace KPlat.Engine;
 [Flags]
 public enum Actions {
   None = 0, Left = 1, Right = 2, Up = 4, Down = 8, Jump = 16, Run = 32,
-  Pause = 64, Debug = 128, Reset = 256, Fullscreen = 512, Scene = 1024, Profile = 2048, Primary = 4096, Secondary = 8192, Special = 16384
+  Pause = 64, Debug = 128, Reset = 256, Fullscreen = 512, Scene = 1024, Profile = 2048, Primary = 4096, Secondary = 8192, Special = 16384, Interact = 32768
 }
 
 public sealed class ActionBuffer {

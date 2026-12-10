@@ -16,5 +16,12 @@
     "enemies": {
       "hp": 3
     }
+  },
+  "environment": {
+    "available": true,
+    "enabled": false,
+    "objects": {
+      "reset": false
+    }
   }
 }

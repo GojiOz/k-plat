@@ -133,6 +133,66 @@ def combat():
         save(frame, f"{name}.png")
 
 
+def environment():
+    palette = {
+        "shuttle": ("#527f9b", "rail"), "lift": ("#62bfab", "up"),
+        "diagonal": ("#6c9cc8", "rise"), "belt": ("#c27945", "left"),
+        "ice": ("#7dbfdf", "ice"), "wind": ("#608eaf", "air"),
+        "spring": ("#e54987", "spring"), "crumble": ("#b3936a", "crack"),
+        "reward": ("#d9ab4c", "reward"), "wall": ("#ae7582", "brick"),
+        "toggle": ("#75a2c8", "switch"), "shutter": ("#937cbc", "rail"), "key": ("#ffd260", "key"),
+        "door": ("#728ab4", "rail"), "plate": ("#b687d5", "plate"),
+        "latch": ("#ad9fe1", "plate"), "spike": ("#e1a99e", "teeth"),
+        "lava": ("#ec5b44", "lava"), "trap": ("#7f9a9e", "teeth"),
+        "pulse": ("#ae82a9", "teeth"), "crusher": ("#d06663", "press")
+    }
+    ink = "#162432"
+    light = "#f7e6bc"
+    for name, (color, mark) in palette.items():
+        sheet = Image.new("RGBA", (128, 32))
+        for phase, tint in enumerate((color, "#f9bc55", "#ff745e", "#536175")):
+            tile = Image.new("RGBA", (32, 32))
+            d = ImageDraw.Draw(tile)
+            if mark == "air":
+                for y in (6, 15, 24):
+                    d.line((2, y, 28, y), fill=(123, 202, 222, 135), width=2)
+                    d.line((24, y - 3, 28, y, 24, y + 3), fill=(123, 202, 222, 135), width=2)
+            elif mark == "key":
+                d.ellipse((3, 7, 17, 21), outline=tint, width=4)
+                d.line((15, 15, 28, 15, 28, 21), fill=tint, width=4)
+                d.line((22, 15, 22, 19), fill=tint, width=3)
+            else:
+                d.rounded_rectangle((0, 1, 31, 31), 3, tint, ink, 2)
+                d.line((4, 4, 27, 4), light, 2)
+                if mark in {"up", "rise", "left"}:
+                    arrows = {"up": [(9, 17), (16, 10), (23, 17)], "rise": [(13, 10), (23, 10), (23, 20)],
+                              "left": [(16, 9), (8, 16), (16, 23)]}
+                    d.line(arrows[mark], ink, 3)
+                elif mark in {"teeth", "press"}:
+                    base, tip = (26, 8) if mark == "teeth" else (10, 27)
+                    if name in {"trap", "pulse"} and phase != 2:
+                        tip = base - 4
+                    for x in (4, 12, 20):
+                        d.polygon([(x, base), (x + 4, tip), (x + 8, base)], light, ink)
+                elif mark == "reward":
+                    d.ellipse((8, 8, 23, 24), fill=ink, outline=light, width=2)
+                    d.line((10, 15, 21, 15), light, 2)
+                elif mark == "spring":
+                    d.line((7, 24, 24, 21, 7, 17, 24, 13, 7, 9), light, 3)
+                elif mark in {"crack", "ice", "lava"}:
+                    d.line((3, 22, 9, 12, 15, 19, 20, 9, 28, 15), light, 2)
+                elif mark in {"plate", "switch"}:
+                    d.rounded_rectangle((7, 9, 25, 23), 4, ink)
+                    d.ellipse((10 + (phase == 2) * 8, 12, 17 + (phase == 2) * 8, 20), light)
+                else:
+                    for y in (10, 18, 26):
+                        d.line((4, y, 27, y), ink, 2)
+                    if mark == "brick":
+                        d.line((13, 4, 13, 10, 21, 18, 21, 26), light, 2)
+            sheet.paste(tile, (phase * 32, 0))
+        save(sheet, f"env-{name}.png")
+
+
 def save(image, filename):
     path = ROOT / filename
     try:
@@ -150,3 +210,4 @@ if __name__ == "__main__":
     actor()
     tiles()
     combat()
+    environment()

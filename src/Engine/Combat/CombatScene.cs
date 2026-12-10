@@ -47,10 +47,10 @@ public sealed class CombatScene {
     if (Player.Attack is { } attack) attack.ChainQueued = false;
   }
 
-  private bool Damage(CombatActor target, float power, string type, Vector2 impulse, int stop) {
+  private bool Damage(CombatActor target, float power, string type, Vector2 impulse, int stop, bool lethal = false) {
     float scale = target.Spec.Resistance?.GetValueOrDefault(type, 1) ?? 1;
-    if (!target.Alive || !target.Vulnerable || target.Iframes > 0 || power * scale <= 0) return false;
-    target.Hp = target.Policy.Damage == "oneHit" ? 0 : Math.Max(0, target.Hp - power * scale);
+    if (!target.Alive || !target.Vulnerable || target.Iframes > 0 || scale <= 0 || !lethal && power <= 0) return false;
+    target.Hp = lethal || target.Policy.Damage == "oneHit" ? 0 : Math.Max(0, target.Hp - power * scale);
     target.Iframes = target.Policy.Iframes == 0 ? 0 : target.Policy.Iframes + 1;
     target.Charge = 0;
     target.Flash = 10;
@@ -73,6 +73,7 @@ public sealed class CombatScene {
     projectiles.Clear();
     Freeze = 0;
     CancelInput();
+    scene.Environment?.RequestReset();
     if (GameOver) return;
     if (Rules.Death == "checkpoint" && Checkpoint is not null)
       foreach (SpawnState spawn in Spawns)
@@ -131,7 +132,7 @@ public sealed class CombatScene {
 
   private bool GroundAhead(CombatActor actor) {
     float x = actor.Motor.Feet.X + actor.Direction * (actor.Motor.Size.X / 2 + 12);
-    return scene.Definition.Geometry.Any(s => x >= s.Bounds.X && x <= s.Bounds.Right &&
+    return scene.Geometry.Any(s => x >= s.Bounds.X && x <= s.Bounds.Right &&
       Math.Abs(s.Floor(x) - actor.Motor.Feet.Y) <= 18);
   }
 
@@ -139,6 +140,8 @@ public sealed class CombatScene {
     if (actor.Attack is not { } attack) return;
     if (attack.Phase == "active") {
       if (actor.Hitbox is Box hit) {
+        scene.Environment?.Melee(actor.Spec.Team, new(actor.Motor.Feet.X, hit.Y + hit.Height / 2),
+          hit, attack.Spec, attack.Hits);
         foreach (CombatActor target in actors)
           if (CanTarget(actor.Spawn.Id, actor.Spec.Team, attack.Spec.Targets, target) && hit.Overlaps(target.Hurtbox) &&
               (attack.Spec.Repeat || !attack.Hits.Contains(target.Spawn.Id)) &&
@@ -149,17 +152,26 @@ public sealed class CombatScene {
         Vector2 origin = mount;
         if (spec.Terrain) {
           Vector2 center = new(actor.Motor.Feet.X, actor.Motor.Feet.Y - actor.Motor.Size.Y / 2);
-          float wall = WallTime(center, mount - center, spec.Radius);
-          if (float.IsFinite(wall)) origin = center + (mount - center) * wall;
+          var muzzle = WallHit(center, mount - center, spec.Radius, false);
+          if (muzzle.Shape is Shape obstruction) {
+            if (scene.Environment is { } environment) {
+              environment.Projectile(obstruction.Id, actor.Spec.Team, attack.Spec.Damage);
+              return;
+            }
+            origin = center + (mount - center) * muzzle.Time;
+          }
         }
         projectiles.Add(new(actor.Spawn.Id, actor.Spec.Team, origin, attack.Aim * spec.Speed, spec, attack.Spec));
+        projectiles[^1].Born = TickIndex;
       }
     }
   }
 
   private void MoveProjectile(CombatProjectile p, CombatActor[] actors) {
     Vector2 delta = p.Velocity * Dt;
-    float wall = p.Spec.Terrain ? WallTime(p.Position, delta, p.Spec.Radius) : float.PositiveInfinity;
+    var terrain = p.Spec.Terrain ? WallHit(p.Position, delta, p.Spec.Radius, p.Born != TickIndex)
+      : (Time: float.PositiveInfinity, Shape: (Shape?)null);
+    float wall = terrain.Time;
     p.Previous = p.Position;
     var hits = actors.Where(a => CanTarget(p.Owner, p.Team, p.Move.Targets, a) && !p.Hits.Contains(a.Spawn.Id))
       .Select(a => (Actor: a, Time: ProjectileSweep.Time(p.Position,
@@ -176,6 +188,8 @@ public sealed class CombatScene {
         return;
       }
     }
+    if (terrain.Shape is Shape obstruction)
+      scene.Environment?.Projectile(obstruction.Id, p.Team, p.Move.Damage);
     p.Position += delta * Math.Min(1, wall);
     p.Remaining = float.IsFinite(wall) ? 0 : p.Remaining - 1;
   }
@@ -237,7 +251,7 @@ public sealed class CombatScene {
       }
       spawn.NewlyDefeated = false;
       if (!spawn.Pending || body.Overlaps(Player.Motor.Collider) ||
-          !CombatValidation.Safe(scene.Definition, definition.Feet, size)) continue;
+          !scene.Safe(definition.Feet, size)) continue;
       spawn.Actor = new(scene, definition, definition.Feet);
       spawn.Pending = spawn.CameraExited = false;
     }
@@ -246,6 +260,8 @@ public sealed class CombatScene {
   private void ReplacePlayer(CombatSpawn definition) {
     Vector2 feet = Rules.Death == "checkpoint" && Checkpoint is { } checkpoint
       ? new(checkpoint.X, checkpoint.Y) : definition.Feet;
+    Vector2 size = new(definition.Spec.Width, definition.Spec.Height);
+    if (!scene.Safe(feet, size)) feet = definition.Feet;
     Player = new(scene, definition, feet) { Iframes = Rules.SpawnIframes == 0 ? 0 : Rules.SpawnIframes + 1 };
   }
 
@@ -295,7 +311,7 @@ public sealed class CombatScene {
     if (GameOver) return;
     CombatActor old = Player;
     Vector2 size = new(definition.Spec.Width, definition.Spec.Height);
-    Vector2 feet = CombatValidation.Safe(scene.Definition, old.Motor.Feet, size)
+    Vector2 feet = scene.Safe(old.Motor.Feet, size)
       ? old.Motor.Feet : definition.Feet;
     Player = new(scene, definition, feet) { Iframes = old.Iframes, Flash = old.Flash };
     Player.Hp = Player.MaxHp * (old.Hp / old.MaxHp);
@@ -322,8 +338,15 @@ public sealed class CombatScene {
       actor.Flash = Math.Max(0, actor.Flash - 1);
       actor.Cooldown = Math.Max(0, actor.Cooldown - 1);
     }
+    EnvironmentScene? environment = scene.Environment;
+    var bodies = environment is null ? [] : actors.Select(a => new EnvironmentBody(a.Motor, a.Spec.Team)).ToArray();
+    Vector2 safeFeet = Rules.Death == "checkpoint" && Checkpoint is { } safe
+      ? new(safe.X, safe.Y) : Player.Spawn.Feet;
+    Vector2 size = Player.Motor.Size;
+    environment?.Begin(bodies, new(safeFeet.X - size.X / 2, safeFeet.Y - size.Y, size.X, size.Y));
     PlayerInput(tuning, held, pressed, released);
     foreach (CombatActor actor in enemies) EnemyInput(actor);
+    environment?.TickSurfaces(Alive);
     ResolveContact(enemies);
     foreach (CombatActor actor in actors) {
       actor.Hitstun = Math.Max(0, actor.Hitstun - 1);
@@ -338,6 +361,28 @@ public sealed class CombatScene {
     }
     foreach (CombatProjectile projectile in projectiles) MoveProjectile(projectile, actors);
     projectiles.RemoveAll(p => p.Remaining <= 0);
+    if (environment is not null) {
+      for (int i = 0; i < actors.Length; i++) {
+        var actor = actors[i];
+        environment.Hits(bodies[i], (obj, impulse) =>
+          Damage(actor, obj.Definition.Spec.Damage, obj.Definition.Spec.DamageType, impulse, 0, obj.Definition.Spec.Lethal));
+      }
+      if (Player.Alive)
+        foreach (var obj in environment.Objects) {
+          if (obj.Drop is not Box drop || !Player.Motor.Collider.Overlaps(drop)) continue;
+          var spec = obj.Definition.Spec;
+          if (spec.RewardScore == 0 && (spec.RewardHp == 0 || Player.Hp >= Player.MaxHp) &&
+              (spec.RewardAmmo == 0 || Player.Ammo is null or >= 9999)) continue;
+          environment.CollectReward(obj);
+          Score += spec.RewardScore;
+          Player.Hp = Math.Min(Player.MaxHp, Player.Hp + spec.RewardHp);
+          if (Player.Ammo is int ammo) Player.Ammo = Math.Min(9999, ammo + spec.RewardAmmo);
+        }
+      environment.Finish(Player.Motor, Player.Hitstun > 0 ? Actions.None : pressed, Alive);
+    }
+
+    bool Alive(Motor motor) => actors.Any(a => a.Motor == motor && a.Alive &&
+      motor.Feet.Y <= scene.Definition.Bounds.Bottom);
     foreach (CombatActor actor in enemies)
       if (actor.Boss is { } phase) actor.PhaseAge = (actor.PhaseAge + 1) % phase.Period;
     foreach (SpawnState spawn in Spawns) {
@@ -360,7 +405,8 @@ public sealed class CombatScene {
   private void UpdateTriggers() {
     if (Rules.Checkpoints)
       foreach (CheckpointSpec checkpoint in course.Checkpoints ?? [])
-        if (Player.Motor.Collider.Overlaps(checkpoint.Area)) Checkpoint = checkpoint;
+        if (Player.Motor.Collider.Overlaps(checkpoint.Area) && scene.Safe(new(checkpoint.X, checkpoint.Y), Player.Motor.Size))
+          Checkpoint = checkpoint;
     foreach (PickupSpec pickup in course.Pickups ?? []) {
       bool heals = pickup.Hp > 0 && Player.Hp < Player.MaxHp;
       bool reloads = pickup.Ammo > 0 && Player.Ammo is < 9999;
@@ -371,11 +417,24 @@ public sealed class CombatScene {
     if (GoalOpen && course.Goal is Box goal && Player.Motor.Collider.Overlaps(goal)) Won = true;
   }
 
-  private float WallTime(Vector2 start, Vector2 delta, float radius) {
+  private (float Time, Shape? Shape) WallHit(Vector2 start, Vector2 delta, float radius, bool relative) {
     float wall = float.PositiveInfinity;
-    foreach (Shape shape in scene.Definition.Geometry)
-      if (shape.Surface == Surface.Solid)
-        wall = Math.Min(wall, ProjectileSweep.Time(start, delta, shape.Bounds, radius));
-    return wall;
+    Shape? hit = null;
+    foreach (Shape shape in scene.Definition.Geometry) {
+      if (shape.Surface == Surface.Solid) Consider(shape, shape.Bounds, delta);
+    }
+    if (scene.Environment is { } environment)
+      foreach (var obj in environment.Objects)
+        if (obj.Collider is { Surface: Surface.Solid } shape)
+          Consider(shape, relative ? obj.Previous : obj.Area, relative ? delta - obj.Displacement : delta);
+    return (wall, hit);
+
+    void Consider(Shape shape, Box bounds, Vector2 motion) {
+      float time = ProjectileSweep.Time(start, motion, bounds, radius);
+      if (time < wall || time == wall && hit is not null && StringComparer.Ordinal.Compare(shape.Id, hit.Id) < 0) {
+        wall = time;
+        hit = shape;
+      }
+    }
   }
 }

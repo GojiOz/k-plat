@@ -132,12 +132,17 @@ internal sealed class CombatView : IDisposable {
 
   public void DrawWorld(SandboxSession session, CombatScene combat) {
     var course = session.Scene.Definition.Combat!;
-    foreach (var sign in CombatLayout.Signs) DrawText(sign.Text, sign.X, sign.Y, 21, Ink);
+    if (session.Scene.Definition.Id is "combat-hp" or "combat-arcade")
+      foreach (var sign in CombatLayout.Signs) DrawText(sign.Text, sign.X, sign.Y, 21, Ink);
     foreach (var point in course.Checkpoints ?? []) {
       bool active = combat.Checkpoint?.Id == point.Id;
       DrawSprite("checkpoint", new(point.Area.X + point.Area.Width / 2, point.Area.Bottom), active ? Mint : Color.Gray);
       if (session.Debug) DrawRectangleLinesEx(Rect(point.Area), 2, Mint);
     }
+    if (session.Scene.Environment is { } environment)
+      foreach (var obj in environment.Objects)
+        if (obj.Drop is Box drop)
+          DrawSprite("pickup", new(drop.X + drop.Width / 2, drop.Bottom), Color.White);
     foreach (var pickup in course.Pickups ?? [])
       if (!combat.Collected.Contains(pickup.Id))
         DrawSprite("pickup", new(pickup.Area.X + pickup.Area.Width / 2, pickup.Area.Y + pickup.Area.Height / 2), Color.White);
