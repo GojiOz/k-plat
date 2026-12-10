@@ -12,7 +12,10 @@ Each commission has acceptance tests and a standalone specification. Implement i
 4. **Tiled and scene management** (two separately commissioned parts):
    - **4A Tiled import and level authoring**: source-neutral finite orthogonal JSON maps, tile/image layers, parallax, collision and gameplay object placements for existing systems, named marker metadata, editable test maps and authoring guide.
    - **4B Named scene travel and management**: entry/exit transitions, camera zones, connected scenes, player/held-entity transfer policy, cache and reset semantics, scene-re-entry renewal, transition validation.
-5. **Characters, abilities and power-ups**: ability costs/cooldowns/charges, unlocks, configurable characters and switching, forms, mounts/vehicles, weapons/equipment, companions and party capability foundations.
+5. **Characters, abilities and power-ups** (separately commissioned parts):
+   - **5A Characters and forms**: playable identity, selection, transformations, ability resources/costs/cooldowns/charges and unlocks.
+   - **5B Power-ups and weapons**: temporary/permanent/damage-lost power-ups, switchable weapons, equipment and reusable modifiers.
+   - **5C Mounts, vehicles and party**: controlled mounts/vehicles, companions, party switching and capability foundations.
 6. **World structure and progression**: stage select, node maps/secret exits, connected world, ability gates, optional RPG inventory/stats/XP/levels, progression rules and character recruitment.
 7. **Narrative and persistence**: independent game discovery/selection and slots, versioned save/resume, NPC dialogue/portraits/choices, shops, quests, flags, scripts, persistence of actors and world changes.
 8. **Procedural adventures**: authored segment assembly, compatible entrances/exits, capability-aware reachability, seeded generation and resolved-layout persistence.
