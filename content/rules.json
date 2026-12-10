@@ -23,5 +23,8 @@
     "objects": {
       "reset": false
     }
+  },
+  "physical": {
+    "available": true
   }
 }

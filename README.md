@@ -1,6 +1,6 @@
 # K-Plat
 
-K-Plat is a native, single-player 2D platformer framework. Milestone 1 ships a playable movement and physics sandbox with a labeled course and a practice variant. Milestone 2 adds a shared combat course with numeric-HP and one-hit arcade rules. Milestone 3A adds a dynamic environment course with external object placements. All courses use original placeholder art and code-built static geometry.
+K-Plat is a native, single-player 2D platformer framework. Milestone 1 ships a playable movement and physics sandbox with a labeled course and a practice variant. Milestone 2 adds a shared combat course with numeric-HP and one-hit arcade rules. Milestone 3A adds a dynamic environment course with external object placements. Milestone 3B adds a physical interaction course with props, carrying, throws, pressure plates and creature riding. All courses use original placeholder art and code-built static geometry.
 
 ## Build and run
 
@@ -19,7 +19,7 @@ dotnet publish src/Sandbox/Sandbox.csproj -c Release -r win-x64 --self-contained
 
 The publish output is `src/Sandbox/bin/Release/net10.0/win-x64/publish/`. Run `Sandbox.exe` from the published files with the .NET 10 runtime installed. The app loads `content/game.json` beside the executable and resolves its references from that file. Keep the executable and its content directory together when copying a build.
 
-The executable test harness is dependency-free beyond .NET and returns a nonzero code on failure. It covers fixed ticks, input edges and suppression, jump timing and air control, thin solids at high speeds, slopes and seams including overhead clearance, one-way surfaces, camera and typed rules, plus combat timing, charge and input cancellation, projectile collision order, stomp priority, damage, boss phases, checkpoints, lives and renewal. Environment checks cover transport, blocked motion, one-way crossing, surfaces, signals, gates, keys, rewards, regeneration, hazards and active-tick clocks. `--validate-content` checks the manifest, all scene/profile combinations, bindings, combat and environment catalogs, and artwork headers without opening a window. The desktop decodes textures at startup.
+The executable test harness is dependency-free beyond .NET and returns a nonzero code on failure. It covers fixed ticks, input edges and suppression, jump timing and air control, thin solids at high speeds, slopes and seams including overhead clearance, one-way surfaces, camera and typed rules, plus combat timing, charge and input cancellation, projectile collision order, stomp priority, damage, boss phases, checkpoints, lives and renewal. Environment checks cover transport, blocked motion, one-way crossing, surfaces, signals, gates, keys, rewards, regeneration, hazards and active-tick clocks. `--validate-content` checks the manifest, all scene/profile combinations, bindings, combat and environment catalogs, physical definitions and placements, and artwork headers without opening a window. Physical checks cover input arbitration, carry clearance, stack and platform transport, prop occupancy, thrown impacts, riding, and lifetime recovery. The desktop decodes textures at startup.
 
 ## Controls
 
@@ -33,11 +33,15 @@ The executable test harness is dependency-free beyond .NET and returns a nonzero
 | Primary melee | J | Left face button |
 | Secondary fire / charge and release | I | Top face button |
 | Special quick shot | U | Left trigger |
-| Interact with a switch or keyed gate | E | Right face button |
+| Interact with a switch or keyed gate | E | Right face button when no grab action is available |
+| Grab, lift, grip, or throw | L | Right face button |
+| Throw straight down | Down + Shift + L | Down + right trigger + right face button |
+| Drop held entity | Down + L | Down + right face button |
+| Pull a gripped object | Hold L and move away | Hold right face button and move away |
 | Pause / resume | Tab | Start |
 | Debug / live tuning | F1 | Unbound |
 | Fresh sandbox run / reset to current entry | F2 | Unbound |
-| Cycle course / practice / combat HP / combat arcade / environment | F3 | Unbound |
+| Cycle course / practice / combat HP / combat arcade / environment / physical | F3 | Unbound |
 | Cycle Precise / Momentum / Hybrid in combat | F4 | Unbound |
 | Borderless fullscreen | F11 | Unbound |
 
@@ -64,8 +68,15 @@ To edit content installed next to an executable, restart that executable afterwa
 12. Jump into the underside of the reward block and collect its drop. Use J with Precise or I with Momentum, or use Hybrid for both, on the breakable wall. Stay clear during regeneration and compare shots when the moving shutter is raised and lowered. Pick up the amber key and interact at the door. Walk over the latch plate to open the next gate. Step off the trap plate and check that its signal releases while the trap cycles.
 13. Pause during a trap warning, then cycle F3 and return. Check that clocks, switches, keys and platform position persist. Dodge the periodic trap, run-jump over spikes and lava, and cross while the crusher is raised. Die after a checkpoint and confirm the permanent guard and collected reward stay gone. F2 should restore the authored course. Reach the marked finish for the clear indicator.
 
+14. Press F3 five times from the starting course. Jump onto the sprout and press L. Walk it to the low ceiling and confirm the overhead collider stops. Press Down + L to drop it. Hold Up + L while carrying to throw upward. Add Left or Right to aim diagonally, including Down + Left/Right for a downward throw.
+15. Push the heavy crate, then face it and press and hold L while backing away. F4 to Momentum and check that grabbing and pushing are disabled. Try again with Precise or Hybrid. At the ledge, jump with the light crate and drop it above the base crate, then jump up the stack.
+16. Push or drop a crate onto the marked plate. Walk through the gate, then move the crate off the plate while someone or something is in the doorway. Check that the gate waits for clearance. Ride the shuttle while holding a crate and compare displacement on the conveyor with and without a crate. Use F1 to inspect supports and signals.
+17. Throw the jar at the walker and the stone at the thin wall. Try bare horizontal and downward-diagonal aims. Compare the jar breaking, barrel bouncing and stone settling. Repeat horizontal and diagonal throws while walking, running, jumping and falling, and reverse direction on the throw press. Verify that the release clears the carrier in open space and stops against an adjacent wall or ceiling. Lift the live courier and throw it at the guard. Check that only the defeated lifetime disappears and that a living courier gets up again.
+18. Land on the crawling creature and airborne ally, then walk, jump or use Down + Jump to leave. Approach the plain walker from the side and stomp it from above with Precise. Push a crate into the last pit and return to its authored position after the recovery delay.
+19. Pause while holding an object, then cycle F3 away and back. Check ownership, profile, position and F1 timers. Switch profiles in open space to release safely. Repeat near an obstruction to check rejection when the new collider cannot fit. Rebind Grab and Context in `content/input.json`, and confirm a controller right-face press performs a grab or an interaction once. F2 starts a fresh run and restores props and placements.
+
 ## Milestone limits
 
-The sandbox uses static and dynamic axis-aligned colliders plus center-foot, walkable 45° slope surfaces. Slopes have no blocking sides or undersides. Butt them against matching floor edges for continuous support. General triangle collision, physical object handling and actor riding, special locomotion, general scene transitions, scene-re-entry and conditional enemy renewal, Tiled, disk saves and broader progression are future work. Combat runs in the active scene regardless of camera visibility. Projectile terrain collision uses solids only. Projectiles pass through one-way ledges and slope surfaces. The combat and environment goals are local course-clear indicators. Crushers stop and retry when blocked. See the content reference for drop-through clearance, reset rules and hazard timing. Controller input uses raylib's first mapped controller. There is no in-game device picker or rebinding menu. Input sampled by the device backend can miss a controller tap that occurs entirely between polls.
+The sandbox uses static and dynamic axis-aligned colliders plus center-foot, walkable 45° slope surfaces. Slopes have no blocking sides or undersides. Butt them against matching floor edges for continuous support. Physical interactions use one carried entity per player, arcade AABBs, and vertical stacks without side-by-side chain pushes. Barrels use linear rolling and friction. Controlled mounts, vehicle control, general inventory, general triangle collision, special locomotion, general scene transitions, scene-re-entry and conditional enemy renewal, Tiled, disk saves and broader progression are future work. Combat runs in the active scene regardless of camera visibility. Projectile terrain collision uses solids only. Projectiles pass through one-way ledges and slope surfaces. The combat and environment goals are local course-clear indicators. Crushers stop and retry when blocked. See the content reference for drop-through clearance, reset rules and hazard timing. Controller input uses raylib's first mapped controller. There is no in-game device picker or rebinding menu. Input sampled by the device backend can miss a controller tap that occurs entirely between polls.
 
-Design documents include [GAME_BRIEF.md](GAME_BRIEF.md), [ARCHITECTURE.md](ARCHITECTURE.md), [RULES_DESIGN.md](RULES_DESIGN.md), [ROADMAP.md](ROADMAP.md), [MILESTONE_01.md](MILESTONE_01.md) [MILESTONE_02.md](MILESTONE_02.md), and [MILESTONE_03A.md](MILESTONE_03A.md).
+Design documents include [GAME_BRIEF.md](GAME_BRIEF.md), [ARCHITECTURE.md](ARCHITECTURE.md), [RULES_DESIGN.md](RULES_DESIGN.md), [ROADMAP.md](ROADMAP.md), [MILESTONE_01.md](MILESTONE_01.md) [MILESTONE_02.md](MILESTONE_02.md), and [MILESTONE_03A.md](MILESTONE_03A.md), and [MILESTONE_03B.md](MILESTONE_03B.md).

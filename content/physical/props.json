@@ -1,0 +1,74 @@
+[
+  {
+    "id": "sprout",
+    "prop": "sprout",
+    "x": 355,
+    "y": 960
+  },
+  {
+    "id": "ceiling-crate",
+    "prop": "crate",
+    "x": 515,
+    "y": 960
+  },
+  {
+    "id": "heavy-crate",
+    "prop": "heavy",
+    "x": 1500,
+    "y": 960
+  },
+  {
+    "id": "stack-base",
+    "prop": "crate",
+    "x": 2055,
+    "y": 960
+  },
+  {
+    "id": "stack-top",
+    "prop": "crate",
+    "x": 1960,
+    "y": 960
+  },
+  {
+    "id": "plate-crate",
+    "prop": "crate",
+    "x": 2700,
+    "y": 960
+  },
+  {
+    "id": "shuttle-crate",
+    "prop": "crate",
+    "x": 3210,
+    "y": 960
+  },
+  {
+    "id": "barrel",
+    "prop": "barrel",
+    "x": 4170,
+    "y": 960
+  },
+  {
+    "id": "jar",
+    "prop": "jar",
+    "x": 4280,
+    "y": 960
+  },
+  {
+    "id": "stone",
+    "prop": "stone",
+    "x": 4380,
+    "y": 960
+  },
+  {
+    "id": "pit-crate",
+    "prop": "crate",
+    "x": 7610,
+    "y": 960
+  },
+  {
+    "id": "hazard-jar",
+    "prop": "jar",
+    "x": 8190,
+    "y": 960
+  }
+]

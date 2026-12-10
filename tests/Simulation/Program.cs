@@ -15,7 +15,8 @@ using System.Numerics;
   ("rule precedence, explicit false/zero and scope isolation", Rules),
   ("invalid content and range diagnostics", Invalid),
   .. CombatChecks.All,
-  .. EnvironmentChecks.All
+  .. EnvironmentChecks.All,
+  .. PhysicalChecks.All
 ];
 int failed = 0;
 foreach (var test in checks) {

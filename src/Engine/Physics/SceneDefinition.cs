@@ -9,15 +9,18 @@ public sealed class SceneDefinition {
   public Vector2 Entry { get; }
   public CombatCourse? Combat { get; }
   public EnvironmentDefinition? Environment { get; }
+  public PhysicalDefinition? Physical { get; }
 
   public SceneDefinition(string id, Box bounds, IEnumerable<Shape> geometry, Vector2 entry,
-    CombatCourse? combat = null, EnvironmentDefinition? environment = null) {
+    CombatCourse? combat = null, EnvironmentDefinition? environment = null, PhysicalDefinition? physical = null) {
     Id = id;
     Bounds = bounds;
     Geometry = Array.AsReadOnly(geometry.ToArray());
     Entry = entry;
     Combat = combat;
     Environment = environment;
+    Physical = physical;
     environment?.ValidateGeometry(Geometry);
+    physical?.ValidateGeometry(this);
   }
 }

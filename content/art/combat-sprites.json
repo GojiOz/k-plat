@@ -96,5 +96,26 @@
     "footX": 22,
     "footY": 22,
     "frames": 1
+  },
+  "physical-courier": {
+    "width": 76,
+    "height": 64,
+    "footX": 38,
+    "footY": 64,
+    "frames": 3
+  },
+  "physical-crawler": {
+    "width": 76,
+    "height": 64,
+    "footX": 38,
+    "footY": 64,
+    "frames": 3
+  },
+  "physical-flier": {
+    "width": 96,
+    "height": 58,
+    "footX": 48,
+    "footY": 58,
+    "frames": 3
   }
 }

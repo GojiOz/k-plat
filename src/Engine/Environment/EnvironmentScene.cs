@@ -49,7 +49,8 @@ public sealed class EnvironmentScene {
       bool signal = obj.Definition.Placement.Signal is string id && signals.Contains(id);
       switch (spec.Kind) {
         case "gate":
-          obj.Occupied = bodies.Any(b => b.Motor.Collider.Overlaps(obj.Area));
+          obj.Occupied = bodies.Any(b => Blocks(b) && b.Motor.Collider.Overlaps(obj.Area)) ||
+            scene.Physical?.Carried?.Motor.Collider.Overlaps(obj.Area) == true;
           bool open = obj.KeyOpen || signal;
           obj.Blocked = !open && obj.Engaged && !Clear(obj, obj.Area);
           bool next = open || obj.Blocked;
@@ -78,9 +79,13 @@ public sealed class EnvironmentScene {
     foreach (var actor in bodies) actor.Transported = actor.Motor.Collider;
   }
 
+  private static bool Blocks(EnvironmentBody body) =>
+    body.Physical is not { } target || target.Present && !target.Held && target.Settings.Values.BlocksPlatforms == true;
+
   private bool Clear(EnvironmentState obj, Box area) =>
-    !bodies.Any(b => b.Motor.Collider.Overlaps(area)) && respawn?.Overlaps(area) != true &&
-    !scene.Geometry.Any(s => s.Id != obj.Definition.Placement.Id && s.Surface == Surface.Solid && s.Bounds.Overlaps(area));
+    scene.Physical?.Carried?.Motor.Collider.Overlaps(area) != true &&
+    !bodies.Any(b => Blocks(b) && b.Motor.Collider.Overlaps(area)) && respawn?.Overlaps(area) != true &&
+    !scene.Terrain.Any(s => s.Id != obj.Definition.Placement.Id && s.Surface == Surface.Solid && s.Bounds.Overlaps(area));
 
   internal void CollectReward(EnvironmentState obj) {
     obj.RewardPending = false;
@@ -102,6 +107,8 @@ public sealed class EnvironmentScene {
         case "switch":
         case "plate":
           obj.Occupied = bodies.Any(b => alive(b.Motor) && Eligible(spec, b.Team) &&
+            (b.Physical is null || spec.Kind == "plate" && spec.AcceptProps &&
+              b.Physical.Settings.Values.Plate == true && b.Physical.Settings.Values.Mass >= spec.MinMass) &&
             b.Motor.Collider.Overlaps(obj.Area));
           if (spec.Kind == "switch") {
             if (interact && (spec.Mode == "toggle" || !obj.Engaged) && Eligible(spec, Team(player)) &&
@@ -151,6 +158,22 @@ public sealed class EnvironmentScene {
       Remove(obj);
     }
     return true;
+  }
+
+  internal void HitPhysical(EnvironmentBody body) {
+    if (body.Physical is not { Present: true, Held: false, Hp: > 0 } prop || scene.Physical is not { } physical) return;
+    Hits(body, (obj, impulse) => {
+      if (!prop.Present || prop.Hp is not > 0) return false;
+      var spec = obj.Definition.Spec;
+      physical.DamageProp(prop, spec.Damage, spec.Lethal);
+      if (spec.Damage <= 0 && !spec.Lethal) return false;
+      if (prop.Present) prop.Motor.Impulse(impulse);
+      return true;
+    });
+  }
+
+  internal void HitProps() {
+    foreach (var body in bodies) HitPhysical(body);
   }
 
   internal void Hits(EnvironmentBody body, Func<EnvironmentState, Vector2, bool> damage) {
@@ -284,6 +307,8 @@ public sealed class EnvironmentScene {
   internal (float Belt, float Traction, float Wind) SurfaceFor(Motor actor) {
     float belt = 0, traction = 1, wind = 0;
     string team = Team(actor);
+    if (scene.Physical?.Target(actor) is { Prop: not null } prop && prop.Settings.Values.Surfaces != true)
+      return (belt, traction, wind);
     if (actor.Support is { } floor && byId.TryGetValue(floor.Id, out var obj) && Eligible(obj.Definition.Spec, team)) {
       if (obj.Definition.Spec.Kind == "conveyor") belt = obj.Definition.Spec.Belt;
       if (obj.Definition.Spec.Kind == "ice") traction = obj.Definition.Spec.Traction;
@@ -319,10 +344,15 @@ public sealed class EnvironmentScene {
 
   private string Team(Motor actor) => bodies.FirstOrDefault(b => b.Motor == actor)?.Team ?? "player";
 
+  internal void Thrown(string id, string team, float power) {
+    if (byId.TryGetValue(id, out var obj)) Hit(obj, "throw", team, power);
+  }
+
   internal void TickSurfaces(Func<Motor, bool> alive) {
     foreach (var obj in Objects.Where(o => o.Definition.Spec.Kind == "crumble")) obj.Occupied = false;
     foreach (var body in bodies)
-      if (alive(body.Motor)) SurfaceTriggers(body.Motor);
+      if (alive(body.Motor) && (body.Physical is null || body.Physical.Settings.Values.Surfaces == true))
+        SurfaceTriggers(body.Motor);
     foreach (var obj in Objects.Where(o => o.Definition.Spec.Kind == "crumble")) {
       if (obj.Phase != "warning") continue;
       if (!obj.Occupied && obj.Definition.Spec.Activation == "support") obj.Phase = "ready";
@@ -343,28 +373,51 @@ public sealed class EnvironmentScene {
     Box start = obj.Area;
     Vector2 motion = EnvironmentSweep.Delta(start, destination);
     if (respawn is Box reserve && EnvironmentSweep.Time(start, motion, reserve) <= 1 ||
-        scene.Geometry.Any(s => s.Id != moving.Id && s.Surface == Surface.Solid &&
+        scene.Terrain.Any(s => s.Id != moving.Id && s.Surface == Surface.Solid &&
           EnvironmentSweep.Time(start, motion, s.Bounds) <= 1)) return false;
-    var pushes = new List<(Motor Motor, Vector2 Delta, bool Land)>();
+    var pushes = new Dictionary<Motor, (Vector2 Delta, bool Land)>();
+    if (scene.Physical?.Carried is { } held &&
+        EnvironmentSweep.Time(start, motion, held.Motor.Collider) <= 1 &&
+        scene.Physical.Carrier?.Support?.Id != moving.Id) return false;
     bool blocked = false;
     foreach (var b in bodies) {
       Motor motor = b.Motor;
       bool rider = motor.Support?.Id == moving.Id;
+      if (!rider && !Blocks(b)) continue;
       bool oneWay = moving.Surface == Surface.OneWay;
       float time = rider ? 0 : oneWay ? TopCrossing(motor, start, motion, moving.Id) :
         EnvironmentSweep.Time(start, motion, motor.Collider);
       if (time > 1) continue;
+      if (b.Physical?.Rooted == true) return false;
       Vector2 push = motion * (1 - time);
       bool landing = oneWay && !rider;
       if (landing) push.X = 0;
       if (!oneWay) obj.Contacts.Add(motor);
-      if (!scene.CanTransport(motor, push, moving.Id)) blocked = true;
-      pushes.Add((motor, push, landing || rider));
+      pushes[motor] = (push, landing || rider);
     }
+    if (scene.Physical is { } physical) {
+      foreach (var (motor, move) in pushes.ToArray()) {
+        if (physical.Target(motor) is not { } target) continue;
+        foreach (Motor rider in physical.Riders(motor, target.Id).Skip(1)) {
+          if (pushes.TryGetValue(rider, out var existing) && existing.Delta != move.Delta) return false;
+          pushes.TryAdd(rider, (move.Delta, false));
+        }
+      }
+      foreach (var (motor, move) in pushes)
+        if (bodies.Any(b => Blocks(b) && !pushes.ContainsKey(b.Motor) &&
+            (physical.Target(motor) is not null || b.Physical is not null) &&
+            !physical.IgnoresReleasePair(motor, b.Motor) &&
+            EnvironmentSweep.Time(motor.Collider, move.Delta, b.Motor.Collider) <= 1)) return false;
+    }
+    var ignored = pushes.Keys.Select(m => scene.Physical?.Target(m)?.Id).OfType<string>()
+      .Append(moving.Id).ToHashSet(StringComparer.Ordinal);
+    foreach (var (motor, move) in pushes)
+      if (!scene.CanTransport(motor, move.Delta, moving.Id, ignored)) blocked = true;
     if (blocked) return false;
     obj.Area = destination;
     Refresh(obj);
-    foreach (var (motor, delta, land) in pushes) {
+    foreach (var (motor, (delta, land)) in pushes) {
+      Vector2 previous = motor.Feet;
       motor.Feet += delta;
       if (land) {
         if (motor.Collider.Right > obj.Area.X && motor.Collider.X < obj.Area.Right) {
@@ -373,6 +426,7 @@ public sealed class EnvironmentScene {
           if (motor.Velocity.Y > 0) motor.Velocity = motor.Velocity with { Y = 0 };
         } else motor.Support = null;
       }
+      scene.Physical?.MoveAttachment(motor, motor.Feet - previous);
     }
     return true;
   }

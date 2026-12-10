@@ -28,6 +28,7 @@ public static class CombatValidation {
         Require(catalog.Moves.ContainsKey(chain) && m.Recovery > 0, $"{id}: chain requires a known move and recovery.");
     }
     foreach (var (id, a) in catalog.Actors!) {
+      _ = PhysicalSettings.Resolve(null, null, a.Physical);
       Id(id);
       Id(a.Team);
       Id(a.Art);

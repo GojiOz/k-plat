@@ -6,6 +6,7 @@
       "melee": "slash", "airMelee": "air-slash", "stomp": 2
     },
     "sandbox:gunner": {
+      "physical": {"enabled": false, "ride": false},
       "team": "player", "art": "gunner", "width": 52, "height": 110,
       "shot": "shot", "charged": "power-shot", "chargeTicks": 32
     },
@@ -42,6 +43,57 @@
         { "threshold": 1, "attack": "turret-shot", "period": 156, "openTicks": 80 },
         { "threshold": 0.5, "attack": "boss-shot", "behavior": "pursue", "period": 132, "openTicks": 72 }
       ]
+    },
+    "physical-target": {
+      "art": "walker", "width": 52, "height": 55, "behavior": "patrol", "roam": 65,
+      "movement": { "walkSpeed": 80, "runSpeed": 80 }, "contact": 1, "score": 25
+    },
+    "physical-courier": {
+      "art": "physical-courier",
+      "width": 52,
+      "height": 55,
+      "behavior": "patrol",
+      "roam": 55,
+      "movement": {
+        "walkSpeed": 90,
+        "runSpeed": 90
+      },
+      "contact": 1,
+      "physical": {
+        "lift": true,
+        "mass": 3,
+        "throwDamage": 4,
+        "selfDamage": 1
+      }
+    },
+    "physical-crawler": {
+      "art": "physical-crawler",
+      "width": 52,
+      "height": 55,
+      "behavior": "patrol",
+      "roam": 80,
+      "movement": {
+        "walkSpeed": 90,
+        "runSpeed": 90
+      },
+      "contact": 1,
+      "physical": {
+        "rideable": true,
+        "top": "ride"
+      }
+    },
+    "physical-flier": {
+      "art": "physical-flier",
+      "width": 64,
+      "height": 48,
+      "behavior": "airborne",
+      "roam": 92,
+      "contact": 0,
+      "team": "player",
+      "physical": {
+        "rideable": true,
+        "top": "ride"
+      }
     }
   },
   "moves": {

@@ -8,4 +8,4 @@ public sealed record ActorSpec(string Team = "enemy", float Width = 48, float He
   Dictionary<string, float>? Resistance = null, BossPhase[]? Phases = null,
   string? Melee = null, string? AirMelee = null, string? Shot = null, string? Charged = null,
   int ChargeTicks = 36, int? Ammo = null, float Stomp = 0, float Bounce = 650,
-  float MuzzleX = 30, float MuzzleY = -58, int Score = 0, string? MeleeArt = null, string? ShotArt = null);
+  float MuzzleX = 30, float MuzzleY = -58, int Score = 0, string? MeleeArt = null, string? ShotArt = null, PhysicalPolicy? Physical = null);

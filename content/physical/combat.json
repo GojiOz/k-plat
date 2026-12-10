@@ -1,0 +1,151 @@
+{
+  "actors": [
+    {
+      "id": "throw-walker",
+      "actor": "physical-target",
+      "x": 4550,
+      "y": 960,
+      "rules": {
+        "respawn": "timed",
+        "delay": 500
+      }
+    },
+    {
+      "id": "courier",
+      "actor": "physical-courier",
+      "x": 5360,
+      "y": 960
+    },
+    {
+      "id": "guard",
+      "actor": "sandbox:walker",
+      "x": 5700,
+      "y": 960
+    },
+    {
+      "id": "crawler",
+      "actor": "physical-crawler",
+      "x": 6280,
+      "y": 960
+    },
+    {
+      "id": "air-ride",
+      "actor": "physical-flier",
+      "x": 6880,
+      "y": 760
+    },
+    {
+      "id": "plain-walker",
+      "actor": "sandbox:walker",
+      "x": 7270,
+      "y": 960
+    }
+  ],
+  "checkpoints": [
+    {
+      "id": "cp-1010",
+      "area": {
+        "x": 974,
+        "y": 838,
+        "width": 72,
+        "height": 122
+      },
+      "x": 1010,
+      "y": 960
+    },
+    {
+      "id": "cp-1710",
+      "area": {
+        "x": 1674,
+        "y": 838,
+        "width": 72,
+        "height": 122
+      },
+      "x": 1710,
+      "y": 960
+    },
+    {
+      "id": "cp-2535",
+      "area": {
+        "x": 2499,
+        "y": 838,
+        "width": 72,
+        "height": 122
+      },
+      "x": 2535,
+      "y": 960
+    },
+    {
+      "id": "cp-3775",
+      "area": {
+        "x": 3739,
+        "y": 838,
+        "width": 72,
+        "height": 122
+      },
+      "x": 3775,
+      "y": 960
+    },
+    {
+      "id": "cp-4100",
+      "area": {
+        "x": 4064,
+        "y": 838,
+        "width": 72,
+        "height": 122
+      },
+      "x": 4100,
+      "y": 960
+    },
+    {
+      "id": "cp-5060",
+      "area": {
+        "x": 5024,
+        "y": 838,
+        "width": 72,
+        "height": 122
+      },
+      "x": 5060,
+      "y": 960
+    },
+    {
+      "id": "cp-5950",
+      "area": {
+        "x": 5914,
+        "y": 838,
+        "width": 72,
+        "height": 122
+      },
+      "x": 5950,
+      "y": 960
+    },
+    {
+      "id": "cp-7450",
+      "area": {
+        "x": 7414,
+        "y": 838,
+        "width": 72,
+        "height": 122
+      },
+      "x": 7450,
+      "y": 960
+    },
+    {
+      "id": "cp-8130",
+      "area": {
+        "x": 8094,
+        "y": 838,
+        "width": 72,
+        "height": 122
+      },
+      "x": 8130,
+      "y": 960
+    }
+  ],
+  "goal": {
+    "x": 8560,
+    "y": 805,
+    "width": 110,
+    "height": 155
+  }
+}

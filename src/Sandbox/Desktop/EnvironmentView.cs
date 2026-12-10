@@ -8,9 +8,11 @@ namespace KPlat.Sandbox;
 internal sealed class EnvironmentView : IDisposable {
   private readonly Dictionary<string, Texture2D> textures = new(StringComparer.Ordinal);
   private readonly string help;
+  private readonly string grab;
 
   public EnvironmentView(string art, IEnumerable<string> ids, DesktopInput input) {
-    help = input.Help(Actions.Interact);
+    help = input.Help(Actions.Interact, Actions.Context);
+    grab = input.Help(Actions.Grab, Actions.Context, Actions.Interact);
     foreach (string id in ids) {
       var texture = LoadTexture(Path.Combine(art, id + ".png"));
       if (texture.Id == 0 || texture.Width != EnvironmentArtwork.Size * EnvironmentArtwork.Frames ||
@@ -24,8 +26,8 @@ internal sealed class EnvironmentView : IDisposable {
     foreach (Texture2D texture in textures.Values) UnloadTexture(texture);
   }
 
-  public void DrawOverlay(EnvironmentScene environment, Motor actor, bool hud, bool debug) {
-    if (hud) {
+  public void DrawOverlay(EnvironmentScene environment, Motor actor, bool hud, bool debug, bool physical) {
+    if (hud && !physical) {
       string keys = environment.Objects.Any(o => o.Definition.Spec.Kind == "key") ? $"   Keys {environment.KeyCount}" : "";
       DrawText(help + keys, 1200, 1027, 20, Color.White);
     }
@@ -39,7 +41,7 @@ internal sealed class EnvironmentView : IDisposable {
   }
 
   public void DrawWorld(EnvironmentScene environment, Box view, Motor actor, bool debug) {
-    foreach (var sign in EnvironmentLayout.Signs) DrawText(sign.Text, sign.X, sign.Y, 23, Color.White);
+
     if (environment.Definition.Goal is Box finish)
       DrawRectangleLinesEx(Rect(finish), 4, environment.Won ? Color.Lime : Color.SkyBlue);
     foreach (var obj in environment.Objects) {
@@ -76,6 +78,46 @@ internal sealed class EnvironmentView : IDisposable {
         $"damage {d.Damage} [{d.Sources["damage"]}] {hit}" +
         (obj.ResetPending ? " reset waiting" : ""),
         (int)area.X, (int)area.Y - 16, 16, Color.LightGray);
+    }
+  }
+
+  public void DrawPhysicalOverlay(PhysicalScene physical, bool hud, bool debug) {
+    if (hud || debug) {
+      DrawRectangle(520, 135, 880, 64, new Color(13, 24, 32, 235));
+      DrawText(physical.Prompt, 537, 144, 23, Color.White);
+      DrawText(grab, 537, 176, 16, Color.SkyBlue);
+    }
+    if (debug) {
+      var settings = physical.PlayerSettings;
+      DrawText($"Physical tick {physical.TickIndex} [{physical.Definition.Source}]", 34, 696, 18, Color.SkyBlue);
+      DrawText($"Grab {settings.Values.Enabled} [{settings.Sources["Enabled"]}]  Strength {settings.Values.Strength} " +
+        $"[{settings.Sources["Strength"]}]", 34, 720, 18, Color.SkyBlue);
+    }
+  }
+
+  public void DrawPhysicalWorld(PhysicalScene physical, Box view, bool debug) {
+    foreach (var target in physical.Targets) {
+      Box area = target.Motor.Collider;
+      if (!view.Overlaps(area)) continue;
+      if (target.Prop is { } prop && target.Present) {
+        int frame = target.Held ? 1 : target.Thrown ? 2 : target.Rooted ? 3 : 0;
+        DrawTexturePro(textures[prop.Spec.Art], new(frame * 32, 0, 32, 32), Rect(area), Vector2.Zero, 0, Color.White);
+      }
+      if (target.Settings.Values.Rideable == true && target.Actor is not null && !target.Held && !target.Settling)
+        DrawLineEx(new(area.X, area.Y), new(area.Right, area.Y), 3, Color.SkyBlue);
+      if (!debug) continue;
+      if (target.Present) DrawRectangleLinesEx(Rect(area), 2, target.Held ? Color.Yellow : Color.SkyBlue);
+      var rule = target.Settings.Values;
+      string phase = target.Held ? "held by player" : target.Thrown ? $"thrown by {target.Thrower} ({target.Flight}t)" :
+        target.ResetPending ? "reset pending" : target.Rooted ? "rooted" : target.Present ? "free" : "removed";
+      DrawText($"{target.Id}/{target.Lifetime}  {phase}  ({area.X:F0},{area.Y:F0})",
+        (int)area.X, (int)area.Y - 66, 16, Color.Yellow);
+      DrawText($"v {target.Motor.Velocity.X:F0},{target.Motor.Velocity.Y:F0}  support {target.Motor.Support?.Id ?? "-"}  rearm {target.Rearm}t",
+        (int)area.X, (int)area.Y - 50, 16, Color.SkyBlue);
+      DrawText($"mass {rule.Mass} [{target.Settings.Sources["Mass"]}]  {rule.WeightClass}  push {rule.Push}  pull {rule.Pull}",
+        (int)area.X, (int)area.Y - 34, 16, Color.White);
+      DrawText($"HP {target.Actor?.Hp ?? target.Hp}  reset {rule.Reset}  hits {string.Join(", ", target.Hits)}",
+        (int)area.X, (int)area.Y - 18, 16, Color.White);
     }
   }
 

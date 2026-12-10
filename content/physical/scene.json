@@ -1,0 +1,25 @@
+{
+  "rules": {
+    "physical": {
+      "enabled": true,
+      "player": {
+        "strength": 7,
+        "range": 70,
+        "throwX": 1040,
+        "throwY": 780
+      }
+    },
+    "environment": {
+      "enabled": true
+    },
+    "combat": {
+      "enemies": {
+        "hp": 3,
+        "respawn": "never"
+      }
+    }
+  },
+  "physicalCourse": "props.json",
+  "combatCourse": "combat.json",
+  "environmentCourse": "environment.json"
+}

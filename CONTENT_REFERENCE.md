@@ -1,6 +1,6 @@
 # Sandbox content reference
 
-The desktop executable reads `content/game.json` from its executable directory. Keys are case-sensitive. JSON types must match the tables. Omit optional fields to inherit. Null, duplicate keys and unknown properties are rejected. Paths must be relative to the owning manifest directory and stay inside it. There is one sandbox game with two movement scenes, two variants of a shared combat layout, and a dynamic environment layout.
+The desktop executable reads `content/game.json` from its executable directory. Keys are case-sensitive. JSON types must match the tables. Omit optional fields to inherit. Null, duplicate keys and unknown properties are rejected. Paths must be relative to the owning manifest directory and stay inside it. There is one sandbox game with two movement scenes, two variants of a shared combat layout, a dynamic environment layout, and a physical interaction course.
 
 ## Manifest
 
@@ -11,12 +11,13 @@ The desktop executable reads `content/game.json` from its executable directory. 
 | `rules` | string | Required. Game rules file. |
 | `input` | string | Required. Input bindings file. |
 | `art` | string | Required. Artwork directory. |
-| `scenes` | object | Required. Maps `course`, `practice` and optionally `combat-hp`, `combat-arcade` and `environment` to patch files. |
+| `scenes` | object | Required. Maps `course`, `practice` and optionally `combat-hp`, `combat-arcade` `environment` and `physical` to patch files. |
 | `profiles` | string array | Required. At least two non-combat-only profiles. First eligible profile is selected at startup. |
 | `combat` | string | Optional path to a combat catalog. |
 | `environment` | string | Optional path to an environment archetype dictionary. |
+| `physical` | string | Optional path to a prop archetype dictionary. |
 
-A game rules document has optional `showHud` (boolean), `camera` (object), `movement` (object), `combat` (object) and `environment` (object). A scene patch document has optional `rules` (same structure as game rules) and `placement` (movement object for the sandbox's controlled actor). A profile has required `id` (unique nonempty string), `name` (nonempty display string), and `movement` (object, possibly empty).
+A game rules document has optional `showHud` (boolean), `camera` (object), `movement` (object), `combat` (object), `environment` (object) and `physical` (object). A scene patch document has optional `rules` (same structure as game rules) and `placement` (movement object for the sandbox's controlled actor). A profile has required `id` (unique nonempty string), `name` (nonempty display string), and `movement` (object, possibly empty).
 
 Scene settings resolve engine → game → scene. Movement resolves engine → game → scene → profile/archetype → placement → session. Fields merge independently. A present zero or false overrides inherited values. F1 displays the source of each effective field. A scene cannot inherit a prior scene's overrides. For example, `practice.json` contains:
 
@@ -65,7 +66,7 @@ The motor uses swept axis contacts in substeps of at most 4 units per axis at va
 
 ## Input
 
-`keyboard`, `buttons` and `axes` are required objects mapping case-sensitive action names to arrays of string bindings. Empty arrays or omitted actions leave that device action unbound. Actions are `Left`, `Right`, `Up`, `Down`, `Jump`, `Run`, `Pause`, `Debug`, `Reset`, `Fullscreen`, `Scene`, `Profile`, `Primary`, `Secondary`, `Special` and `Interact`. See the shipped `content/input.json` for a complete example.
+`keyboard`, `buttons` and `axes` are required objects mapping case-sensitive action names to arrays of string bindings. Empty arrays or omitted actions leave that device action unbound. Actions are `Left`, `Right`, `Up`, `Down`, `Jump`, `Run`, `Pause`, `Debug`, `Reset`, `Fullscreen`, `Scene`, `Profile`, `Primary`, `Secondary`, `Special`, `Interact`, `Grab` and `Context`. See the shipped `content/input.json` for a complete example.
 
 Keyboard and button values use Raylib-cs 7.0.2 enum names, such as `Space` and `RightFaceDown`. Axes use a Raylib-cs axis name plus direction sign, such as `LeftX-` or `RightTrigger+`. Thresholds are optional numbers in 0.05–0.95. `stickThreshold` defaults to 0.28 on the signed stick axis. `triggerThreshold` defaults to 0.35 on the 0–1 travel range. Live tuning keys are fixed debug shortcuts. Combat bindings can be omitted in movement-only content.
 
@@ -205,7 +206,7 @@ An environment course has required `objects` (array, can be empty), and optional
 | `delay` | 0–36000, 30 | Crumble warning ticks. Zero can remove the collider on the contact tick. |
 | `regenerate` | optional 0–36000 | Only block/crumble. Omit for no timed restoration. Zero retries from the next tick. Restoration waits for clearance. |
 | `hp` | (0,10000], 1 | Block HP. Head strikes subtract 1. Attack hits use move damage. Reward blocks activate on a single eligible hit. |
-| `hits` | unique nonempty array of `head`, `melee`, `projectile`, `signal` | Required on blocks and rewards. Head requires an upward ceiling strike. Melee checks nearest intersecting solid with line of sight and the attack registry. Terrain-enabled projectile hits the earliest solid. A rising signal applies full block HP once. |
+| `hits` | unique nonempty array of `head`, `melee`, `projectile`, `throw`, `signal` | Required on blocks and rewards. Head requires an upward ceiling strike. Melee checks nearest intersecting solid with line of sight and the attack registry. Terrain-enabled projectile hits the earliest solid. A rising signal applies full block HP once. |
 | `spentSolid` | boolean, true | Spent reward keeps collision |
 | `rewardHp`, `rewardAmmo`, `rewardScore` | number 0–10000, integer 0–9999, integer 0–100000, defaults 0 | Block dispenses one pickup. Player overlap collects if HP/ammo benefits or score is positive. |
 | `mode` | enum per kind | Switch requires `toggle` or `once`. Plate uses `momentary` (default) or `latched`. Trap uses periodic `momentary` or `signal`. Other kinds use default `momentary`. |
@@ -220,3 +221,65 @@ For example, a scene can enable dynamic objects but set `"objects":{"damage":fal
 Interact uses a fresh edge and acts on the first eligible placement in ordinal ID order. Switches require overlap. A keyed gate can be unlocked within 28 world units. A plate samples living eligible actors after movement and damage. Multiple sources for a signal combine with logical OR. Consumers read the preceding active tick's snapshot and cannot emit derived signals. Key inventory is local to the cached scene.
 
 Moving geometry stops and retries when the full tick displacement is blocked. A crusher may damage an actor on swept push contact even when blocked. Down + Jump ignores the moving one-way platform by ID until the actor leaves its horizontal extent, lands on another support, or their top passes the lowest top plane on its path. Slopes remain static. Solid terrain wins projectile ties against actors, and terrain IDs order tied solids. Gate closing and regrowth retry if occupied. Authored entry and checkpoint positions must clear dynamic hazards, initial solids and mobile travel paths. Pause, focus suspension, hit-stop, inactive scenes and game-over freeze timers.
+
+## Physical interactions
+
+A game may omit every physical field. The manifest's optional `physical` path points to a dictionary of prop archetypes. A scene patch's optional `physicalCourse` points to an array of placements. Each placement requires `id`, `prop` (catalog ID), `x` and `y` (bottom-center feet), and accepts `rules` (the policy below). IDs share the scene namespace with terrain, environment objects and combat placements. Relative paths resolve from their owning JSON. The layout and catalog can also be supplied directly to the engine.
+
+`physical.available` is a game-only boolean (default false). `physical.enabled` is a scene activation setting inherited from the game (default false). A scene needs availability to enable it. Game and scene `physical` accept role defaults under `player`, `actors` (other combat actors), and `props`. Archetype and actor placement patches use `physical`; prop archetypes and placements use `rules`; the scene patch's `physicalPlayer` is the controlled actor placement patch. Values resolve engine → game role → scene role → archetype → placement. Each supplied value is checked even if shadowed. False and zero override inherited values. Arrays replace the previous value. The feature gate applies before instantiation and cannot be overridden by an actor or prop. An enabled empty scene is valid. Harmless props need neither combat nor an environment course.
+
+### Prop archetype
+
+| Field | Type and default | Meaning |
+| --- | --- | --- |
+| `art` | Required ID without a colon | Four-frame 128×32 PNG strip in the art directory |
+| `width`, `height` | Number 1–512, 48 each | Collider dimensions in world units |
+| `gravity` | Number 0–16000, 2200 | Downward acceleration in world units/s². Velocity caps at 2400 units/s. |
+| `friction` | Number 0–16000, 600 | Ground velocity decay in units/s² |
+| `traction` | Number 0–4, 1 | Multiplier on grip push/pull speed |
+| `hp` | Optional number above 0 through 10000 | Props with HP take hazard, thrown-prop and authored impact damage. Props without HP are durable unless the response explicitly breaks them. |
+| `team` | ID, `prop` | Used by plates, hazards, surface effects and throw filtering |
+| `rooted` | Boolean, false | Requires `lift` and forbids `push`/`pull`. Extraction requires a grounded player standing over the prop. |
+| `rolling` | Boolean, false | Pushing imparts horizontal velocity that decays with grounded friction |
+| `surface` | `solid` or `oneWay`, solid | One-way props admit upward and side movement and provide downward top support. They cannot be push/pull targets. |
+| `fallDamage`, `fallThreshold` | Numbers 0–10000 and 0–2400, 0 and 650 | An unheld, unthrown, non-settling prop falling faster than the threshold can hit eligible enemy hurtboxes through combat. Deliberate drops settle harmlessly. |
+| `rules` | Optional physical policy object | Archetype defaults |
+
+### Physical policy
+
+Use the carrier fields on the player and the target fields on props or eligible actors. Times are integer active 60 Hz ticks. Speeds are in world units/s.
+
+| Field | Type and default | Behavior |
+| --- | --- | --- |
+| `enabled` | Boolean, true | Enables the role. On the player, permits physical input. On another actor, opts it out of physical targeting. On a prop, controls instantiation. |
+| `canPush`, `canPull`, `canLift`, `ride` | Boolean, true each | Player ability toggles. `ride` allows one-way top support from eligible creatures. |
+| `strength`, `range` | Numbers 0–10000 and 0–512, 0 and 40 | Mass limit and edge-to-edge grab reach |
+| `classes` | Optional unique ID array, all if omitted | Allowed weight classes. An empty array excludes every class. |
+| `anchor` | `overhead` or `front`, overhead | Attachment position. Overhead puts held feet above the player's top edge; front puts the target alongside the player, vertically centered. |
+| `offsetX`, `offsetY` | Numbers −512–512, 0 and 4 | An authored X offset mirrors at pickup; positive Y raises the target. Offset and facing lock to the attachment until released. |
+| `carrySpeed`, `carryJump` | Numbers 0–1, 0.8 and 0.85 | Temporary walk/run and jump speed multipliers |
+| `throwX`, `throwY`, `inherit` | Numbers 0–2400, 0–2400, 0–1; defaults 780, 650, 0 | Throw axis speeds multiplied by normalized aim, plus a fraction of carrier velocity |
+| `dropOnDamage` | Boolean, true | A successful player hit releases the target when enabled. Death always releases it. |
+| `push`, `pull`, `lift`, `rideable` | Booleans, false each | Target permissions. Push/pull apply to grounded solid props. Lift applies to props or living actors. Rideable props may carry the player when shifted. Rideable actors may provide one-way support as permitted by `top`. |
+| `top` | `ride`, `stomp`, `contact`; ride | For rideable actors, safe physical top, ordinary stomp resolution, or contact with stomp disabled. Side contact still uses the actor damage rules. |
+| `mass`, `weightClass` | Number 0–10000 and ID, 1 and `light` | Mass and categorical eligibility |
+| `pushSpeed`, `gripPush` | Number 0–2400, 160; boolean, false | Speed cap scaled by traction and strength divided by twice mass (clamped to 0–1). GripPush requires Grab or Context held during contact pushing. |
+| `throwDamage`, `selfDamage` | Numbers 0–10000, 0 each | Shared combat impact damage and damage on the thrown entity. Self damage on a prop requires HP. Damaging launches or falls require combat. |
+| `response` | `stop`, `bounce`, `break`; stop | Stops the attack and settles, reflects with energy loss, or breaks a prop on impact. Live actors use stop/settle for break responses. |
+| `targets`, `damageType`, `knock` | `opponents`/`allies`/`all`, ID, number 0–2400 | Defaults `opponents`, `impact`, 230. Filter actors and prop targets by team; knockback uses horizontal sign and half-strength upward impulse. |
+| `throwTicks`, `rearm`, `releaseStun` | Integers 0–3600, 90, 8, 10 | Maximum attacking flight, re-grab delay from release, and actor release stun. An active throw or unsettled release cannot be grabbed. Zero throw ticks produces a non-attacking release. |
+| `drop` | `adjacent` or `inPlace`, adjacent | Prefer horizontal clearance on the facing side, then the other side, or start settling immediately at the held position. Adjacent falls back to the held position if neither side clears. |
+| `reset`, `recover`, `recoveryTicks` | Booleans false/true; integer 0–3600, 90 | Opt into death reset and recovery after loss in a pit or breakage. Recovery delay advances on active ticks. Restore waits for safe clearance and allocates a new lifetime ID. These fields apply to props. Actors retain combat renewal policy. |
+| `surfaces`, `plate`, `blocksPlatforms` | Booleans false/false/true | Prop participation in conveyors, springs and crumbles, pressure plate eligibility, and moving collider/gate clearance checks. Solid props require blocking. A one-way prop may opt out of side/blocking checks. |
+
+For example, a light crate archetype can use `"rules":{"lift":true,"push":true,"pull":true,"mass":2,"plate":true,"surfaces":true}` and a keyed placement can supply `"rules":{"reset":true}`. A non-combat course may use this crate unchanged.
+
+### Input, sweep and state
+
+Bind a device input to `Context` for a shared button. One edge checks for an existing carried entity first, then an eligible candidate, then falls back to Interact. `Grab` is dedicated and `Interact` remains independent. Candidates sort by edge gap, then ordinal ID, and require facing or overlap, clear sight, strength/class eligibility and a safe attachment path. A valid grab temporarily removes the target from its independent motor, AI, attacks, hurtboxes, support and plate occupancy. The carrier can still move, jump and attack with the profile's usual input. Collision clamps carried movement if the attachment path is obstructed.
+
+Grab releases horizontally with facing by default. Up gives upward aim; Up or Down with Left/Right gives diagonal aim. Down alone plus Grab drops safely. Down + Run + Grab throws straight down. Downward throws use an adjacent clear launch point when space allows. A throw uses the original motor, lifetime and a new hit registry. The releasing player is excluded from its attacks. On release, the prop or creature and the releasing motor also ignore each other's body collision. This includes the one-way rider-clearance surface normally provided by the player. Separation ends after both motors have moved and their colliders have a gap on an axis that is no longer closing. Throw velocity uses the carrier velocity at release, before that tick's movement input. Terrain, other props, and eligible enemy hurtboxes participate from the first throw tick. Deliberate drops retain ordinary body clearance throughout. Sweeps compare the full collider against solid terrain, descending one-way tops and eligible hurtboxes. Terrain wins ties; equal-time colliders and actors sort by ordinal ID. Props themselves carry independent trackable lifetimes. Standard projectile terrain tests see solid props. Damage applies through the existing combat health and score rules. A block opts into physical hits with `"hits":["throw"]`; prop impacts respect its team filter. Held objects cannot receive damage. While down/jump passes through an eligible creature, a hostile side overlap can still cause contact damage.
+
+Plates add `acceptProps` (boolean, false) and `minMass` (0–10000, default 0; requires `acceptProps`). A prop must opt in, match the plate's `teams`, meet mass, and overlap at the end of the tick. M3A OR aggregation and prior-tick consumers apply. Props use the existing transport and hazard machinery. A prop-only hazard can run in an environment without combat as long as its team filter excludes the movement player and there are no combat rewards or attack blocks. Transport pushes a stack as a transaction and stops if the sweep is blocked. There is no side-by-side chain push. Slopes retain the center-foot top surface convention; carry clearance on slopes uses a conservative center check.
+
+F3 retains the physical scene's player profile, grip/ownership, positions, and timers in memory. F4 releases safely when the new collider fits and otherwise rejects the switch. F2 starts a new run. Prop recovery is independent of enemy defeat and pickup/block reward provenance. No carried-entity transfer between scenes is currently supported; named scene transfer is deferred to M4.

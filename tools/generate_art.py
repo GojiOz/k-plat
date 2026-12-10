@@ -64,6 +64,8 @@ def combat():
         "walker": (76, 64, "#91b762"), "pursuer": (84, 104, "#be674c"),
         "turret": (88, 84, "#9c889d"), "flier": (96, 58, "#b680c6"),
         "core": (164, 160, "#b35262"),
+        "physical-courier": (76, 64, "#e7a74d"), "physical-crawler": (76, 64, "#47bca1"),
+        "physical-flier": (96, 58, "#8bc9f6"),
     }
     ink = "#182933"
     glow = "#ffdc87"
@@ -93,7 +95,7 @@ def combat():
                 d.rounded_rectangle((x - w // 4, h // 3, x + w // 4, h - 3), 10, ink)
                 d.polygon([(x - w // 3, h * 2 // 3), (x - w // 4, h // 3), (x, 3),
                            (x + w // 4, h // 3), (x + w // 3, h * 2 // 3)], color)
-                if name == "flier":
+                if name in {"flier", "physical-flier"}:
                     d.polygon([(2, h // 3), (x, h // 2), (w - 3, h // 4), (x, h - 9)], color)
                 if name in {"turret", "core"}:
                     d.rectangle((x + 4, h // 2, w - 3, h // 2 + 10), fill=ink)
@@ -193,6 +195,44 @@ def environment():
         save(sheet, f"env-{name}.png")
 
 
+def physical():
+    ink = "#1b2839"
+    cream = "#f3e3b3"
+    for name, tint in (
+        ("heavy", "#828d9f"), ("crate", "#b8794d"), ("barrel", "#c9954d"),
+        ("sprout", "#e98269"), ("jar", "#90bde1"), ("stone", "#9293cd"),
+    ):
+        sheet = Image.new("RGBA", (128, 32))
+        for frame, color in enumerate((tint, "#8ed3ab", "#f9ac55", "#67768c")):
+            tile = Image.new("RGBA", (32, 32))
+            d = ImageDraw.Draw(tile)
+            if name in {"heavy", "crate"}:
+                d.rounded_rectangle((1, 1, 30, 31), 3, color, ink, 2)
+                d.rectangle((6, 6, 25, 26), outline=ink, width=2)
+                if name == "heavy":
+                    for x in (7, 23):
+                        for y in (8, 23):
+                            d.rectangle((x - 2, y - 2, x + 2, y + 2), cream, ink)
+                else:
+                    d.line((7, 24, 25, 8), cream, 3)
+            elif name == "barrel":
+                d.ellipse((1, 1, 30, 31), color, ink, 2)
+                d.ellipse((5, 5, 26, 27), outline=cream, width=2)
+                d.line((9, 9, 23, 23), ink, 4)
+            elif name == "sprout":
+                d.polygon([(7, 11), (25, 11), (21, 27), (16, 31), (9, 24)], color, ink, 2)
+                d.polygon([(16, 13), (7, 7), (6, 1), (15, 5), (19, 9), (25, 2), (26, 7)], "#77c769", ink)
+            elif name == "jar":
+                d.rounded_rectangle((5, 9, 26, 31), 7, color, ink, 2)
+                d.rectangle((8, 3, 23, 10), cream, ink, 2)
+                d.line((13, 12, 17, 18, 13, 22, 19, 29), ink, 2)
+            else:
+                d.polygon([(2, 22), (7, 7), (21, 3), (30, 15), (27, 28), (12, 31)], color, ink, 2)
+                d.polygon([(8, 10), (21, 6), (24, 13), (13, 18)], cream)
+            sheet.paste(tile, (frame * 32, 0))
+        save(sheet, f"prop-{name}.png")
+
+
 def save(image, filename):
     path = ROOT / filename
     try:
@@ -211,3 +251,4 @@ if __name__ == "__main__":
     tiles()
     combat()
     environment()
+    physical()
