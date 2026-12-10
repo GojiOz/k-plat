@@ -56,13 +56,13 @@ internal sealed class TraversalView : IDisposable {
       DrawText(string.Join("  |  ", parts), 34, 915, 18, Color.RayWhite);
     }
     if (!session.Debug) return;
-    DrawRectangle(1040, 18, 862, 157, new Color(13, 24, 32, 240));
-    DrawText($"{state.Mode}   region {state.Region?.Id ?? "-"}   current {state.Region?.Current ?? Vector2.Zero}", 1056, 31, 19, Color.RayWhite);
-    DrawText($"Jumps {state.Jumps}   dashes {state.Dashes}   dash CD {state.Cooldown}   wall lock {state.SteeringLock}", 1056, 57, 19, Color.RayWhite);
-    DrawText($"Hover {state.HoverRemaining}   flight {state.FlightRemaining} / CD {state.FlightCooldown}   charge {state.ChargeTicks}", 1056, 83, 19, Color.RayWhite);
-    DrawText($"Collider {session.Actor.Collider.Height:0} hurt {session.Scene.Combat?.Player.Hurtbox.Height ?? session.Actor.Collider.Height:0}   ledge {state.LedgeTarget?.ToString() ?? "-"}   {state.Rejected ?? "clear"}", 1056, 109, 19, Color.RayWhite);
+    DrawRectangle(1040, 350, 862, 157, new Color(13, 24, 32, 240));
+    DrawText($"{state.Mode}   region {state.Region?.Id ?? "-"}   current {state.Region?.Current ?? Vector2.Zero}", 1056, 363, 19, Color.RayWhite);
+    DrawText($"Jumps {state.Jumps}   dashes {state.Dashes}   dash CD {state.Cooldown}   wall lock {state.SteeringLock}", 1056, 389, 19, Color.RayWhite);
+    DrawText($"Hover {state.HoverRemaining}   flight {state.FlightRemaining} / CD {state.FlightCooldown}   charge {state.ChargeTicks}", 1056, 415, 19, Color.RayWhite);
+    DrawText($"Collider {session.Actor.Collider.Height:0} hurt {session.Scene.Combat?.Player.Hurtbox.Height ?? session.Actor.Collider.Height:0}   ledge {state.LedgeTarget?.ToString() ?? "-"}   {state.Rejected ?? "clear"}", 1056, 441, 19, Color.RayWhite);
     string source = settings.Sources.Length == 0 ? "engine defaults" : settings.Sources;
-    DrawText(source.Length > 94 ? source[..91] + "..." : source, 1056, 135, 16, Color.RayWhite);
+    DrawText(source.Length > 94 ? source[..91] + "..." : source, 1056, 467, 16, Color.RayWhite);
   }
 
   public void DrawWorld(TraversalDefinition? definition) {
