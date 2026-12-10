@@ -89,8 +89,25 @@ def skyline():
     save(art, "gantry")
 
 
+def pump_conduits():
+    art = Image.new("RGBA", (768, 896), "#242434")
+    draw = ImageDraw.Draw(art)
+    for y, color in [(60, "#333148"), (265, "#433b55"), (480, "#333148"), (680, "#584656")]:
+        draw.rectangle((0, y, 767, y + 46), color)
+        draw.line((0, y + 7, 768, y + 7), "#77677b", 3)
+        for x in range(0, 768, 96):
+            draw.rectangle((x + 22, y - 3, x + 36, y + 50), "#534b62", "#272433", 2)
+    for x, y in [(80, 146), (364, 349), (617, 132)]:
+        draw.rounded_rectangle((x, y, x + 82, y + 63), 11, "#57445b", "#8e7786", 3)
+        draw.ellipse((x + 15, y + 12, x + 53, y + 50), "#272c3b", "#dbac81", 3)
+        draw.line((x + 34, y + 31, x + 43, y + 21), "#ffd69f", 3)
+        draw.ellipse((x + 61, y + 26, x + 70, y + 35), "#adcfac")
+    save(art, "pump-conduits")
+
+
 if __name__ == "__main__":
     ROOT.mkdir(parents=True, exist_ok=True)
     structure()
     signals()
     skyline()
+    pump_conduits()

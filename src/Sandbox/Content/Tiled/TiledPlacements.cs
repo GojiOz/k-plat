@@ -32,6 +32,8 @@ internal sealed partial class TiledImporter {
 
     Dictionary<string, Vector2> entries = new(StringComparer.Ordinal);
     Dictionary<string, Box> cameraZones = new(StringComparer.Ordinal);
+    Dictionary<string, int> facings = new(StringComparer.Ordinal);
+    List<CameraZone> zones = [];
     List<SceneExit> exits = [];
     List<ActorPlacement> actors = [];
     List<CheckpointSpec> checkpoints = [];
@@ -49,6 +51,7 @@ internal sealed partial class TiledImporter {
           string name = obj.Required("entry");
           CombatValidation.Id(name);
           obj.Node.Require(entries.TryAdd(name, CheckedPosition(obj.Node, obj.Point())), $"duplicate entry '{name}'");
+          facings.Add(name, obj.Int("facing"));
           if (obj.Bool("default", false)) {
             obj.Node.Require(defaultEntry is null, "multiple default entries");
             defaultEntry = name;
@@ -59,10 +62,22 @@ internal sealed partial class TiledImporter {
           string destinationEntry = obj.Required("entry");
           CombatValidation.Id(destination);
           CombatValidation.Id(destinationEntry);
-          exits.Add(new(obj.Id, Area(obj), destination, destinationEntry));
+          exits.Add(new(obj.Id, Area(obj), destination, destinationEntry,
+            obj.Text("activation") ?? "overlap", obj.Int("priority"), obj.Int("facing"), obj.Text("signal"),
+            obj.Text("key"), obj.Bool("consumeKey", false), obj.Bool("goal", false),
+            obj.Text("held") ?? "reject", obj.Bool("preserveVelocity", false)));
           break;
         case "CameraZone":
-          cameraZones.Add(obj.Id, Area(obj));
+          Box activation = Area(obj);
+          cameraZones.Add(obj.Id, activation);
+          zones.Add(new(obj.Id, activation, Target(obj, "bounds", "CameraBounds") is { } limit ? Area(limit) : activation,
+            obj.Int("priority"), obj.Text("mode") ?? "track",
+            new(Optional("zoom"), Optional("deadX"), Optional("deadY"), Optional("lookAhead")),
+            new(obj.NumberValue("directionX"), obj.NumberValue("directionY")), obj.NumberValue("speed")));
+          float? Optional(string field) => obj.Has(field) ? obj.NumberValue(field) : null;
+          break;
+        case "CameraBounds":
+          Area(obj);
           break;
         case "Solid":
         case "OneWay":
@@ -82,7 +97,7 @@ internal sealed partial class TiledImporter {
           break;
         case "Prop":
           Vector2 prop = CheckedPosition(obj.Node, obj.Feet());
-          props.Add(new(obj.Id, obj.Required("catalog"), prop.X, prop.Y, Patch<PhysicalPolicy>(obj)));
+          props.Add(new(obj.Id, obj.Required("catalog"), prop.X, prop.Y, Patch<PhysicalPolicy>(obj), obj.Bool("transferable", false)));
           break;
         case "Checkpoint":
           Vector2 spawn = CheckedPosition(obj.Node, (Target(obj, "spawn", "Spawn") ??
@@ -139,7 +154,7 @@ internal sealed partial class TiledImporter {
     }
     map.Require(defaultEntry is not null, "one Entry needs boolean default=true");
     SceneMarkers markers = new(defaultEntry!, new System.Collections.ObjectModel.ReadOnlyDictionary<string, Vector2>(entries),
-      exits.AsReadOnly(), new System.Collections.ObjectModel.ReadOnlyDictionary<string, Box>(cameraZones));
+      exits.AsReadOnly(), new System.Collections.ObjectModel.ReadOnlyDictionary<string, Box>(cameraZones), facings, zones.AsReadOnly());
     SceneDefinition scene = new(id, bounds, geometry, entries[defaultEntry!], markers: markers);
     CombatCourse? combat = actors.Count + checkpoints.Count + pickups.Count > 0 || goal is not null
       ? new(actors.ToArray(), checkpoints.ToArray(), pickups.ToArray(), goal) : null;

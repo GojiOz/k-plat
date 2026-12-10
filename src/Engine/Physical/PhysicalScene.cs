@@ -12,7 +12,7 @@ public sealed class PhysicalScene {
   public PhysicalSettings PlayerSettings => playerSettings;
   public int TickIndex { get; private set; }
   private readonly SceneInstance scene;
-  private readonly PhysicalTarget[] props;
+  private readonly List<PhysicalTarget> props;
   private readonly Dictionary<Motor, PhysicalTarget> actors = [];
   private readonly Dictionary<string, int> lifetimes = new(StringComparer.Ordinal);
   private Motor? player;
@@ -27,7 +27,57 @@ public sealed class PhysicalScene {
     this.scene = scene;
     Definition = definition;
     playerSettings = Definition.Player;
-    props = definition.Props.Where(p => p.Settings.Values.Enabled == true).Select(p => new PhysicalTarget(p)).ToArray();
+    props = definition.Props.Where(p => p.Settings.Values.Enabled == true).Select(p => new PhysicalTarget(p) { Origin = scene.Definition.Id }).ToList();
+  }
+
+  internal void AcceptProp(PhysicalTarget target, Motor carrier, Vector2 anchor, PhysicalSettings? settings) {
+    props.Add(target);
+    target.Travelled = true;
+    player = Carrier = carrier;
+    playerSettings = settings ?? Definition.Player;
+    Carried = target;
+    target.Motor.Feet = anchor;
+    target.Motor.Impulse(Vector2.Zero);
+    target.SeparatingFrom = null;
+    target.Registry.Clear();
+    target.Previous = target.Motor.Collider;
+  }
+
+  internal Vector2? Attachment(Motor carrier, PhysicalTarget target, PhysicalSettings? settings) {
+    var policy = settings ?? Definition.Player;
+    if (target.Prop is null || !Definition.Accepts(target.Prop) ||
+        policy.Values.Enabled != true || policy.Values.CanLift != true ||
+        policy.Values.Strength < target.Settings.Values.Mass ||
+        policy.Values.Classes is { } classes && !classes.Contains(target.Settings.Values.WeightClass!) ||
+        carrier.Locomotion?.Exotic.BlocksPhysical == true ||
+        Targets.Any(t => t.Id == target.Id) || scene.Terrain.Any(s => s.Id == target.Id)) return null;
+    Vector2 anchor = Anchor(carrier, target, carrier.Facing, policy);
+    Vector2 size = target.Motor.Size;
+    Box body = new(anchor.X - size.X / 2, anchor.Y - size.Y, size.X, size.Y);
+    return !body.Overlaps(carrier.Collider) && scene.SafeArrival(anchor, size) ? anchor : null;
+  }
+
+  internal bool CanDrop(PhysicalTarget target, Motor carrier) =>
+    !target.Motor.Collider.Overlaps(carrier.Collider) && scene.SafeArrival(target.Motor.Feet, target.Motor.Size, target);
+
+  internal void DropForTravel(Motor motor) => Release(motor, Actions.Down, adjacent: false);
+
+  internal void DetachForTravel(Motor motor) {
+    Grip = null;
+    if (player == motor) player = null;
+    foreach (var target in Targets)
+      if (target.SeparatingFrom == motor) target.SeparatingFrom = null;
+  }
+
+  internal void RemoveProp(PhysicalTarget target) {
+    props.Remove(target);
+    if (Carried == target) { Carried = null; Carrier = null; }
+    InvalidateSupport(target.Id);
+  }
+
+  internal void RestoreProp(PhysicalTarget target) {
+    props.RemoveAll(prop => prop.Id == target.Id);
+    props.Add(target);
   }
 
   private IEnumerable<(PhysicalTarget Target, float Time)> ActorHits(PhysicalTarget target, Box from,
@@ -60,8 +110,8 @@ public sealed class PhysicalScene {
       bodies.Add(new(t.Motor, t.Team, t));
   }
 
-  private Vector2 Anchor(Motor motor, PhysicalTarget target, int facing) {
-    var policy = playerSettings.Values;
+  private Vector2 Anchor(Motor motor, PhysicalTarget target, int facing, PhysicalSettings? settings = null) {
+    var policy = (settings ?? playerSettings).Values;
     float x = policy.OffsetX!.Value * facing;
     float y = -policy.OffsetY!.Value;
     if (policy.Anchor == "front") {
@@ -75,6 +125,15 @@ public sealed class PhysicalScene {
     player = motor;
     playerSettings = settings ?? Definition.Player;
     playerTeam = team;
+    BeginTick(motor, respawn);
+  }
+
+  internal void BeginVacant(Box respawn) {
+    player = null;
+    BeginTick(null, respawn);
+  }
+
+  private void BeginTick(Motor? motor, Box respawn) {
     reserve = respawn;
     TickIndex++;
     foreach (var t in Targets) {
@@ -84,7 +143,7 @@ public sealed class PhysicalScene {
       if (!t.Held) t.Rearm = Math.Max(0, t.Rearm - 1);
       t.Recovery = Math.Max(0, t.Recovery - 1);
     }
-    foreach (var p in props.Where(p => p.ResetPending && p.Recovery == 0)) {
+    foreach (var p in props.Where(p => p.ResetPending && p.Recovery == 0 && p.Origin == scene.Definition.Id)) {
       var placement = p.Prop!.Placement;
       var feet = new Vector2(placement.X, placement.Y);
       Box box = p.Motor.Collider with { X = feet.X - p.Motor.Size.X / 2, Y = feet.Y - p.Motor.Size.Y };
@@ -326,7 +385,7 @@ public sealed class PhysicalScene {
     return delta;
   }
 
-  private void Release(Motor carrier, Actions held, float minimumWidth = 0) {
+  private void Release(Motor carrier, Actions held, float minimumWidth = 0, bool adjacent = true) {
     var target = Carried!;
     Carried = null;
     Carrier = null;
@@ -336,7 +395,7 @@ public sealed class PhysicalScene {
     bool straightDown = down && x == 0 && y > 0;
     bool drop = straightDown && !held.HasFlag(Actions.Run);
     // Downward throws start clear of the carrier's top when an adjacent position is available.
-    if (y > 0 && (!drop || target.Settings.Values.Drop == "adjacent") &&
+    if (adjacent && y > 0 && (!drop || target.Settings.Values.Drop == "adjacent") &&
         carrier.Feet.Y <= scene.Definition.Bounds.Bottom) {
       int firstSide = x == 0 ? carrier.Facing : x;
       foreach (int side in new[] { firstSide, -firstSide }) {
@@ -380,6 +439,7 @@ public sealed class PhysicalScene {
     target.Recovery = recover ? target.Settings.Values.RecoveryTicks!.Value : 0;
     target.Motor.Impulse(Vector2.Zero);
     InvalidateSupport(target.Id);
+    if (target.Prop is not null && target.Origin != scene.Definition.Id) props.Remove(target);
   }
 
   internal void RemoveActor(CombatActor actor) {
@@ -388,8 +448,12 @@ public sealed class PhysicalScene {
 
   public void RequestReset() {
     if (player is not null) Drop(player);
-    foreach (var target in props)
+    foreach (var target in props.ToArray())
       if (target.Settings.Values.Reset == true) {
+        if (target.Origin != scene.Definition.Id) {
+          Remove(target, true);
+          continue;
+        }
         target.Settling = target.Thrown = false;
         target.SeparatingFrom = null;
         target.ResetPending = true;

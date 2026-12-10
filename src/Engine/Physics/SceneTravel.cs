@@ -1,0 +1,216 @@
+using System.Numerics;
+
+namespace KPlat.Engine;
+
+public sealed class SceneTravel(TravelRules? game = null) {
+  public string? Candidate { get; private set; }
+  public string? Blocked { get; private set; }
+  public ControlledState? State { get; private set; }
+  private readonly Dictionary<string, int> visits = new(StringComparer.Ordinal);
+  private readonly Dictionary<string, SceneMemory> memory = new(StringComparer.Ordinal);
+  private readonly Dictionary<(string Scene, string Id), PhysicalTarget> away = [];
+  private readonly Dictionary<SceneInstance, HashSet<string>> latched = [];
+  private int preCombatDeaths;
+
+  public int Visits(string scene) => visits.GetValueOrDefault(scene);
+
+  public int DormantDeaths => State?.Deaths ?? preCombatDeaths;
+
+  public void MovementDeath() {
+    if (State is { } state) State = state with { Deaths = state.Deaths + 1 };
+    else preCombatDeaths++;
+  }
+
+  public string LifecycleSource(SceneDefinition scene) => scene.Travel?.Lifecycle is not null ? "scene" :
+    game?.Lifecycle is not null ? "game" : "engine";
+
+  public bool Enabled(SceneDefinition scene) => game?.Available == true &&
+    (scene.Travel?.Enabled ?? game.Enabled ?? false);
+
+  public string Lifecycle(SceneDefinition scene) => scene.Travel?.Lifecycle ?? game?.Lifecycle ?? "retain";
+
+  public void DebugDepart(SceneInstance scene) {
+    if (!Enabled(scene.Definition)) return;
+    if (scene.Combat is { } combat) State = combat.Capture(State);
+    memory[scene.Definition.Id] = new(scene);
+    Candidate = Blocked = null;
+  }
+
+  public void DebugResume(SceneInstance scene) {
+    if (Enabled(scene.Definition) && State is { } state && scene.Combat is { } combat &&
+        (combat.Rules.Lives == 0 || state.Lives > 0)) combat.UseControlled(state);
+  }
+
+  public void Reset() {
+    visits.Clear();
+    memory.Clear();
+    away.Clear();
+    latched.Clear();
+    State = null;
+    preCombatDeaths = 0;
+    Candidate = Blocked = null;
+  }
+
+  public SceneTick Tick(SceneInstance scene, Motor actor, Tuning tuning, Actions held, Actions pressed,
+    Actions released, Func<bool, bool, Box> view, Func<string, bool, TravelTarget?> destination,
+    bool suspended = false) {
+    if (suspended) return new();
+    if (Enabled(scene.Definition) && scene.Combat is not ({ Freeze: > 0 } or { GameOver: true } or { RespawnPending: true }))
+      CollectRecovery(scene);
+    if (scene.Combat is { } combat) {
+      int before = combat.Deaths;
+      int tick = combat.TickIndex;
+      bool frozen = combat.Freeze > 0 || combat.GameOver || combat.RespawnPending;
+      combat.Tick(tuning, held, pressed, () => view(combat.Deaths != before, combat.Deaths == before), released);
+      if (combat.Deaths != before) return new(Active: true, Died: true);
+      if (frozen || combat.TickIndex == tick) return new();
+    } else {
+      if (!actor.Beyond(scene.Definition.Bounds)) scene.TickMovement(actor, tuning, held, pressed, released);
+      bool died = actor.Beyond(scene.Definition.Bounds);
+      view(false, !died);
+      if (died) return new(Active: true, Died: true);
+    }
+    return new(TryTravel(scene, scene.Combat?.Player.Motor ?? actor, destination), Active: true);
+  }
+
+  public TravelArrival? TryTravel(SceneInstance source, Motor actor,
+    Func<string, bool, TravelTarget?> destination, bool active = true) {
+    if (!active || !Enabled(source.Definition) || actor.Beyond(source.Definition.Bounds) ||
+        source.Combat is { Freeze: > 0 } or { GameOver: true } or { RespawnPending: true } ||
+        source.Definition.Markers is not { } markers) return null;
+    if (!latched.TryGetValue(source, out var suppress)) latched[source] = suppress = new(StringComparer.Ordinal);
+    suppress.RemoveWhere(id => !markers.Exits.Any(e => e.Id == id && e.Area.Overlaps(actor.Collider)));
+    bool interact = source.TravelInteract;
+    source.TravelInteract = false;
+    SceneExit? exit = markers.Exits.Where(e => e.Area.Overlaps(actor.Collider) &&
+        (e.Activation == "interact" ? interact : !suppress.Contains(e.Id)) &&
+        (e.Facing == 0 || actor.Facing == e.Facing))
+      .OrderByDescending(e => e.Priority).ThenBy(e => e.Id, StringComparer.Ordinal).FirstOrDefault();
+    if (exit is null) {
+      if (!markers.Exits.Any(e => e.Id == Candidate && e.Area.Overlaps(actor.Collider)))
+        Candidate = Blocked = null;
+      return null;
+    }
+    Candidate = exit.Id;
+    Blocked = null;
+    if (exit.Activation == "overlap")
+      suppress.UnionWith(markers.Exits.Where(e => e.Activation == "overlap" && e.Area.Overlaps(actor.Collider)).Select(e => e.Id));
+    if (exit.Signal is string signal && source.Environment?.Signals.Contains(signal) != true)
+      return Reject($"Signal '{signal}' is off.");
+    if (exit.Key is string key && !(source.Environment?.CountKey(key) > 0))
+      return Reject($"Key '{key}' is required.");
+    if (exit.Goal && source.Environment?.Won != true && source.Combat?.Won != true)
+      return Reject("Clear the local goal first.");
+    var target = destination(exit.Scene, Visits(exit.Scene) > 0);
+    if (target is null) return Reject("Destination is unavailable for the selected profile.");
+    SceneInstance room = target.Scene;
+    if (room == source || room.Definition.Id != exit.Scene || !Enabled(room.Definition) || !TryEntry(room.Definition, exit.Entry, out Vector2 feet))
+      return Reject("Invalid destination scene or named entry.");
+    if (target.Spawn is { } combatSpawn && (room.Combat is null ||
+        target.Size != new Vector2(combatSpawn.Spec.Width, combatSpawn.Spec.Height)) ||
+        target.Spawn is null && room.Combat is not null)
+      return Reject("Destination has inconsistent controller data.");
+    if (Lifecycle(room.Definition) == "resetOnReentry" && memory.TryGetValue(room.Definition.Id, out var saved))
+      saved.Apply(room);
+    if (Lifecycle(room.Definition) == "resetOnReentry") Prepare(target);
+    Box body = new(feet.X - target.Size.X / 2, feet.Y - target.Size.Y, target.Size.X, target.Size.Y);
+    var parkedProp = room.Physical?.Carried;
+    var parkedCarrier = room.Physical?.Carrier;
+    if (parkedProp is not null && (parkedCarrier is null ||
+        !room.Physical!.CanDrop(parkedProp, parkedCarrier) || parkedProp.Motor.Collider.Overlaps(body)))
+      return Reject("A parked attachment blocks the destination.");
+    if (!room.SafeArrival(feet, target.Size)) return Reject("Destination entry is obstructed.");
+    var resources = source.Combat?.Capture(State) ?? State;
+    if (room.Combat is { Rules.Lives: > 0 } && resources is { Lives: <= 0 } &&
+        source.Combat?.Rules.Lives is not > 0)
+      return Reject("Destination requires an existing finite life pool.");
+    if (source.Combat?.Rules.Lives > 0 && room.Combat?.Rules.Lives > 0)
+      resources = resources! with { Lives = Math.Min(resources!.Lives, room.Combat.Rules.Lives) };
+
+    Motor arriving = room.Spawn(target.Size, feet, target.Traversal);
+    var entryName = exit.Entry == "default" && room.Definition.Markers is { } entryMarkers &&
+      !entryMarkers.Entries.ContainsKey(exit.Entry) ? entryMarkers.DefaultEntry : exit.Entry;
+    int facing = room.Definition.Markers?.EntryFacing?.GetValueOrDefault(entryName) ?? 0;
+    room.ConfigureArrival(arriving, facing == 0 ? actor.Facing : facing);
+    var held = source.Physical?.Carried;
+    Vector2? attachment = null;
+    if (held is not null) {
+      if (exit.Held == "reject") return Reject("Put down the held entity before entering.");
+      if (exit.Held == "drop" && !source.Physical!.CanDrop(held, actor))
+        return Reject("There is no clearance to drop the held entity.");
+      if (exit.Held == "transfer") {
+        if (held.Prop?.Placement.Transferable != true)
+          return Reject("This held entity cannot transfer.");
+        attachment = room.Physical?.Attachment(arriving, held, target.Spawn?.Physical);
+        if (attachment is null || parkedProp is not null)
+          return Reject("Destination cannot accept the held prop.");
+      }
+    }
+
+    if (exit is { ConsumeKey: true, Key: { } consumed }) source.Environment!.SpendKey(consumed);
+    if (held is not null && attachment is null) source.Physical!.DropForTravel(actor);
+    if (attachment.HasValue) {
+      source.Physical!.RemoveProp(held!);
+      away[(held!.Origin!, held.Id)] = held;
+      if (held.Origin == room.Definition.Id) away.Remove((held.Origin, held.Id));
+    }
+    if (parkedCarrier is not null && parkedProp is not null) {
+      room.Physical!.DropForTravel(parkedCarrier);
+      room.Physical.DetachForTravel(parkedCarrier);
+    }
+    source.Physical?.DetachForTravel(actor);
+    source.Combat?.Depart();
+    source.TravelOccupancy(null);
+    memory[source.Definition.Id] = new(source);
+    visits.TryAdd(source.Definition.Id, 1);
+    int previous = Visits(room.Definition.Id);
+    visits[room.Definition.Id] = previous + 1;
+    room.Arrival = feet;
+    room.ArrivalId = entryName;
+    room.ArrivalFacing = arriving.Facing;
+    if (room.Combat is { } combat && target.Spawn is { } spawn) {
+      arriving = combat.Arrive(spawn with { Feet = feet }, resources, preCombatDeaths);
+      room.ConfigureArrival(arriving, facing == 0 ? actor.Facing : facing);
+      resources = combat.Capture(resources);
+      if (previous > 0) combat.EnterAgain();
+    }
+    if (attachment is Vector2 anchor) room.Physical!.AcceptProp(held!, arriving, anchor, target.Spawn?.Physical);
+    if (exit.PreserveVelocity && arriving.GravitySign == actor.GravitySign && attachment is null &&
+        room.SafeArrivalMotion(arriving, actor.Velocity))
+      arriving.Velocity = actor.Velocity;
+    room.TravelOccupancy(arriving);
+    room.TravelInteract = false;
+    State = resources;
+    latched.Remove(source);
+    latched[room] = (room.Definition.Markers?.Exits ?? []).Where(e => e.Activation == "overlap" &&
+      e.Area.Overlaps(arriving.Collider)).Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
+    return new(room, arriving, entryName);
+  }
+
+  private void CollectRecovery(SceneInstance scene) {
+    if (scene.Physical is not { } physical) return;
+    foreach (var pair in away.Where(p => p.Key.Scene == scene.Definition.Id && !p.Value.Present &&
+        p.Value.ResetPending).ToArray()) {
+      physical.RestoreProp(pair.Value);
+      away.Remove(pair.Key);
+    }
+  }
+
+  public void Prepare(TravelTarget target) {
+    if (target.Scene.Physical is not { } physical) return;
+    foreach (var prop in physical.Targets.Where(t => t.Origin == target.Scene.Definition.Id &&
+        away.ContainsKey((t.Origin!, t.Id))).ToArray()) physical.RemoveProp(prop);
+  }
+
+  private TravelArrival? Reject(string reason) {
+    Blocked = reason;
+    return null;
+  }
+
+  public static bool TryEntry(SceneDefinition scene, string id, out Vector2 feet) {
+    feet = scene.Entry;
+    if (scene.Markers is not { } markers) return id == "default";
+    return markers.Entries.TryGetValue(id == "default" && !markers.Entries.ContainsKey(id)
+      ? markers.DefaultEntry : id, out feet);
+  }
+}

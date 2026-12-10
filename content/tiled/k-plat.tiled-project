@@ -20,6 +20,16 @@
           "name": "default",
           "type": "bool",
           "value": false
+        },
+        {
+          "name": "entry",
+          "type": "string",
+          "value": ""
+        },
+        {
+          "name": "facing",
+          "type": "int",
+          "value": 0
         }
       ]
     },
@@ -32,7 +42,63 @@
       "useAs": [
         "object"
       ],
-      "members": []
+      "members": [
+        {
+          "name": "scene",
+          "type": "string",
+          "value": ""
+        },
+        {
+          "name": "entry",
+          "type": "string",
+          "value": ""
+        },
+        {
+          "name": "activation",
+          "type": "string",
+          "value": "overlap"
+        },
+        {
+          "name": "priority",
+          "type": "int",
+          "value": 0
+        },
+        {
+          "name": "facing",
+          "type": "int",
+          "value": 0
+        },
+        {
+          "name": "signal",
+          "type": "string",
+          "value": ""
+        },
+        {
+          "name": "key",
+          "type": "string",
+          "value": ""
+        },
+        {
+          "name": "consumeKey",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "goal",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "held",
+          "type": "string",
+          "value": "reject"
+        },
+        {
+          "name": "preserveVelocity",
+          "type": "bool",
+          "value": false
+        }
+      ]
     },
     {
       "id": 3,
@@ -43,7 +109,58 @@
       "useAs": [
         "object"
       ],
-      "members": []
+      "members": [
+        {
+          "name": "bounds",
+          "type": "object",
+          "value": 0
+        },
+        {
+          "name": "mode",
+          "type": "string",
+          "value": "track"
+        },
+        {
+          "name": "priority",
+          "type": "int",
+          "value": 0
+        },
+        {
+          "name": "zoom",
+          "type": "float",
+          "value": 1.0
+        },
+        {
+          "name": "deadX",
+          "type": "float",
+          "value": 220.0
+        },
+        {
+          "name": "deadY",
+          "type": "float",
+          "value": 130.0
+        },
+        {
+          "name": "lookAhead",
+          "type": "float",
+          "value": 0.16
+        },
+        {
+          "name": "directionX",
+          "type": "float",
+          "value": 0.0
+        },
+        {
+          "name": "directionY",
+          "type": "float",
+          "value": 0.0
+        },
+        {
+          "name": "speed",
+          "type": "float",
+          "value": 0.0
+        }
+      ]
     },
     {
       "id": 4,
@@ -144,6 +261,11 @@
           "name": "catalog",
           "type": "string",
           "value": ""
+        },
+        {
+          "name": "transferable",
+          "type": "bool",
+          "value": false
         }
       ]
     },
@@ -332,6 +454,17 @@
           "value": true
         }
       ]
+    },
+    {
+      "id": 20,
+      "name": "CameraBounds",
+      "type": "class",
+      "color": "#ff8db8dd",
+      "drawFill": false,
+      "useAs": [
+        "object"
+      ],
+      "members": []
     }
   ]
 }

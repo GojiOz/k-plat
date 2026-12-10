@@ -13,6 +13,9 @@
     },
     "traversal": {
       "enabled": true
+    },
+    "travel": {
+      "enabled": true
     }
   }
 }

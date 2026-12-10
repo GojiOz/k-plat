@@ -53,7 +53,8 @@ Every object may supply `id` (string using ASCII letters, digits, periods, under
 | --- | --- | --- |
 | `Entry` | Point | `entry` string name, `default` bool (false). Exactly one default entry is required. Entry names must be unique. Feet must be safe and initially supported. |
 | `Exit` | Rectangle | `scene`, `entry` strings. Destination scene and named entry must exist. A legacy destination exposes `default`. |
-| `CameraZone` | Rectangle | ID and bounds are reserved metadata. |
+| `CameraZone` | Rectangle | Activation rectangle. See Connecting rooms for camera settings. |
+| `CameraBounds` | Rectangle | Optional separate constraints referenced by a camera zone. |
 | `Solid`, `OneWay`, `SlopeUp`, `SlopeDown` | Rectangle | `traversable` bool (true). Slopes must be 64×64. |
 | `Actor` | Feet | `catalog` string actor key, optional `patch` file with `rules`, `movement`, `physical` and `traversal` objects. |
 | `Prop` | Feet | `catalog` string prop key, optional `patch` file with physical policy fields. |
@@ -68,7 +69,7 @@ Every object may supply `id` (string using ASCII letters, digits, periods, under
 | `Grapple` | Point | Optional `platform` reference to a moving `Environment` object, `mode` string (`pull` or `swing`, either when omitted), `enabled` bool (true), `tag` string. For a parented anchor, place its point in world space at the platform's initial pose. Import converts it to a platform-relative offset. |
 | `GravityZone` | Rectangle | Required `up` bool, `priority` int (0), `returnOnExit` bool (true). |
 
-Visibility affects rendering only. Hidden gameplay placements stay active under their existing engine rules. Exit and CameraZone markers are validated and available to diagnostics. Travel and camera-zone activation are deferred to Milestone 4B.
+Visibility affects rendering only. Hidden gameplay placements stay active under their existing engine rules. Exit and CameraZone markers are validated and available to diagnostics. See Connecting rooms for travel and camera-zone policies.
 
 Map and sidecar authoring can mix across categories. Pick just one source within each of combat (actors, checkpoints, pickups and goals), environment, props, traversal regions, and exotic points/zones. The usual scene patch sets rules for all of them and cannot override game-wide availability. Each optional subsystem can be empty on a Tiled map. Rich placement patches use strict engine JSON and the normal precedence. See [CONTENT_REFERENCE.md](CONTENT_REFERENCE.md) for engine ranges, policies and defaults.
 
@@ -81,3 +82,32 @@ Map and sidecar authoring can mix across categories. Pick just one source within
 5. Save the map and any changed TSJ files. Build to copy repository content, then run `dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --validate-content` and launch normally. When editing deployed content, keep directories together, validate the deployed executable with `--validate-content`, and restart to load the changes.
 
 Unsupported features include infinite/chunked maps, non-orthogonal maps, TMX/TSX, base64/compressed data, image-collection tilesets, atlas animation, grid-stretched tiles, decorative tile objects, templates, rotated gameplay objects, and gameplay polygons and ellipses. Layer tint, non-normal blending and transparent color keys are unsupported. PNG alpha is supported. The sandbox uses its own clear color and ignores editor background colors. F1 shows effective layer state and nearby geometry and gameplay IDs. Source validation errors are printed at startup before a window opens.
+
+## Connecting rooms
+
+1. Create a scene patch under `content/tiled/` and point its `map` at the TMJ relative to the patch. Add the scene ID and patch path to the game's ordered `scenes` object. Set `rules.travel.enabled` in each connected scene and confirm game rules grant `travel.available`.
+2. Add a point of class `Entry` at supported feet with a stable `id` and an `entry` name. Mark exactly one `default=true`. An exit using the name `default` resolves to that point when the map has no explicit entry named `default`.
+3. Put an `Exit` rectangle in the source room. For example, `scene="tiled-gallery"`, `entry="pump-dock"`, `activation="interact"` and `held="transfer"` link to the gallery's pump dock. The return door is an independent marker with its own activation and carry policy. Use distinct arrival names when several routes enter a scene.
+4. Rebuild and run validation. Opening the TMJ in the supplied project exposes the classes for editing. C# changes are unnecessary.
+
+| Class | Property | Type, values and default |
+| --- | --- | --- |
+| Entry | `facing` | int, -1 left, 0 keep current (default), +1 right |
+| Exit | `activation` | string, `overlap` (default) or `interact` |
+| Exit | `priority` | int, 0. Highest wins, then ordinal ID. |
+| Exit | `facing` | int, -1 require left, 0 either (default), +1 require right |
+| Exit | `signal`, `key` | optional strings, local signal ID or key type. If both are set, both must pass. |
+| Exit | `consumeKey` | bool, false. Requires `key`. Consume one only after clearance and all policies pass. |
+| Exit | `goal` | bool, false. Requires local course clear. |
+| Exit | `held` | string, `reject` (default), `drop`, `transfer` |
+| Exit | `preserveVelocity` | bool, false. Retain velocity when the destination permits it. |
+| Prop | `transferable` | bool, false. Opts a prop placement into transfer doors. |
+| CameraZone | `priority` | int, 0. Highest wins, then ordinal ID. |
+| CameraZone | `mode` | string, `track` (default), `fixed`, `forced` |
+| CameraZone | `bounds` | optional reference to a `CameraBounds` rectangle by Tiled object or stable string ID. Defaults to the zone activation rectangle. |
+| CameraZone | `zoom`, `deadX`, `deadY`, `lookAhead` | optional numbers, inherited. Ranges 0.25–4, 0–960, 0–540, and 0–0.75 respectively. |
+| CameraZone | `directionX`, `directionY`, `speed` | numbers. Forced mode normalizes the nonzero direction and uses speed in world units/sec, greater than 0 and at most 2400. Other modes use zero. |
+
+Activation uses the controlled actor's center. The zone rectangle and constraint rectangle must fit inside map bounds. Tracking reuses the ordinary dead-zone follower, fixed centers the bounds, and forced advances by one fixed active tick with normal viewport clamping. Every mode centers axes smaller than the viewport. Zone changes and scene arrivals snap. Leaving a zone restores scene values. F1 live zoom has priority over the zone and resets on a scene change. Camera policy affects presentation and camera-based enemy renewal. Parallax uses the active transform.
+
+Interaction range is rectangle overlap. A switch or keyed gate consumes Interact before a door, and physical grab resolution handles Context first. While carrying at a drop or transfer door, controller Context becomes Interact. Automatic doors use a leave-to-rearm latch, including reciprocal arrivals and blocked requests. Interact doors require a fresh edge. The lifecycle and carry ledger are described in [CONTENT_REFERENCE.md](CONTENT_REFERENCE.md).

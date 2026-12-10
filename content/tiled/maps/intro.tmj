@@ -191,6 +191,11 @@
               "name": "entry",
               "type": "string",
               "value": "start"
+            },
+            {
+              "name": "priority",
+              "type": "int",
+              "value": 1
             }
           ]
         }

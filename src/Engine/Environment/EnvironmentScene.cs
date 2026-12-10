@@ -24,6 +24,40 @@ public sealed class EnvironmentScene {
     byId = Objects.ToDictionary(o => o.Definition.Placement.Id, StringComparer.Ordinal);
   }
 
+  internal int CountKey(string key) => keys.GetValueOrDefault(key);
+
+  internal EnvironmentMemory Remember() => new(new(keys, StringComparer.Ordinal),
+    Objects.Where(o => o.Definition.Spec.Kind == "key" && o.Spent).Select(o => o.Definition.Placement.Id).ToHashSet(),
+    Objects.Where(o => o.KeyOpen).Select(o => o.Definition.Placement.Id).ToHashSet(),
+    Objects.Where(o => o.RewardClaimed).Select(o => o.Definition.Placement.Id).ToHashSet());
+
+  internal void Restore(EnvironmentMemory memory) {
+    foreach (var (key, count) in memory.Keys) keys[key] = count;
+    foreach (var obj in Objects) {
+      string id = obj.Definition.Placement.Id;
+      obj.KeyOpen = memory.Unlocked.Contains(id);
+      obj.Engaged |= obj.KeyOpen;
+      obj.RewardClaimed = memory.Rewards.Contains(id);
+      obj.Spent = memory.SpentKeys.Contains(id) || obj.RewardClaimed;
+      obj.UpdateCollider();
+    }
+  }
+
+  internal void SpendKey(string key) => keys[key]--;
+
+  internal void TravelOccupancy(List<EnvironmentBody> occupants, Func<Motor, bool> alive) {
+    bodies = occupants.ToArray();
+    foreach (var obj in Objects.Where(o => o.Definition.Spec.Kind is "plate" or "switch")) {
+      var spec = obj.Definition.Spec;
+      obj.Occupied = bodies.Any(b => alive(b.Motor) && Eligible(spec, b.Team) &&
+        (b.Physical is null || spec.Kind == "plate" && spec.AcceptProps &&
+          b.Physical.Settings.Values.Plate == true && b.Physical.Settings.Values.Mass >= spec.MinMass) &&
+        b.Motor.Collider.Overlaps(obj.Area));
+      if (spec.Kind == "plate") obj.Engaged = obj.Occupied || spec.Mode == "latched" && obj.Engaged;
+    }
+    SnapshotSignals();
+  }
+
   internal void Begin(EnvironmentBody[] actors, Box? reserve) {
     bodies = actors;
     respawn = reserve;
@@ -98,7 +132,7 @@ public sealed class EnvironmentScene {
 
   private static bool Eligible(EnvironmentSpec spec, string team) => spec.Teams?.Contains(team) ?? true;
 
-  internal void Finish(Motor player, Actions pressed, Func<Motor, bool> alive) {
+  internal bool Finish(Motor player, Actions pressed, Func<Motor, bool> alive) {
     bool interact = pressed.HasFlag(Actions.Interact) && alive(player);
     foreach (var obj in Objects) {
       var spec = obj.Definition.Spec;
@@ -136,6 +170,7 @@ public sealed class EnvironmentScene {
     }
     SnapshotSignals();
     if (alive(player) && Definition.Goal is Box goal && player.Collider.Overlaps(goal)) Won = true;
+    return interact;
   }
 
   internal void Slam(Motor actor, Shape shape, float power) {

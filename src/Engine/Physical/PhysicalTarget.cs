@@ -4,6 +4,8 @@ namespace KPlat.Engine;
 
 public sealed class PhysicalTarget {
   public string Id { get; }
+  internal bool Travelled { get; set; }
+  public string? Origin { get; internal set; }
   public int Lifetime { get; internal set; }
   public PhysicalProp? Prop { get; }
   public CombatActor? Actor { get; }

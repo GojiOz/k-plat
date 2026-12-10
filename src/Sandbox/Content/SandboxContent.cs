@@ -134,7 +134,7 @@ internal sealed class SandboxContent {
         foreach (var profile in Profiles.Where(p => p.Actor is null))
           HasExoticArt |= traversal.Resolve(true, profile: profile.Traversal, placement: patch.TraversalPlayer,
             height: 104)?.UsesExoticTraversal == true;
-        SceneDefinition definition = new(layout.Id, layout.Bounds, layout.Geometry, layout.Entry, course, environment, physical, traversal, layout.Markers);
+        SceneDefinition definition = new(layout.Id, layout.Bounds, layout.Geometry, layout.Entry, course, environment, physical, traversal, layout.Markers, patch.Rules?.Travel);
         if (map is not null) {
           ValidateMapIds(definition, map);
           environment.ValidatePaths(definition.Geometry);
@@ -182,11 +182,21 @@ internal sealed class SandboxContent {
       }
     }
 
-    foreach (var scene in Definitions.Values)
+    TravelValidation.Graph(Definitions.Values, Rules.Travel);
+    foreach (var scene in Definitions.Values) {
       foreach (var exit in scene.Markers?.Exits ?? [])
-        CombatValidation.Require(Definitions.TryGetValue(exit.Scene, out var destination) &&
-          (destination.Markers?.Entries.ContainsKey(exit.Entry) ?? exit.Entry == "default"),
-          $"{scene.Id}/{exit.Id}: unknown exit destination '{exit.Scene}/{exit.Entry}'.");
+        CombatValidation.Require(Profiles.Any(p => Eligible(scene.Id, p) && Eligible(exit.Scene, p)),
+          $"{scene.Id}/{exit.Id}: no mutually eligible profile.");
+      if (!CombatRules[scene.Id].Enabled || scene.Markers is not { } markers) continue;
+      foreach (var profile in Profiles.Where(p => Eligible(scene.Id, p))) {
+        var probe = new SceneInstance(scene);
+        var spawn = Player(scene.Id, profile);
+        probe.EnableCombat(Catalog!, CombatRules[scene.Id], Enemies[scene.Id], spawn);
+        foreach (var (name, feet) in markers.Entries)
+          CombatValidation.Require(probe.SafeArrival(feet, new(spawn.Spec.Width, spawn.Spec.Height)),
+            $"{scene.Id}/{name}: occupied entry for {profile.Id}.");
+      }
+    }
 
     EnvironmentArtwork.Validate(ArtPath, EnvironmentArt.Concat(PhysicalArt));
     var actorSprite = ContentJson.Read<SpriteSpec>(Path.Combine(ArtPath, "sprite.json"));
@@ -237,7 +247,8 @@ internal sealed class SandboxContent {
     (Definitions[scene].Traversal?.Enabled == true || !profile.TraversalOnly) &&
     (!profile.ExoticOnly || Definitions[scene].Traversal is { Enabled: true } t &&
       (Scenes[scene].ExoticCourse is not null || t.GrapplePoints.Count + t.GravityZones.Count > 0)) &&
-    (CombatRules[scene].Enabled ? profile.Actor is not null : !profile.CombatOnly);
+    (CombatRules[scene].Enabled ? profile.Actor is not null : !profile.CombatOnly || Rules.Travel?.Available == true &&
+      (Definitions[scene].Travel?.AllowCombatProfiles ?? Rules.Travel.AllowCombatProfiles ?? false));
 
   public CombatSpawn Player(string scene, Profile profile) {
     var patch = Scenes[scene];

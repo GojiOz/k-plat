@@ -6,6 +6,7 @@ public sealed class SceneDefinition {
   public TraversalDefinition? Traversal { get; }
   public string Id { get; }
   public SceneMarkers? Markers { get; }
+  public TravelRules? Travel { get; }
   public Box Bounds { get; }
   public IReadOnlyList<Shape> Geometry { get; }
   public Vector2 Entry { get; }
@@ -15,7 +16,7 @@ public sealed class SceneDefinition {
 
   public SceneDefinition(string id, Box bounds, IEnumerable<Shape> geometry, Vector2 entry,
     CombatCourse? combat = null, EnvironmentDefinition? environment = null, PhysicalDefinition? physical = null,
-    TraversalDefinition? traversal = null, SceneMarkers? markers = null) {
+    TraversalDefinition? traversal = null, SceneMarkers? markers = null, TravelRules? travel = null) {
     Id = id;
     Bounds = bounds;
     Geometry = Array.AsReadOnly(geometry.ToArray());
@@ -24,7 +25,14 @@ public sealed class SceneDefinition {
     Environment = environment;
     Physical = physical;
     Traversal = traversal;
-    Markers = markers;
+    Markers = markers is null ? null : new(markers.DefaultEntry,
+      new System.Collections.ObjectModel.ReadOnlyDictionary<string, Vector2>(new Dictionary<string, Vector2>(markers.Entries, StringComparer.Ordinal)),
+      Array.AsReadOnly(markers.Exits.ToArray()),
+      new System.Collections.ObjectModel.ReadOnlyDictionary<string, Box>(new Dictionary<string, Box>(markers.CameraZones, StringComparer.Ordinal)),
+      markers.EntryFacing is null ? null :
+        new System.Collections.ObjectModel.ReadOnlyDictionary<string, int>(new Dictionary<string, int>(markers.EntryFacing, StringComparer.Ordinal)),
+      markers.Zones is null ? null : Array.AsReadOnly(markers.Zones.ToArray()));
+    Travel = travel;
     environment?.ValidateGeometry(Geometry);
     physical?.ValidateGeometry(this);
     traversal?.ValidateGeometry(this);

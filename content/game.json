@@ -14,7 +14,8 @@
     "traversal": "traversal/scene.json",
     "exotic": "exotic/scene.json",
     "tiled-intro": "tiled/intro.json",
-    "tiled-gallery": "tiled/gallery.json"
+    "tiled-gallery": "tiled/gallery.json",
+    "tiled-pump": "tiled/pump.json"
   },
   "profiles": [
     "precise.json",

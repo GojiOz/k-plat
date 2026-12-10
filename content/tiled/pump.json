@@ -1,0 +1,23 @@
+{
+  "map": "maps/pump.tmj",
+  "rules": {
+    "travel": {
+      "enabled": true,
+      "lifecycle": "resetOnReentry"
+    },
+    "combat": {
+      "enabled": true
+    },
+    "physical": {
+      "enabled": true,
+      "player": {
+        "strength": 7,
+        "range": 70
+      }
+    },
+    "camera": {
+      "zoom": 1.2,
+      "deadX": 140
+    }
+  }
+}

@@ -9,6 +9,11 @@ public sealed class SceneInstance {
   public IEnumerable<Shape> Geometry => Physical is null ? Terrain : Terrain.Concat(Physical.Geometry());
   internal IEnumerable<Shape> Terrain => Environment is null ? Definition.Geometry :
     Definition.Geometry.Concat(Environment.Objects.Select(o => o.Collider).OfType<Shape>());
+  public bool TravelEnabled { get; set; }
+  public bool TravelInteract { get; internal set; }
+  public string? ArrivalId { get; internal set; }
+  public int ArrivalFacing { get; internal set; } = 1;
+  public Vector2? Arrival { get; internal set; }
   public CombatScene? Combat { get; private set; }
 
   public SceneInstance(SceneDefinition definition) {
@@ -47,6 +52,19 @@ public sealed class SceneInstance {
         return false;
     }
     return true;
+  }
+
+  internal Actions CarryContext(Motor actor, Actions pressed) {
+    if (!TravelEnabled || Physical?.Carrier != actor || !pressed.HasFlag(Actions.Context) ||
+        pressed.HasFlag(Actions.Grab)) return pressed;
+    return Definition.Markers?.Exits.Any(e => e.Activation == "interact" && e.Held != "reject" &&
+      (e.Facing == 0 || e.Facing == actor.Facing) && e.Area.Overlaps(actor.Collider)) == true
+      ? (pressed & ~Actions.Context) | Actions.Interact : pressed;
+  }
+
+  public void ConfigureArrival(Motor motor, int facing) {
+    motor.Look(facing);
+    motor.Locomotion?.Exotic.InitializeZone(motor, this);
   }
 
   private static bool Connected(Shape previous, Shape candidate) {
@@ -285,6 +303,40 @@ public sealed class SceneInstance {
        body.Y < shape.Bounds.Y && body.Bottom > shape.Bounds.Y)) ?? false);
   }
 
+  internal bool SafeArrivalMotion(Motor motor, Vector2 velocity) {
+    Vector2 delta = velocity * (float)FixedStep.Seconds;
+    var enemies = Combat?.Spawns.Where(s => s.Actor is { Alive: true })
+      .Select(s => s.Actor!.Motor.Collider) ?? [];
+    var props = Physical?.Targets.Where(t => t.Present && !t.Held).Select(t => t.Motor.Collider) ?? [];
+    var hazards = Environment?.Objects.Where(o => o.Definition.Damage &&
+      o.Definition.Spec.Kind is "hazard" or "trap" or "crusher").Select(o => o.Area) ?? [];
+    var solids = Terrain.Where(s => s.Surface == Surface.Solid).Select(s => s.Bounds);
+    return SafeArrival(motor.Feet + delta, motor.Size) &&
+      !solids.Concat(enemies).Concat(props).Concat(hazards)
+        .Any(box => EnvironmentSweep.Time(motor.Collider, delta, box) <= 1);
+  }
+
+  public bool SafeArrival(Vector2 feet, Vector2 size, PhysicalTarget? except = null) {
+    Box body = new(feet.X - size.X / 2, feet.Y - size.Y, size.X, size.Y);
+    return CombatValidation.Safe(Definition, feet, size) &&
+      (Physical?.Targets.All(t => t == except || !t.Present || t.Held || !body.Overlaps(t.Motor.Collider)) ?? true) &&
+      (Combat?.Spawns.All(s => s.Actor is not { Alive: true } actor ||
+        actor == except?.Actor || Physical?.Excluded(actor.Motor) == true || !body.Overlaps(actor.Motor.Collider)) ?? true) &&
+      (Environment?.Objects.All(o =>
+        !(o.Collider is { } shape && body.Overlaps(shape.Bounds) &&
+          (shape.Surface == Surface.Solid || body.Y < shape.Bounds.Y)) &&
+        !(o.Definition.Damage && (o.Definition.Spec.Kind is "hazard" or "trap" or "crusher") && body.Overlaps(o.Area))) ?? true);
+  }
+
+  internal void TravelOccupancy(Motor? player) {
+    if (Environment is not { } environment) return;
+    List<EnvironmentBody> bodies = Combat?.Spawns.Where(s => s.Actor is { Alive: true })
+      .Select(s => new EnvironmentBody(s.Actor!.Motor, s.Actor.Spec.Team)).ToList() ?? [];
+    if (player is not null) bodies.Add(new(player, "player"));
+    Physical?.AddBodies(bodies);
+    environment.TravelOccupancy(bodies, motor => Physical?.Excluded(motor) != true);
+  }
+
   public Motor Spawn(Vector2 size) => Spawn(size, Definition.Entry);
 
   public Motor Spawn(Vector2 size, Vector2 feet, TraversalSettings? traversal = null) {
@@ -310,9 +362,23 @@ public sealed class SceneInstance {
       Math.Abs(direction > 0 ? s.Bounds.X - body.Right : s.Bounds.Right - body.X) < 0.05f);
   }
 
+  public void TickVacant(Vector2 feet, Vector2 size) {
+    Box reserve = new(feet.X - size.X / 2, feet.Y - size.Y, size.X, size.Y);
+    Physical?.BeginVacant(reserve);
+    if (Environment is { } environment) {
+      List<EnvironmentBody> bodies = Combat?.Spawns.Where(s => s.Actor is { Alive: true } &&
+          Physical?.Excluded(s.Actor.Motor) != true)
+        .Select(s => new EnvironmentBody(s.Actor!.Motor, s.Actor.Spec.Team)).ToList() ?? [];
+      Physical?.AddBodies(bodies);
+      environment.Begin(bodies.ToArray(), null);
+      Physical?.Tick();
+      environment.TravelOccupancy(bodies, motor => Physical?.Excluded(motor) != true);
+    } else Physical?.Tick();
+  }
+
   public void TickMovement(Motor actor, Tuning tuning, Actions held, Actions pressed, Actions released = Actions.None) {
     Vector2 size = actor.Size;
-    Vector2 entry = Definition.Entry;
+    Vector2 entry = Arrival ?? Definition.Entry;
     Box reserve = new(entry.X - size.X / 2, entry.Y - size.Y, size.X, size.Y);
     Physical?.Begin(actor, null, "player", reserve);
     if (Environment is { } environment) {
@@ -320,6 +386,7 @@ public sealed class SceneInstance {
       Physical?.AddBodies(bodies);
       environment.Begin(bodies.ToArray(), reserve);
     }
+    pressed = CarryContext(actor, pressed);
     pressed = Physical?.Input(actor, held, pressed, false) ?? (pressed.HasFlag(Actions.Context) ? pressed | Actions.Interact : pressed);
     actor.Tick(this, Physical?.Tune(actor, tuning) ?? tuning, held, pressed, released);
     if (actor.Locomotion is { SlamLanding: { } landed } locomotion)
@@ -327,7 +394,7 @@ public sealed class SceneInstance {
     Physical?.Tick();
     Environment?.TickSurfaces(Alive);
     Environment?.HitProps();
-    Environment?.Finish(actor, pressed, Alive);
+    TravelInteract = Environment?.Finish(actor, pressed, Alive) ?? pressed.HasFlag(Actions.Interact);
     Physical?.Finish(actor);
 
     bool Alive(Motor motor) => Physical?.Excluded(motor) != true;

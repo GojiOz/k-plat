@@ -29,5 +29,10 @@
   },
   "traversal": {
     "available": true
+  },
+  "travel": {
+    "available": true,
+    "enabled": false,
+    "lifecycle": "retain"
   }
 }
