@@ -86,7 +86,7 @@ internal static class EnvironmentValidation {
       (s.AcceptProps || s.MinMass == 0), $"{id}: prop mass filters require a prop-enabled plate.");
     if (s.Hits is { } hits)
       CombatValidation.Require(s.Kind is "reward" or "block" && hits.Distinct().Count() == hits.Count &&
-        hits.All(h => h is "head" or "melee" or "projectile" or "throw" or "signal"), $"{id}: invalid block hit types.");
+        hits.All(h => h is "head" or "melee" or "projectile" or "throw" or "slam" or "signal"), $"{id}: invalid block hit types.");
     if (s.Teams is { } teams) {
       foreach (string team in teams) CombatValidation.Id(team);
       CombatValidation.Require(teams.Distinct().Count() == teams.Count, $"{id}: duplicate team.");

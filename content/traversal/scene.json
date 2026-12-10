@@ -1,0 +1,30 @@
+{
+  "rules": {
+    "traversal": {
+      "enabled": true
+    },
+    "environment": {
+      "enabled": true
+    },
+    "physical": {
+      "enabled": true,
+      "player": {
+        "strength": 7,
+        "range": 70
+      }
+    },
+    "combat": {
+      "player": {
+        "hp": 8
+      },
+      "enemies": {
+        "respawn": "timed",
+        "delay": 300
+      }
+    }
+  },
+  "combatCourse": "combat.json",
+  "environmentCourse": "objects.json",
+  "physicalCourse": "props.json",
+  "traversalCourse": "regions.json"
+}

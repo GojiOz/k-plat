@@ -21,8 +21,9 @@ internal sealed class SandboxView : IDisposable {
   private readonly string[] help;
   private readonly EnvironmentView environmentView;
   private readonly CombatView? combatView;
+  private readonly TraversalView? traversalView;
 
-  public SandboxView(string art, DesktopInput input, Dictionary<string, CombatSprite>? combatSprites, string[] environmentArt) {
+  public SandboxView(string art, DesktopInput input, Dictionary<string, CombatSprite>? combatSprites, string[] environmentArt, bool traversal = false) {
     sprite = ContentJson.Read<SpriteSpec>(Path.Combine(art, "sprite.json"));
     if (sprite.Width is < 1 or > 1024 || sprite.Height is < 1 or > 1024 ||
         sprite.FootX < 0 || sprite.FootX > sprite.Width || sprite.FootY < 0 || sprite.FootY > sprite.Height ||
@@ -33,6 +34,7 @@ internal sealed class SandboxView : IDisposable {
       input.Help(Actions.Jump, Actions.Run, Actions.Pause),
       input.Help(Actions.Debug, Actions.Reset, Actions.Scene, Actions.Profile, Actions.Fullscreen)
     ];
+    if (traversal) traversalView = new(art, input);
     actorArt = LoadArt(art, "actor.png", sprite.Width * 7, sprite.Height);
     tile = LoadArt(art, "solid.png", 64, 64);
     ledge = LoadArt(art, "one-way.png", 64, 16);
@@ -45,6 +47,7 @@ internal sealed class SandboxView : IDisposable {
 
   public void Dispose() {
     combatView?.Dispose();
+    traversalView?.Dispose();
     environmentView.Dispose();
     UnloadRenderTexture(target);
     UnloadTexture(actorArt);
@@ -69,6 +72,9 @@ internal sealed class SandboxView : IDisposable {
     DrawGrid(center - half, center + half);
     foreach (Shape shape in session.Scene.Definition.Geometry) DrawShape(shape);
     var combat = session.Scene.Combat;
+    traversalView?.DrawWorld(session.Scene.Definition.Traversal);
+    if (session.Scene.Definition.Id == "traversal")
+      foreach (var sign in TraversalLayout.Signs) DrawText(sign.Text, sign.X, sign.Y, 23, Ink);
     if (combat is null && session.Scene.Environment is null)
       foreach (var sign in Course.Signs) DrawText(sign.Text, sign.X, sign.Y, 23, Ink);
     if (combat is null || combat.Player.Alive && !session.Debug && combat.Player.Attack is null && combat.Player.Charge == 0)
@@ -79,7 +85,8 @@ internal sealed class SandboxView : IDisposable {
       environmentView.DrawWorld(environment, session.Viewport, session.Actor, session.Debug);
     }
     if (session.Scene.Physical is { } physical) {
-      foreach (var sign in PhysicalLayout.Signs) DrawText(sign.Text, sign.X, sign.Y, 23, Ink);
+      if (session.Scene.Definition.Id == "physical")
+        foreach (var sign in PhysicalLayout.Signs) DrawText(sign.Text, sign.X, sign.Y, 23, Ink);
       environmentView.DrawPhysicalWorld(physical, session.Viewport, session.Debug);
     }
     if (combat is not null) combatView!.DrawWorld(session, combat);
@@ -96,7 +103,9 @@ internal sealed class SandboxView : IDisposable {
     if (combat is not null) CombatView.DrawStatus(combat);
     if (session.Scene.Environment is { } active) environmentView.DrawOverlay(active, session.Actor, session.Rules.ShowHud, session.Debug, session.Scene.Physical is not null);
     if (session.Scene.Physical is { } activePhysical)
-      environmentView.DrawPhysicalOverlay(activePhysical, session.Rules.ShowHud, session.Debug);
+      environmentView.DrawPhysicalOverlay(activePhysical, session.Rules.ShowHud, session.Debug,
+        session.Actor.Locomotion is not null && session.Debug ? 275 : 135);
+    traversalView?.DrawOverlay(session);
     if (session.Paused) {
       DrawRectangle(774, 466, 372, 112, Sky);
       DrawText("PAUSED", 873, 491, 42, Amber);
@@ -114,6 +123,7 @@ internal sealed class SandboxView : IDisposable {
 
   private void DrawActor(SandboxSession session) {
     Motor actor = session.Actor;
+    if (traversalView?.DrawPose(actor, session.Scene.Combat?.Player.Flash > 0) == true) return;
     bool moving = Math.Abs(actor.Velocity.X) > 20;
     int cycle = (int)(session.ActiveSeconds * 9) % 2;
     int frame = !actor.Grounded ? (actor.Velocity.Y < 0 ? 5 : 6) :
@@ -204,7 +214,7 @@ internal sealed class SandboxView : IDisposable {
       2 * c.DeadX / c.Zoom, 2 * c.DeadY / c.Zoom), 2, Mint);
   }
 
-  private static Texture2D LoadArt(string root, string name, int width, int height) {
+  internal static Texture2D LoadArt(string root, string name, int width, int height) {
     string path = Path.Combine(root, name);
     Texture2D texture = LoadTexture(path);
     if (texture.Id == 0 || texture.Width != width || texture.Height != height)

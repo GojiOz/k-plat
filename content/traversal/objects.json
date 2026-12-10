@@ -1,0 +1,34 @@
+{
+  "objects": [
+    {
+      "id": "slam-block",
+      "object": "slam-brick",
+      "area": {
+        "x": 6040,
+        "y": 870,
+        "width": 95,
+        "height": 90
+      }
+    },
+    {
+      "id": "lab-deck",
+      "object": "physical-shuttle",
+      "area": {
+        "x": 8120,
+        "y": 827,
+        "width": 118,
+        "height": 22
+      },
+      "path": [
+        {
+          "x": 8120,
+          "y": 827
+        },
+        {
+          "x": 8390,
+          "y": 827
+        }
+      ]
+    }
+  ]
+}

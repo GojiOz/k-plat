@@ -220,5 +220,14 @@
       "prop"
     ],
     "lethal": true
+  },
+  "slam-brick": {
+    "kind": "block",
+    "art": "environment-slam",
+    "hits": [
+      "slam"
+    ],
+    "hp": 2,
+    "regenerate": 150
   }
 }

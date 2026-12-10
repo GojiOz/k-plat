@@ -1,6 +1,6 @@
 # K-Plat
 
-K-Plat is a native, single-player 2D platformer framework. Milestone 1 ships a playable movement and physics sandbox with a labeled course and a practice variant. Milestone 2 adds a shared combat course with numeric-HP and one-hit arcade rules. Milestone 3A adds a dynamic environment course with external object placements. Milestone 3B adds a physical interaction course with props, carrying, throws, pressure plates and creature riding. All courses use original placeholder art and code-built static geometry.
+K-Plat is a native, single-player 2D platformer framework. Milestone 1 ships a playable movement and physics sandbox with a labeled course and a practice variant. Milestone 2 adds a shared combat course with numeric-HP and one-hit arcade rules. Milestone 3A adds a dynamic environment course with external object placements. Milestone 3B adds a physical interaction course with props, carrying, throws, pressure plates and creature riding. Milestone 3C.1 adds a conventional locomotion course with profile-specific traversal. All courses use original placeholder art and code-built static geometry.
 
 ## Build and run
 
@@ -19,7 +19,7 @@ dotnet publish src/Sandbox/Sandbox.csproj -c Release -r win-x64 --self-contained
 
 The publish output is `src/Sandbox/bin/Release/net10.0/win-x64/publish/`. Run `Sandbox.exe` from the published files with the .NET 10 runtime installed. The app loads `content/game.json` beside the executable and resolves its references from that file. Keep the executable and its content directory together when copying a build.
 
-The executable test harness is dependency-free beyond .NET and returns a nonzero code on failure. It covers fixed ticks, input edges and suppression, jump timing and air control, thin solids at high speeds, slopes and seams including overhead clearance, one-way surfaces, camera and typed rules, plus combat timing, charge and input cancellation, projectile collision order, stomp priority, damage, boss phases, checkpoints, lives and renewal. Environment checks cover transport, blocked motion, one-way crossing, surfaces, signals, gates, keys, rewards, regeneration, hazards and active-tick clocks. `--validate-content` checks the manifest, all scene/profile combinations, bindings, combat and environment catalogs, physical definitions and placements, and artwork headers without opening a window. Physical checks cover input arbitration, carry clearance, stack and platform transport, prop occupancy, thrown impacts, riding, and lifetime recovery. The desktop decodes textures at startup.
+The executable test harness is dependency-free beyond .NET and returns a nonzero code on failure. It covers fixed ticks, input edges and suppression, jump timing and air control, thin solids at high speeds, slopes and seams including overhead clearance, one-way surfaces, camera and typed rules, plus combat timing, charge and input cancellation, projectile collision order, stomp priority, damage, boss phases, checkpoints, lives and renewal. Environment checks cover transport, blocked motion, one-way crossing, surfaces, signals, gates, keys, rewards, regeneration, hazards and active-tick clocks. `--validate-content` checks the manifest, all scene/profile combinations, bindings, combat and environment catalogs, physical definitions and placements, and artwork headers without opening a window. Physical checks cover input arbitration, carry clearance, stack and platform transport, prop occupancy, thrown impacts, riding, and lifetime recovery. Traversal checks cover capability resolution, stance clearance, region transitions, movement budgets, slam, moving support, combat and carry. The desktop decodes textures at startup.
 
 ## Controls
 
@@ -29,6 +29,8 @@ The executable test harness is dependency-free beyond .NET and returns a nonzero
 | Up / down | W/S or Up/Down | Left stick or D-pad |
 | Jump | K or Space | Bottom face button |
 | Run | Either Shift | Right trigger |
+| Dash or Down + Dash to slide | O | Right bumper |
+| Traversal modifier and action | Q | Left bumper |
 | Drop through a one-way platform | Down + Jump | Down + bottom face button |
 | Primary melee | J | Left face button |
 | Secondary fire / charge and release | I | Top face button |
@@ -41,8 +43,8 @@ The executable test harness is dependency-free beyond .NET and returns a nonzero
 | Pause / resume | Tab | Start |
 | Debug / live tuning | F1 | Unbound |
 | Fresh sandbox run / reset to current entry | F2 | Unbound |
-| Cycle course / practice / combat HP / combat arcade / environment / physical | F3 | Unbound |
-| Cycle Precise / Momentum / Hybrid in combat | F4 | Unbound |
+| Cycle course / practice / combat HP / combat arcade / environment / physical / traversal | F3 | Unbound |
+| Cycle eligible profiles | F4 | Unbound |
 | Borderless fullscreen | F11 | Unbound |
 
 In combat, Precise can melee and stomp, Momentum can shoot with unlimited ammo, and Hybrid can melee, stomp and shoot with finite ammo. Press Primary on the ground or in the air for different strikes. Press Primary during recovery to queue the follow-up on moves with a chain. Tap Secondary for a normal shot or hold it until full charge and release. Special fires a normal shot immediately. Hold Up or Down to shoot vertically and add Left or Right for diagonal aim. The movement and practice courses still use Down + Jump for intentional platform drop-through. See [CONTENT_REFERENCE.md](CONTENT_REFERENCE.md) for rebinding.
@@ -50,6 +52,17 @@ In combat, Precise can melee and stomp, Momentum can shoot with unlimited ammo, 
 With debug open, use Page Up / Page Down to select a setting, Minus / Equals to adjust it, and Backspace to restore authored values and zoom. Edits are session-only. F2 and pit respawns retain live settings. A scene change clears live movement and zoom edits. A profile change clears live movement edits and retains zoom. In the movement scenes, switching scenes or profiles spawns the player at the selected entry. Combat and environment scenes are cached independently for the current run, including player location, checkpoint, score, lives, pickups and defeated placements. F4 switches combat profiles at the current position when the new collider fits. F2 clears every cached scene and starts the selected scene at its entry. Pause and focus changes suppress held gameplay inputs until released and cancel charging. Hit-stop discards interaction edges.
 
 To edit content installed next to an executable, restart that executable afterward. When editing repository content, rebuild before using `--no-build` so the changed JSON is copied. See [ASSET_MANIFEST.md](ASSET_MANIFEST.md) for art replacement.
+
+## Traversal course
+
+Press F3 six times from the starting course. F4 cycles the original profiles and four traversal profiles. Agile has air jumps, dash, slide, wall jump, mantle, charged jump and slam. River climbs and swims, including while armed or carrying. Aerial has an air jump, glide, hover and directional flight. Traversal Lab combines those capabilities. Signs and checkpoints mark each practice area. Lower decks, stepping platforms and the ladder corridor provide return routes for profiles with fewer capabilities.
+
+- Press Jump again after the ground or coyote jump for an air jump. Down + Jump on one-way support takes precedence and drops.
+- Press Dash to burst. Down + Dash on the ground starts a slide where enabled. Hold Down on the ground to crouch and steer to crawl. Release Down to stand when there is room.
+- Hold toward a solid wall while falling to slide. Jump while touching the wall to launch away. Reach an exposed ledge while falling, then press Up to mantle, Jump to release outward, or Down to drop.
+- Press Up or Down to climb. Enter a ladder, rope or vine from below, the side, or a one-way top. Jump dismounts. In water, use movement directions to swim, then press Jump near the surface to breach. Non-swimmers can wade and jump from support.
+- Hold Down and press and hold Traversal on ground to charge. Release Traversal to jump. In the air, Down + a fresh Traversal press slams. Hold Traversal without Down and steer to fly, hold still to hover, or descend to glide when the active profile and remaining budgets allow.
+- Grab and throw resolve before traversal. The existing throw aims and button combinations still apply. Carry or grip prevents new aerial specials and low stances. F1 shows the resolved mode, contact, active volume, counters and blocked stand or mantle.
 
 ## Manual playtests
 
@@ -75,8 +88,13 @@ To edit content installed next to an executable, restart that executable afterwa
 18. Land on the crawling creature and airborne ally, then walk, jump or use Down + Jump to leave. Approach the plain walker from the side and stomp it from above with Precise. Push a crate into the last pit and return to its authored position after the recovery delay.
 19. Pause while holding an object, then cycle F3 away and back. Check ownership, profile, position and F1 timers. Switch profiles in open space to release safely. Repeat near an obstruction to check rejection when the new collider cannot fit. Rebind Grab and Context in `content/input.json`, and confirm a controller right-face press performs a grab or an interaction once. F2 starts a fresh run and restores props and placements.
 
+20. Try Agile and Traversal Lab at the first two gaps. Compare a held jump with two edges, dash into the thin barrier, and attempt a second dash before cooldown ends. Slide beneath the low roof and release Down midway. Confirm that standing and a profile change wait for clearance.
+21. Hold toward each side of the shaft, wall jump and steer against the lock. Mantle the open ledge. Try the covered ledge, then hang again and drop or jump out. At the one-way climb deck, test entry from both ends and Down + Jump.
+22. Try River in the pool and compare its current, surface breach, underwater attacks and carry behavior to Agile. Follow the stepping platforms without swim capability. Charge a short and full leap, then pause mid-charge and release before resuming. Slam the orange brick and the nearby target.
+23. Compare Aerial's glide with hands-off hover and directional flight. Exhaust both budgets, land, and try again. Cycle out and back during the maneuver. In the carry lab, throw horizontally and diagonally at different points in a jump, ride the moving deck, and take damage mid-dash. Verify checkpoint respawn uses standing stance and F2 restarts the course.
+
 ## Milestone limits
 
-The sandbox uses static and dynamic axis-aligned colliders plus center-foot, walkable 45° slope surfaces. Slopes have no blocking sides or undersides. Butt them against matching floor edges for continuous support. Physical interactions use one carried entity per player, arcade AABBs, and vertical stacks without side-by-side chain pushes. Barrels use linear rolling and friction. Controlled mounts, vehicle control, general inventory, general triangle collision, special locomotion, general scene transitions, scene-re-entry and conditional enemy renewal, Tiled, disk saves and broader progression are future work. Combat runs in the active scene regardless of camera visibility. Projectile terrain collision uses solids only. Projectiles pass through one-way ledges and slope surfaces. The combat and environment goals are local course-clear indicators. Crushers stop and retry when blocked. See the content reference for drop-through clearance, reset rules and hazard timing. Controller input uses raylib's first mapped controller. There is no in-game device picker or rebinding menu. Input sampled by the device backend can miss a controller tap that occurs entirely between polls.
+The sandbox uses static and dynamic axis-aligned colliders plus center-foot, walkable 45° slope surfaces. Slopes have no blocking sides or undersides. Butt them against matching floor edges for continuous support. Physical interactions use one carried entity per player, arcade AABBs, and vertical stacks without side-by-side chain pushes. Barrels use linear rolling and friction. Controlled mounts, vehicle control, general inventory, general triangle collision, grappling and swinging, gravity reversal, wall and ceiling crawling, general scene transitions, scene-re-entry and conditional enemy renewal, Tiled, disk saves and broader progression are future work. Combat runs in the active scene regardless of camera visibility. Projectile terrain collision uses solids only. Projectiles pass through one-way ledges and slope surfaces. The combat and environment goals are local course-clear indicators. Crushers stop and retry when blocked. See the content reference for drop-through clearance, reset rules and hazard timing. Wall and ledge maneuvers use eligible static solid rectangles. Water regions are rectangular and use rectangular overlap. All traversal resources are tick budgets with no inventory or unlock system. Controller input uses raylib's first mapped controller. There is no in-game device picker or rebinding menu. Input sampled by the device backend can miss a controller tap that occurs entirely between polls.
 
-Design documents include [GAME_BRIEF.md](GAME_BRIEF.md), [ARCHITECTURE.md](ARCHITECTURE.md), [RULES_DESIGN.md](RULES_DESIGN.md), [ROADMAP.md](ROADMAP.md), [MILESTONE_01.md](MILESTONE_01.md) [MILESTONE_02.md](MILESTONE_02.md), and [MILESTONE_03A.md](MILESTONE_03A.md), and [MILESTONE_03B.md](MILESTONE_03B.md).
+Design documents include [GAME_BRIEF.md](GAME_BRIEF.md), [ARCHITECTURE.md](ARCHITECTURE.md), [RULES_DESIGN.md](RULES_DESIGN.md), [ROADMAP.md](ROADMAP.md), [MILESTONE_01.md](MILESTONE_01.md) [MILESTONE_02.md](MILESTONE_02.md), and [MILESTONE_03A.md](MILESTONE_03A.md), [MILESTONE_03B.md](MILESTONE_03B.md), and [MILESTONE_03C1.md](MILESTONE_03C1.md).

@@ -1,0 +1,18 @@
+{
+  "id": "locomotion:river",
+  "name": "River",
+  "actor": "sandbox:gunner",
+  "movement": {},
+  "combatOnly": true,
+  "traversalOnly": true,
+  "traversal": {
+    "climb": true,
+    "climbCarry": true,
+    "climbAttack": true,
+    "swim": true,
+    "swimCarry": true,
+    "swimAttack": true,
+    "crouchHeight": 60,
+    "crouchHurtHeight": 62
+  }
+}

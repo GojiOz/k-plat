@@ -1,0 +1,46 @@
+[
+  {
+    "id": "ladder",
+    "kind": "ladder",
+    "area": {
+      "x": 3515,
+      "y": 660,
+      "width": 95,
+      "height": 300
+    },
+    "align": true
+  },
+  {
+    "id": "rope",
+    "kind": "rope",
+    "area": {
+      "x": 3750,
+      "y": 660,
+      "width": 52,
+      "height": 300
+    },
+    "align": true
+  },
+  {
+    "id": "vine",
+    "kind": "vine",
+    "area": {
+      "x": 4010,
+      "y": 660,
+      "width": 64,
+      "height": 300
+    },
+    "align": true
+  },
+  {
+    "id": "pool",
+    "kind": "water",
+    "area": {
+      "x": 4420,
+      "y": 975,
+      "width": 772,
+      "height": 125
+    },
+    "currentX": 90
+  }
+]

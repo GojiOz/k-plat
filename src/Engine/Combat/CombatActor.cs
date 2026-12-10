@@ -23,7 +23,14 @@ public sealed class CombatActor {
   public int PhaseAge { get; internal set; }
   public BossPhase? Boss => Spec.Phases?[PhaseIndex];
   public bool Vulnerable => Boss is not { } phase || PhaseAge % phase.Period >= phase.Period - phase.OpenTicks;
-  public Box Hurtbox => AtFeet(Spec.Hurt ?? new(-Spec.Width / 2, -Spec.Height, Spec.Width, Spec.Height), Motor.Feet);
+  public Box Hurtbox {
+    get {
+      Box shape = Spec.Hurt ?? new(-Spec.Width / 2, -Spec.Height, Spec.Width, Spec.Height);
+      if (Motor.IsCrouched && Motor.Locomotion?.Settings.CrouchHurtHeight is > 0 and var height)
+        shape = shape with { Y = shape.Bottom - height, Height = height };
+      return AtFeet(shape, Motor.Feet);
+    }
+  }
   public Box? Hitbox => Attack?.Spec.Volume is Box volume
     ? AtFeet(volume with { X = Attack.Facing > 0 ? volume.X : -volume.Right }, Motor.Feet) : null;
   internal Box PreviousHurtbox { get; set; }
@@ -31,7 +38,7 @@ public sealed class CombatActor {
 
   internal CombatActor(SceneInstance scene, CombatSpawn spawn, Vector2 feet) {
     Spawn = spawn;
-    Motor = scene.Spawn(new(Spec.Width, Spec.Height), feet);
+    Motor = scene.Spawn(new(Spec.Width, Spec.Height), feet, spawn.Traversal);
     Hp = MaxHp;
     Ammo = Spec.Ammo;
     PreviousHurtbox = Hurtbox;

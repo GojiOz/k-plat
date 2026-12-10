@@ -97,7 +97,15 @@ internal sealed class SandboxContent {
         ? ContentJson.Read<PhysicalPlacement[]>(Resolve(scenePath, propPath)) : [];
       var physical = new PhysicalDefinition(Rules.Physical, patch.Rules?.Physical, propCatalog, props,
         combatRules.Enabled, patch.PhysicalPlayer);
-      SceneDefinition definition = new(layout.Id, layout.Bounds, layout.Geometry, layout.Entry, layout.Combat, environment, physical);
+      var regions = patch.TraversalCourse is string traversalPath
+        ? ContentJson.Read<TraversalRegion[]>(Resolve(scenePath, traversalPath)) : [];
+      var traversal = new TraversalDefinition(Rules.Traversal, patch.Rules?.Traversal, regions, layout.Bounds);
+      traversal.Resolve(false);
+      traversal.Resolve(true, placement: patch.TraversalPlayer);
+      foreach (var profile in Profiles.Where(p => p.Actor is null))
+        traversal.Resolve(true, profile: profile.Traversal, placement: patch.TraversalPlayer,
+          height: 104);
+      SceneDefinition definition = new(layout.Id, layout.Bounds, layout.Geometry, layout.Entry, layout.Combat, environment, physical, traversal);
       var probe = new SceneInstance(definition);
       definitions.Add(id, definition);
       CombatValidation.Require(course is null || definition.Combat is not null && Catalog is not null,
@@ -120,7 +128,8 @@ internal sealed class SandboxContent {
           $"{placement.Id}: unsafe initial actor placement.");
         return new CombatSpawn(placement.Id, new(placement.X, placement.Y), actor, policy,
           RuleResolver.Resolve(Rules, patch.Rules ?? new(), actor.Movement ?? new(), placement.Movement ?? new()).Movement,
-          physical.Actor(false, actor.Physical, placement.Physical));
+          physical.Actor(false, actor.Physical, placement.Physical),
+          traversal.Resolve(false, actor.Traversal, placement: placement.Traversal, height: actor.Height));
       }).ToArray());
       foreach (Profile profile in Profiles.Where(p => p.Actor is not null)) {
         CombatSpawn player = Player(id, profile);
@@ -132,6 +141,17 @@ internal sealed class SandboxContent {
     }
 
     EnvironmentArtwork.Validate(ArtPath, EnvironmentArt.Concat(PhysicalArt));
+    if (Definitions.Values.Any(scene => scene.Traversal?.Enabled == true)) {
+      var sprite = ContentJson.Read<SpriteSpec>(Path.Combine(ArtPath, "traversal-sprite.json"));
+      CombatValidation.Require(sprite.Width is >= 1 and <= 1024 && sprite.Height is >= 1 and <= 1024 &&
+        sprite.FootX >= 0 && sprite.FootX <= sprite.Width && sprite.FootY >= 0 && sprite.FootY <= sprite.Height &&
+        sprite.Scale is >= 0.1f and <= 8, "Invalid traversal pose frame, anchor or scale.");
+      EnvironmentArtwork.Validate(ArtPath, ["traversal-poses"], sprite.Width * 6, sprite.Height);
+      EnvironmentArtwork.Validate(ArtPath, ["traversal-regions"]);
+    }
+    foreach (var (id, definition) in Definitions)
+      CombatValidation.Require(Profiles.Any(p => Eligible(id, p)),
+        $"{definition.Id}: no compatible profile.");
 
     foreach (var scene in Scenes)
       foreach (var profile in Profiles)
@@ -150,14 +170,23 @@ internal sealed class SandboxContent {
     return RuleResolver.Resolve(Rules, patch.Rules ?? new(), movement, patch.Placement ?? new(), session);
   }
 
+  public bool Eligible(string scene, Profile profile) =>
+    (Definitions[scene].Traversal?.Enabled == true || !profile.TraversalOnly) &&
+    (CombatRules[scene].Enabled ? profile.Actor is not null : !profile.CombatOnly);
+
   public CombatSpawn Player(string scene, Profile profile) {
     var patch = Scenes[scene];
     ActorSpec actor = Catalog!.Actors[profile.Actor!];
     var policy = CombatRuleResolver.Actor(true, Rules.Combat?.Player, patch.Rules?.Combat?.Player,
       actor.Rules, patch.Player);
     return new("player", Definitions[scene].Entry, actor, policy, Effective(scene, profile).Movement,
-      Definitions[scene].Physical?.Actor(true, actor.Physical, patch.PhysicalPlayer));
+      Definitions[scene].Physical?.Actor(true, actor.Physical, patch.PhysicalPlayer),
+      Traversal(scene, profile, actor));
   }
+
+  public TraversalSettings? Traversal(string scene, Profile profile, ActorSpec? actor = null) =>
+    Definitions[scene].Traversal?.Resolve(true, actor?.Traversal, profile.Traversal,
+      Scenes[scene].TraversalPlayer, actor?.Height ?? 104);
 
   private static string Resolve(string owner, string path) {
     if (string.IsNullOrWhiteSpace(path) || Path.IsPathRooted(path))

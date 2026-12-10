@@ -138,6 +138,10 @@ public sealed class EnvironmentScene {
     if (alive(player) && Definition.Goal is Box goal && player.Collider.Overlaps(goal)) Won = true;
   }
 
+  internal void Slam(Motor actor, Shape shape, float power) {
+    if (byId.TryGetValue(shape.Id, out var obj)) Hit(obj, "slam", Team(actor), power);
+  }
+
   internal void Head(Motor actor, Shape shape, float speed) {
     if (speed < 0 && byId.TryGetValue(shape.Id, out var obj)) Hit(obj, "head", Team(actor), 1);
   }
@@ -331,6 +335,7 @@ public sealed class EnvironmentScene {
         else if (obj.Contacts.Add(actor) && TickIndex >= obj.Deadline) {
           obj.Deadline = TickIndex + Math.Max(1, spec.Cooldown);
           actor.Impulse(spec.Launch.Vector);
+          actor.Locomotion?.RefillAfterBounce();
         }
       } else if (contact) {
         if (obj.Phase == "ready") {

@@ -3,6 +3,7 @@ using System.Numerics;
 namespace KPlat.Engine;
 
 public sealed class SceneDefinition {
+  public TraversalDefinition? Traversal { get; }
   public string Id { get; }
   public Box Bounds { get; }
   public IReadOnlyList<Shape> Geometry { get; }
@@ -12,7 +13,8 @@ public sealed class SceneDefinition {
   public PhysicalDefinition? Physical { get; }
 
   public SceneDefinition(string id, Box bounds, IEnumerable<Shape> geometry, Vector2 entry,
-    CombatCourse? combat = null, EnvironmentDefinition? environment = null, PhysicalDefinition? physical = null) {
+    CombatCourse? combat = null, EnvironmentDefinition? environment = null, PhysicalDefinition? physical = null,
+    TraversalDefinition? traversal = null) {
     Id = id;
     Bounds = bounds;
     Geometry = Array.AsReadOnly(geometry.ToArray());
@@ -20,6 +22,7 @@ public sealed class SceneDefinition {
     Combat = combat;
     Environment = environment;
     Physical = physical;
+    Traversal = traversal;
     environment?.ValidateGeometry(Geometry);
     physical?.ValidateGeometry(this);
   }

@@ -233,6 +233,65 @@ def physical():
         save(sheet, f"prop-{name}.png")
 
 
+def traversal():
+    sheet = Image.new("RGBA", (128, 32))
+    ink, brass, leaf = "#233233", "#dcaa70", "#85c775"
+    for frame in range(4):
+        tile = Image.new("RGBA", (32, 32))
+        d = ImageDraw.Draw(tile)
+        if frame == 0:
+            for x in (5, 24):
+                d.rectangle((x, 0, x + 3, 31), brass, ink)
+            for y in (6, 22):
+                d.rectangle((8, y, 24, y + 3), brass, ink)
+        elif frame in (1, 2):
+            d.line((15, 0, 17, 8, 14, 18, 17, 25, 15, 31), brass if frame == 1 else leaf, 4)
+            if frame == 2:
+                for x, y, side in ((16, 5, -1), (15, 16, 1), (16, 26, -1)):
+                    d.ellipse((min(x, x + side * 10), y, max(x, x + side * 10), y + 5), leaf)
+        else:
+            d.rectangle((0, 0, 31, 31), (35, 132, 170, 105))
+            d.line((3, 8, 10, 8, 15, 6, 23, 6), (107, 209, 224, 170), 2)
+            d.line((20, 25, 28, 25), (107, 209, 224, 170), 2)
+        sheet.paste(tile, (32 * frame, 0))
+    save(sheet, "traversal-regions.png")
+
+    poses = Image.new("RGBA", (576, 128))
+    # Head center, chest, hands and boots for each foot-anchored silhouette.
+    layouts = [
+        ((62, 76), (44, 96), [(27, 107), (69, 103)], [(27, 123), (58, 121)]),
+        ((56, 30), (45, 66), [(72, 19), (73, 51)], [(36, 124), (60, 101)]),
+        ((70, 72), (43, 83), [(90, 90), (65, 101)], [(9, 94), (18, 110)]),
+        ((64, 42), (45, 66), [(18, 54), (78, 68)], [(22, 117), (57, 124)]),
+        ((53, 46), (48, 74), [(7, 61), (89, 61)], [(36, 117), (57, 123)]),
+        ((65, 37), (48, 65), [(23, 78), (84, 46)], [(20, 104), (54, 124)]),
+    ]
+    for i, (head, chest, hands, boots) in enumerate(layouts):
+        frame = Image.new("RGBA", (96, 128))
+        d = ImageDraw.Draw(frame)
+        for point in hands + boots:
+            d.line([chest, point], ink, 14)
+            d.line([chest, point], "#478c89", 9)
+        x, y = chest
+        d.rounded_rectangle((x - 17, y - 16, x + 17, y + 18), 7, "#377573", ink, 3)
+        x, y = head
+        d.ellipse((x - 14, y - 15, x + 14, y + 15), "#f1b97e", ink, 3)
+        d.rectangle((x + 1, y - 4, x + 12, y + 2), "#d4f0d6", ink)
+        poses.paste(frame, (96 * i, 0))
+    save(poses, "traversal-poses.png")
+
+    slab = Image.new("RGBA", (128, 32))
+    for i in range(4):
+        d = ImageDraw.Draw(slab)
+        x = 32 * i
+        d.rectangle((x, 0, x + 31, 31), "#a15c45", ink, 2)
+        d.polygon([(x + 7, 10), (x + 16, 24), (x + 25, 10), (x + 20, 10),
+                   (x + 16, 17), (x + 12, 10)], "#fad485")
+        if i:
+            d.line((x + 5, 2, x + 12, 12, x + 8, 18, x + 14, 30), ink, 2)
+    save(slab, "environment-slam.png")
+
+
 def save(image, filename):
     path = ROOT / filename
     try:
@@ -252,3 +311,4 @@ if __name__ == "__main__":
     combat()
     environment()
     physical()
+    traversal()

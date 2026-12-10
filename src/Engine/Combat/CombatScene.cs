@@ -45,6 +45,7 @@ public sealed class CombatScene {
 
   public void CancelInput() {
     Player.Charge = 0;
+    Player.Motor.Locomotion?.CancelInput();
     if (Player.Attack is { } attack) attack.ChainQueued = false;
   }
 
@@ -54,6 +55,7 @@ public sealed class CombatScene {
     target.Hp = lethal || target.Policy.Damage == "oneHit" ? 0 : Math.Max(0, target.Hp - power * scale);
     target.Iframes = target.Policy.Iframes == 0 ? 0 : target.Policy.Iframes + 1;
     target.Charge = 0;
+    target.Motor.Locomotion?.CancelMotion();
     target.Flash = 10;
     effects.Add(new(target.Motor.Feet - new Vector2(0, target.Spec.Height / 2), !target.Alive, TickIndex + 20));
     if (impulse != Vector2.Zero) {
@@ -205,10 +207,18 @@ public sealed class CombatScene {
         Y = Math.Min(tuning.FallSpeed, actor.Motor.Velocity.Y + tuning.Gravity * Dt)
       };
       scene.Move(actor.Motor, Dt);
+      if (actor.Motor.IsCrouched && scene.CanStand(actor.Motor)) actor.Motor.StanceHeight = 0;
       actor.Charge = 0;
       return;
     }
-    actor.Motor.Tick(scene, scene.Physical?.Tune(actor.Motor, tuning) ?? tuning, held, pressed);
+    actor.Motor.Tick(scene, scene.Physical?.Tune(actor.Motor, tuning) ?? tuning, held, pressed, released);
+    if (actor.Motor.Locomotion is { SlamLanding: { } landed } locomotion)
+      scene.Environment?.Slam(actor.Motor, landed, locomotion.Settings.SlamDamage);
+    if (actor.Motor.Locomotion?.AllowsAttack == false) {
+      actor.Charge = 0;
+      actor.Attack = null;
+      return;
+    }
     int facing = actor.Motor.Facing;
     if (pressed.HasFlag(Actions.Primary)) {
       if (actor.Attack is { Phase: "recovery", Spec.Chain: not null } attack)
@@ -293,14 +303,17 @@ public sealed class CombatScene {
       Box after = enemy.Hurtbox;
       float start = previous.Bottom - before.Y;
       float end = current.Bottom - after.Y;
-      if (Player.Spec.Stomp > 0 && enemy.Spec.Stompable && current.Bottom > previous.Bottom &&
+      bool slam = Player.Motor.Locomotion?.SlamStep == true;
+      float power = slam ? Player.Motor.Locomotion!.Settings.SlamDamage : Player.Spec.Stomp;
+      if (power > 0 && enemy.Spec.Stompable && current.Bottom > previous.Bottom &&
           start <= 0 && end >= 0 && end > start) {
         float t = -start / (end - start);
         float playerX = previous.X + t * (current.X - previous.X);
         float enemyX = before.X + t * (after.X - before.X);
         if (playerX < enemyX + after.Width && playerX + current.Width > enemyX &&
-            Damage(enemy, Player.Spec.Stomp, "stomp", Vector2.Zero, 0)) {
+            Damage(enemy, power, slam ? "slam" : "stomp", Vector2.Zero, 0)) {
           Player.Motor.Impulse(new(Player.Motor.Velocity.X, -Player.Spec.Bounce));
+          Player.Motor.Locomotion?.RefillAfterBounce();
           return;
         }
       }
@@ -336,9 +349,14 @@ public sealed class CombatScene {
     Vector2 feet = old.Motor.Feet;
     Box body = new(feet.X - size.X / 2, feet.Y - size.Y, size.X, size.Y);
     if (scene.Physical is { } physical) {
-      if (!scene.Safe(feet, size) || !physical.CanPlace(body)) return false;
+      if (!scene.Safe(feet, size) || !physical.CanPlace(body) ||
+          scene.Definition.Traversal?.Enabled == true && physical.Carrier == old.Motor &&
+          physical.Carried!.Motor.Collider.Overlaps(body)) return false;
       physical.Drop(old.Motor, size.X);
-    } else if (!scene.Safe(feet, size)) feet = definition.Feet;
+    } else if (!scene.Safe(feet, size)) {
+      if (scene.Definition.Traversal?.Enabled == true) return false;
+      feet = definition.Feet;
+    }
     Player = new(scene, definition, feet) { Iframes = old.Iframes, Flash = old.Flash };
     Player.Hp = Player.MaxHp * (old.Hp / old.MaxHp);
     Player.StoredAmmo = old.Ammo ?? old.StoredAmmo;
@@ -352,6 +370,7 @@ public sealed class CombatScene {
     if (GameOver) return;
     if (Freeze > 0) {
       Freeze--;
+      Player.Motor.Locomotion?.CancelInput();
       if (released.HasFlag(Actions.Secondary) || !held.HasFlag(Actions.Secondary)) Player.Charge = 0;
       return;
     }

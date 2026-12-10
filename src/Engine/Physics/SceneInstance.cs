@@ -22,6 +22,13 @@ public sealed class SceneInstance {
       shape.Bounds.OverlapsX(body.X, body.Right) &&
       shape.Bounds.Bottom <= body.Y && shape.Bounds.Bottom > floor - body.Height);
 
+  internal bool CanStand(Motor actor) {
+    Box body = actor.Collider;
+    var extension = new Box(body.X, actor.Feet.Y - actor.Size.Y, body.Width, actor.Size.Y - body.Height);
+    return extension.Y >= Definition.Bounds.Y &&
+      !GeometryFor(actor).Any(s => s.Surface == Surface.Solid && s.Bounds.Overlaps(extension));
+  }
+
   internal bool CanTransport(Motor actor, Vector2 delta, string platform, IReadOnlySet<string>? ignored = null) {
     Box start = actor.Collider;
     Box end = EnvironmentSweep.Offset(start, delta);
@@ -201,13 +208,29 @@ public sealed class SceneInstance {
 
   public Motor Spawn(Vector2 size) => Spawn(size, Definition.Entry);
 
-  public Motor Spawn(Vector2 size, Vector2 feet) {
-    Motor actor = new(feet, size);
+  public Motor Spawn(Vector2 size, Vector2 feet, TraversalSettings? traversal = null) {
+    Motor actor = new(feet, size, Definition.Traversal?.Enabled == true ? traversal : null);
     MoveVertical(actor, 0, 0);
     return actor;
   }
 
-  public void TickMovement(Motor actor, Tuning tuning, Actions held, Actions pressed) {
+  internal bool TraversalPath(Motor actor, Vector2 start, Vector2 end) {
+    var body = EnvironmentSweep.Offset(actor.Collider, start - actor.Feet);
+    var destination = EnvironmentSweep.Offset(body, end - start);
+    return destination.X >= Definition.Bounds.X && destination.Right <= Definition.Bounds.Right &&
+      destination.Y >= Definition.Bounds.Y &&
+      !GeometryFor(actor).Any(s => s.Surface == Surface.Solid &&
+        EnvironmentSweep.Time(body, end - start, s.Bounds) <= 1);
+  }
+
+  internal bool TraversalWall(Motor actor, int direction) {
+    Box body = actor.Collider;
+    return Definition.Geometry.Any(s => s.Traversable && s.Surface == Surface.Solid &&
+      s.Bounds.OverlapsY(body.Y + 4, body.Bottom - 4) &&
+      Math.Abs(direction > 0 ? s.Bounds.X - body.Right : s.Bounds.Right - body.X) < 0.05f);
+  }
+
+  public void TickMovement(Motor actor, Tuning tuning, Actions held, Actions pressed, Actions released = Actions.None) {
     Vector2 size = actor.Size;
     Vector2 entry = Definition.Entry;
     Box reserve = new(entry.X - size.X / 2, entry.Y - size.Y, size.X, size.Y);
@@ -218,7 +241,9 @@ public sealed class SceneInstance {
       environment.Begin(bodies.ToArray(), reserve);
     }
     pressed = Physical?.Input(actor, held, pressed, false) ?? (pressed.HasFlag(Actions.Context) ? pressed | Actions.Interact : pressed);
-    actor.Tick(this, Physical?.Tune(actor, tuning) ?? tuning, held, pressed);
+    actor.Tick(this, Physical?.Tune(actor, tuning) ?? tuning, held, pressed, released);
+    if (actor.Locomotion is { SlamLanding: { } landed } locomotion)
+      Environment?.Slam(actor, landed, locomotion.Settings.SlamDamage);
     Physical?.Tick();
     Environment?.TickSurfaces(Alive);
     Environment?.HitProps();

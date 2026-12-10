@@ -1,3 +1,4 @@
 namespace KPlat.Engine;
 
-public sealed record SceneRules(bool? ShowHud = null, CameraPatch? Camera = null, TuningPatch? Movement = null, CombatRulesPatch? Combat = null, EnvironmentRulesPatch? Environment = null, PhysicalRulesPatch? Physical = null);
+public sealed record SceneRules(bool? ShowHud = null, CameraPatch? Camera = null, TuningPatch? Movement = null, CombatRulesPatch? Combat = null, EnvironmentRulesPatch? Environment = null, PhysicalRulesPatch? Physical = null,
+  TraversalRules? Traversal = null);

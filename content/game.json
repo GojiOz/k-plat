@@ -10,12 +10,17 @@
     "combat-hp": "combat/hp.json",
     "combat-arcade": "combat/arcade.json",
     "environment": "environment/scene.json",
-    "physical": "physical/scene.json"
+    "physical": "physical/scene.json",
+    "traversal": "traversal/scene.json"
   },
   "profiles": [
     "precise.json",
     "momentum.json",
-    "combat/hybrid.json"
+    "combat/hybrid.json",
+    "traversal/agile.json",
+    "traversal/river.json",
+    "traversal/aerial.json",
+    "traversal/all.json"
   ],
   "combat": "combat/catalog.json",
   "environment": "environment/catalog.json",

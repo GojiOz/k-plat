@@ -1,6 +1,6 @@
 # Sandbox content reference
 
-The desktop executable reads `content/game.json` from its executable directory. Keys are case-sensitive. JSON types must match the tables. Omit optional fields to inherit. Null, duplicate keys and unknown properties are rejected. Paths must be relative to the owning manifest directory and stay inside it. There is one sandbox game with two movement scenes, two variants of a shared combat layout, a dynamic environment layout, and a physical interaction course.
+The desktop executable reads `content/game.json` from its executable directory. Keys are case-sensitive. JSON types must match the tables. Omit optional fields to inherit. Null, duplicate keys and unknown properties are rejected. Paths must be relative to the owning manifest directory and stay inside it. There is one sandbox game with two movement scenes, two variants of a shared combat layout, a dynamic environment layout, a physical interaction course, and an advanced traversal course.
 
 ## Manifest
 
@@ -11,7 +11,7 @@ The desktop executable reads `content/game.json` from its executable directory. 
 | `rules` | string | Required. Game rules file. |
 | `input` | string | Required. Input bindings file. |
 | `art` | string | Required. Artwork directory. |
-| `scenes` | object | Required. Maps `course`, `practice` and optionally `combat-hp`, `combat-arcade` `environment` and `physical` to patch files. |
+| `scenes` | object | Required. Maps `course`, `practice` and optionally `combat-hp`, `combat-arcade`, `environment`, `physical` and `traversal` to patch files. |
 | `profiles` | string array | Required. At least two non-combat-only profiles. First eligible profile is selected at startup. |
 | `combat` | string | Optional path to a combat catalog. |
 | `environment` | string | Optional path to an environment archetype dictionary. |
@@ -66,7 +66,7 @@ The motor uses swept axis contacts in substeps of at most 4 units per axis at va
 
 ## Input
 
-`keyboard`, `buttons` and `axes` are required objects mapping case-sensitive action names to arrays of string bindings. Empty arrays or omitted actions leave that device action unbound. Actions are `Left`, `Right`, `Up`, `Down`, `Jump`, `Run`, `Pause`, `Debug`, `Reset`, `Fullscreen`, `Scene`, `Profile`, `Primary`, `Secondary`, `Special`, `Interact`, `Grab` and `Context`. See the shipped `content/input.json` for a complete example.
+`keyboard`, `buttons` and `axes` are required objects mapping case-sensitive action names to arrays of string bindings. Empty arrays or omitted actions leave that device action unbound. Actions are `Left`, `Right`, `Up`, `Down`, `Jump`, `Run`, `Pause`, `Debug`, `Reset`, `Fullscreen`, `Scene`, `Profile`, `Primary`, `Secondary`, `Special`, `Interact`, `Grab`, `Context`, `Dash` and `Traversal`. See the shipped `content/input.json` for a complete example.
 
 Keyboard and button values use Raylib-cs 7.0.2 enum names, such as `Space` and `RightFaceDown`. Axes use a Raylib-cs axis name plus direction sign, such as `LeftX-` or `RightTrigger+`. Thresholds are optional numbers in 0.05–0.95. `stickThreshold` defaults to 0.28 on the signed stick axis. `triggerThreshold` defaults to 0.35 on the 0–1 travel range. Live tuning keys are fixed debug shortcuts. Combat bindings can be omitted in movement-only content.
 
@@ -206,7 +206,7 @@ An environment course has required `objects` (array, can be empty), and optional
 | `delay` | 0–36000, 30 | Crumble warning ticks. Zero can remove the collider on the contact tick. |
 | `regenerate` | optional 0–36000 | Only block/crumble. Omit for no timed restoration. Zero retries from the next tick. Restoration waits for clearance. |
 | `hp` | (0,10000], 1 | Block HP. Head strikes subtract 1. Attack hits use move damage. Reward blocks activate on a single eligible hit. |
-| `hits` | unique nonempty array of `head`, `melee`, `projectile`, `throw`, `signal` | Required on blocks and rewards. Head requires an upward ceiling strike. Melee checks nearest intersecting solid with line of sight and the attack registry. Terrain-enabled projectile hits the earliest solid. A rising signal applies full block HP once. |
+| `hits` | unique nonempty array of `head`, `melee`, `projectile`, `throw`, `slam`, `signal` | Required on blocks and rewards. Head requires an upward ceiling strike. Melee checks nearest intersecting solid with line of sight and the attack registry. Terrain-enabled projectile hits the earliest solid. A rising signal applies full block HP once. |
 | `spentSolid` | boolean, true | Spent reward keeps collision |
 | `rewardHp`, `rewardAmmo`, `rewardScore` | number 0–10000, integer 0–9999, integer 0–100000, defaults 0 | Block dispenses one pickup. Player overlap collects if HP/ammo benefits or score is positive. |
 | `mode` | enum per kind | Switch requires `toggle` or `once`. Plate uses `momentary` (default) or `latched`. Trap uses periodic `momentary` or `signal`. Other kinds use default `momentary`. |
@@ -280,6 +280,109 @@ Bind a device input to `Context` for a shared button. One edge checks for an exi
 
 Grab releases horizontally with facing by default. Up gives upward aim; Up or Down with Left/Right gives diagonal aim. Down alone plus Grab drops safely. Down + Run + Grab throws straight down. Downward throws use an adjacent clear launch point when space allows. A throw uses the original motor, lifetime and a new hit registry. The releasing player is excluded from its attacks. On release, the prop or creature and the releasing motor also ignore each other's body collision. This includes the one-way rider-clearance surface normally provided by the player. Separation ends after both motors have moved and their colliders have a gap on an axis that is no longer closing. Throw velocity uses the carrier velocity at release, before that tick's movement input. Terrain, other props, and eligible enemy hurtboxes participate from the first throw tick. Deliberate drops retain ordinary body clearance throughout. Sweeps compare the full collider against solid terrain, descending one-way tops and eligible hurtboxes. Terrain wins ties; equal-time colliders and actors sort by ordinal ID. Props themselves carry independent trackable lifetimes. Standard projectile terrain tests see solid props. Damage applies through the existing combat health and score rules. A block opts into physical hits with `"hits":["throw"]`; prop impacts respect its team filter. Held objects cannot receive damage. While down/jump passes through an eligible creature, a hostile side overlap can still cause contact damage.
 
-Plates add `acceptProps` (boolean, false) and `minMass` (0–10000, default 0; requires `acceptProps`). A prop must opt in, match the plate's `teams`, meet mass, and overlap at the end of the tick. M3A OR aggregation and prior-tick consumers apply. Props use the existing transport and hazard machinery. A prop-only hazard can run in an environment without combat as long as its team filter excludes the movement player and there are no combat rewards or attack blocks. Transport pushes a stack as a transaction and stops if the sweep is blocked. There is no side-by-side chain push. Slopes retain the center-foot top surface convention; carry clearance on slopes uses a conservative center check.
+Plates add `acceptProps` (boolean, false) and `minMass` (0–10000, default 0; requires `acceptProps`). A prop must opt in, match the plate's `teams`, meet mass, and overlap at the end of the tick. M3A OR aggregation and prior-tick consumers apply. Props use the existing transport and hazard machinery. A prop-only hazard can run in an environment without combat as long as its team filter excludes the movement player and there are no combat rewards or melee, projectile or throw block hits. Transport pushes a stack as a transaction and stops if the sweep is blocked. There is no side-by-side chain push. Slopes retain the center-foot top surface convention; carry clearance on slopes uses a conservative center check.
 
 F3 retains the physical scene's player profile, grip/ownership, positions, and timers in memory. F4 releases safely when the new collider fits and otherwise rejects the switch. F2 starts a new run. Prop recovery is independent of enemy defeat and pickup/block reward provenance. No carried-entity transfer between scenes is currently supported; named scene transfer is deferred to M4.
+
+## Milestone 3C.1 traversal
+
+The optional `traversal` rules object accepts `available` (game-only boolean, default false), `enabled` (game or scene boolean, default false), `showHud` (game or scene boolean, default true), and `player` and `enemies` role patches. The global HUD rule also applies. Capability patches resolve engine → game role → scene role → actor catalog entry `traversal` → profile `traversal` → placement `traversal`. The controlled actor placement patch is `traversalPlayer` on the scene patch. Profile `traversalOnly` defaults to false and restricts selection to active traversal scenes when true. Explicit false and zero override inherited fields. Authored numeric fields are validated before merging. Enablement requires game availability. For example:
+
+```json
+{
+  "rules": { "traversal": { "enabled": true, "player": { "airJumps": 1 } } },
+  "traversalCourse": "regions.json",
+  "traversalPlayer": { "airJumpSpeed": 720 }
+}
+```
+
+`traversalCourse` is an optional path relative to its scene patch. Its JSON root is an array of region objects. Each takes a unique scene-local `id`, `kind` of `ladder`, `rope`, `vine`, or `water`, and an `area` rectangle. The rectangle must fit the scene and be at least 4×4. Eligible overlaps prefer the greatest integer `priority` (−1000–1000, default 0), then ordinal ID. Climb regions accept `align` and `automatic` (default false), `topEntry` and `bottomEntry` (default true). Alignment moves toward center through ordinary collision. Water accepts `currentX` and `currentY` (finite speeds −1200–1200, default 0). Climb regions require zero current. Water requires the default values for climbing fields. The engine `Shape.Traversable` flag controls eligibility on code-built static solid rectangles (default true). Moving solids, props, one-way sides and slopes are excluded from wall and ledge ability checks.
+
+### Capability patch keys
+
+Speeds are world units/s, acceleration and decay are world units/s², heights and reach are world units, and timers are integer 60 Hz ticks. The table lists inclusive ranges. Each key is optional.
+
+| Key | Type and range | Default | Meaning |
+| --- | --- | --- | --- |
+| `airJumps` | integer 0–8 | 0 | Extra jump edges per support cycle. |
+| `airJumpSpeed` | number 1–2400 | 680 | Upward impulse. |
+| `airJumpVariable` | boolean | false | Use ordinary held rise and release cut. |
+| `refillOnBounce` | boolean | false | Restore budgets on stomp or spring. Otherwise the remaining budget is retained. |
+| `refillInRegion` | boolean | false | Recharge once across climb or water entry before next dry support. |
+| `refillOnWall` | boolean | false | Recharge on transition to a wall facing a different direction. |
+| `groundDash` | boolean | false | Enable a grounded dash. |
+| `airDashes` | integer 0–8 | 0 | Dash edges per support cycle. |
+| `eightWayDash` | boolean | false | Allow directional diagonals and vertical dash. |
+| `dashSteer` | boolean | false | Update aim within duration from nonzero input. |
+| `dashSpeed` | number 1–2400 | 1300 | Dash speed and initial slide speed. |
+| `dashGravity` | number 0–2 | 0 | Gravity scale during dash. |
+| `dashTicks` | integer 1–180 | 12 | Dash duration. |
+| `dashCooldown` | integer 0–600 | 24 | Minimum interval between dash starts. |
+| `crouchHeight` | number 0–512 | 0 | Movement height at fixed feet. Zero disables stance. |
+| `crouchHurtHeight` | number 0–512 | 0 | Combat hurtbox height anchored at its authored bottom. Zero retains the base hurtbox. |
+| `crawlSpeed` | number 0–2400 | 140 | Crouched movement speed. |
+| `slide` | boolean | false | Enable Down + Dash grounded slide. Requires a crouch height. |
+| `slideTicks` | integer 1–180 | 24 | Maximum slide duration. |
+| `slideDecay` | number 1–24000 | 2200 | Per-second slide deceleration. |
+| `wallSlide` | boolean | false | Enable falling slide on wall contact. |
+| `wallJump` | boolean | false | Enable launch from wall contact. |
+| `wallHold` | boolean | true | Require input into the wall. |
+| `wallFall` | number 1–2400 | 130 | Maximum downward slide speed. |
+| `wallJumpX` | number 1–2400 | 440 | Away speed. |
+| `wallJumpY` | number 1–2400 | 680 | Upward speed. |
+| `wallLock` | integer 0–120 | 10 | Horizontal steering lock after jump. |
+| `wallCooldown` | integer 0–120 | 14 | Delay to reattach after wall or ledge release. |
+| `ledge` | boolean | false | Enable ledge grab and mantle. |
+| `autoLedge` | boolean | false | Allow grab in facing direction without steering input. |
+| `ledgeReach` | number 1–64 | 18 | Side gap from collider to ledge. |
+| `ledgeHeight` | number 1–192 | 64 | Maximum ledge top distance below collider top. |
+| `mantleTicks` | integer 2–120 | 18 | Time for upward then inward mantle movement. |
+| `climb` | boolean | false | Enable directional climb attach. |
+| `climbSpeed` | number 1–1200 | 260 | Climb and alignment speed. |
+| `climbAttack` | boolean | false | Allow ordinary combat from the climb state. |
+| `climbCarry` | boolean | false | Permit an attachment during climb. |
+| `swim` | boolean | false | Enable directional swimming and surface breach. |
+| `swimAttack` | boolean | false | Allow ordinary combat in water. |
+| `swimCarry` | boolean | false | Permit powered swimming with an attachment. |
+| `waterGravity` | number 0–2 | 0.28 | Gravity scale for non-swimmers. |
+| `swimSpeedX` | number 1–1200 | 320 | Horizontal swimming speed before current. Non-swimmers use half this speed. |
+| `swimSpeedY` | number 1–1200 | 280 | Vertical swimming speed before current. Also caps non-swimmer fall. |
+| `swimAcceleration` | number 1–24000 | 2100 | Response to swim direction and horizontal current. |
+| `waterDrag` | number 0–60 | 4 | Velocity drag coefficient per second. |
+| `breachSpeed` | number 1–2400 | 610 | Upward jump speed near the water surface. |
+| `charge` | boolean | false | Enable grounded Down + Traversal charge. |
+| `chargeTicks` | integer 1–180 | 45 | Ticks from minimum to maximum jump charge. |
+| `chargeMin` | number 1–2400 | 500 | Uncharged release speed. |
+| `chargeMax` | number 1–2400 | 1000 | Fully charged release speed, at least chargeMin. |
+| `slam` | boolean | false | Enable airborne Down + Traversal descent. |
+| `slamSpeed` | number 1–2400 | 1500 | Downward slam speed. |
+| `slamRecovery` | integer 0–120 | 12 | Grounded recovery after a slam. |
+| `slamDamage` | number 0–1000 | 0 | Shared damage to stompable actors and blocks that accept slam. Zero permits pure movement. |
+| `glide` | boolean | false | Allow slowed descent with Traversal held. |
+| `glideGravity` | number 0–2 | 0.20 | Gravity multiplier while gliding. |
+| `glideFall` | number 1–2400 | 170 | Maximum glide fall speed. |
+| `glideControl` | number 0–2 | 1 | Horizontal acceleration scale while gliding. |
+| `hover` | boolean | false | Allow vertical stabilization with Traversal held. |
+| `hoverTicks` | integer 1–600 | 75 | Hover budget per support cycle. |
+| `flight` | boolean | false | Allow directional powered flight. |
+| `unlimitedFlight` | boolean | false | Explicit unlimited directional budget. Requires flight. |
+| `flightTicks` | integer 1–1200 | 120 | Directional flight budget per support cycle. |
+| `flightCooldown` | integer 0–600 | 30 | Cooldown after flight budget exhaustion. |
+| `flightSpeed` | number 1–2400 | 540 | Directional target speed. |
+| `flightAcceleration` | number 1–24000 | 3200 | Powered steering acceleration. |
+
+Effective `crouchHeight` must be shorter than the initial collider. `crouchHurtHeight` requires crouching and must fit within initial collider height. Attack volumes and muzzle offsets retain their combat metadata. The `slam` environment hit type is valid for solid blocks and rewards. It uses ordinary block HP, team filters, regeneration and reward provenance. Enemy slam damage uses the `slam` damage type and the stompable target filter.
+
+### Tick order and compatibility
+
+Physical Grab and Context resolve before movement, including release and inherited throw velocity. Down + Jump on one-way support wins over charge, climb and air jump. An active hang or mantle handles release or movement, then eligible regions take over ordinary movement. Slam and charge precede dash, followed by the wall steering lock, ordinary ground or coyote jump eligibility, ledge and wall actions, extra jumps and the held aerial actions. Dash gives way to a fresh Jump. Directional flight takes priority over hover. Hover takes priority over glide. Ordinary movement and combat continue in normal stance.
+
+| Mode or context | Carry and grip | Combat |
+| --- | --- | --- |
+| Ground, ordinary air and riding | Usual movement and throw apply. Grip follows its existing grounded policy. | Usual combat. |
+| Crouch, slide, charge, dash | Carry or grip blocks entry. Grabbing while in these special modes is rejected, except existing ownership may release. | Usual move restrictions. |
+| Ladder, rope, vine | Requires climbCarry for existing or new carry while climbing. | Requires climbAttack. |
+| Water | SwimCarry permits powered swim when carrying. Other carry retains ordinary movement for an enabled swimmer or reduced wading for a non-swimmer. | Requires swimAttack while swimming or wading. |
+| Wall, ledge, slam, glide, hover, flight | Carry and grip block special movement. Usual release remains independent. | Wall slide and powered aerial moves allow ordinary combat. Hang, mantle, slam and slam recovery suppress attacks. |
+
+An obstruction can leave an actor crouched after releasing Down. Mantles follow two bounded swept legs and abort if later geometry closes the path. Wall contact and region entry leave the airborne budget unchanged by default. Landing supplies a new budget. Hit-stop and inactive scenes freeze cooldowns and budgets. Pause, focus changes and scene switches discard pending charge input. Damage interrupts special movement. Death and successful profile changes construct a standing motor with fresh transient state. Rejected profile changes retain the current motor and profile. No traversal state is written to disk.
