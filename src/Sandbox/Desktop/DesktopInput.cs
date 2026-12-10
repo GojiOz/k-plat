@@ -31,6 +31,8 @@ internal sealed class DesktopInput {
         GamepadButton.RightFaceUp => "Top face",
         GamepadButton.RightFaceDown => "Bottom face",
         GamepadButton.RightFaceRight => "Right face",
+        GamepadButton.LeftThumb => "Left stick click",
+        GamepadButton.RightThumb => "Right stick click",
         GamepadButton.MiddleRight => "Start",
         GamepadButton.LeftTrigger1 => "Left bumper",
         GamepadButton.RightTrigger1 => "Right bumper",

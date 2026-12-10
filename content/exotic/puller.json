@@ -1,0 +1,16 @@
+{
+  "id": "exotic:puller",
+  "name": "Puller",
+  "actor": "sandbox:hybrid",
+  "movement": {},
+  "combatOnly": true,
+  "traversalOnly": true,
+  "exoticOnly": true,
+  "traversal": {
+    "grapplePull": true,
+    "grappleNeutralUp": true,
+    "grappleAttack": true,
+    "pullStop": 65,
+    "grappleUses": 3
+  }
+}

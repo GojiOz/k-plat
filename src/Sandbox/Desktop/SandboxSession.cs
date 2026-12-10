@@ -52,7 +52,8 @@ internal sealed class SandboxSession {
 
   public void Advance(double elapsed, Actions held, Actions taps) {
     const Actions gameplayActions = Actions.Left | Actions.Right | Actions.Up | Actions.Down | Actions.Jump | Actions.Run |
-      Actions.Primary | Actions.Secondary | Actions.Special | Actions.Interact | Actions.Grab | Actions.Context | Actions.Dash | Actions.Traversal;
+      Actions.Primary | Actions.Secondary | Actions.Special | Actions.Interact | Actions.Grab | Actions.Context | Actions.Dash | Actions.Traversal |
+      Actions.Grapple | Actions.GravityFlip;
     gameplay.Sample(held & gameplayActions, taps & gameplayActions);
     commands.Sample(held & ~gameplayActions, taps & ~gameplayActions);
     Actions pressed = commands.Consume().Pressed;
@@ -125,7 +126,7 @@ internal sealed class SandboxSession {
       }
       Scene.TickMovement(Actor, Rules.Movement, snapshot.Held, snapshot.Pressed, snapshot.Released);
       ActiveSeconds += FixedStep.Seconds;
-      respawn = Actor.Feet.Y > Scene.Definition.Bounds.Bottom;
+      respawn = Actor.Beyond(Scene.Definition.Bounds);
       Track(false);
     });
     if (respawn && Scene.Combat is null && Scene.Environment is null && Scene.Physical is null &&
@@ -250,7 +251,8 @@ internal sealed class SandboxSession {
   }
 
   private void Track(bool snap) {
-    Camera.Update(Scene.Definition.Bounds, Actor.Feet - new Vector2(0, 64),
+    Vector2 target = Actor.Locomotion?.Exotic.BlocksPhysical == true ? Actor.Center : Actor.Feet - new Vector2(0, 64);
+    Camera.Update(Scene.Definition.Bounds, target,
       snap ? 0 : Actor.Velocity.X, CameraSettings, snap);
   }
 }

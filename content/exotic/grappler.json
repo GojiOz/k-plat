@@ -1,0 +1,17 @@
+{
+  "id": "exotic:grappler",
+  "name": "Grappler",
+  "actor": "sandbox:hybrid",
+  "movement": {},
+  "combatOnly": true,
+  "traversalOnly": true,
+  "exoticOnly": true,
+  "traversal": {
+    "grappleSwing": true,
+    "grappleNeutralUp": true,
+    "grappleAttack": true,
+    "grappleRange": 900,
+    "ropeMax": 900,
+    "grappleUses": 3
+  }
+}

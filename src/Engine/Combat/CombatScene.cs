@@ -35,8 +35,19 @@ public sealed class CombatScene {
     Lives = rules.Lives;
     Player = new(scene, player, player.Feet);
     Spawns = Array.AsReadOnly(spawns.OrderBy(s => s.Id, StringComparer.Ordinal)
-      .Select(s => new SpawnState(s, new(scene, s, s.Feet))).ToArray());
+      .Select(s => {
+        CombatValidation.ActorTraversal(s.Id, s.Spec, s.Traversal);
+        return new SpawnState(s, new(scene, s, s.Feet));
+      }).ToArray());
     foreach (var spawn in Spawns) scene.Physical?.AddActor(spawn.Actor!);
+  }
+
+  private static void ApplyHitstunGravity(Motor motor, Tuning tuning) {
+    int sign = motor.GravitySign;
+    float gravity = sign < 0 ? tuning.Gravity * motor.Locomotion!.Settings.InvertedGravity : tuning.Gravity;
+    motor.Velocity = motor.Velocity with {
+      Y = sign * Math.Min(tuning.FallSpeed, sign * motor.Velocity.Y + gravity * Dt)
+    };
   }
 
   private static bool CanTarget(string owner, string team, string targets, CombatActor actor) =>
@@ -109,9 +120,8 @@ public sealed class CombatScene {
     if (actor.Aggro && distance <= spec.Range && Player.Alive)
       Start(actor, actor.Boss?.Attack ?? spec.Attack, actor.Direction, Actions.None);
     if (actor.Hitstun > 0) {
-      if (behavior != "airborne") actor.Motor.Velocity = actor.Motor.Velocity with {
-        Y = Math.Min(actor.Spawn.Movement.FallSpeed, actor.Motor.Velocity.Y + actor.Spawn.Movement.Gravity * Dt)
-      };
+      actor.Motor.Locomotion?.Exotic.Advance(actor.Motor);
+      if (behavior != "airborne") ApplyHitstunGravity(actor.Motor, actor.Spawn.Movement);
       scene.Move(actor.Motor, Dt);
       return;
     }
@@ -139,7 +149,9 @@ public sealed class CombatScene {
   private bool GroundAhead(CombatActor actor) {
     float x = actor.Motor.Feet.X + actor.Direction * (actor.Motor.Size.X / 2 + 12);
     return scene.Geometry.Any(s => x >= s.Bounds.X && x <= s.Bounds.Right &&
-      Math.Abs(s.Floor(x) - actor.Motor.Feet.Y) <= 18);
+      (actor.Motor.GravitySign < 0 ? s.Surface == Surface.Solid &&
+        Math.Abs(s.Bounds.Bottom - actor.Motor.Collider.Y) <= 18 :
+        Math.Abs(s.Floor(x) - actor.Motor.Feet.Y) <= 18));
   }
 
   private void MoveAttack(CombatActor actor, CombatActor[] actors) {
@@ -154,10 +166,10 @@ public sealed class CombatScene {
               DamageMove(target, attack.Spec, attack.Facing)) attack.Hits.Add(target.Spawn.Id);
       } else if (attack.Age == attack.Spec.Startup && attack.Spec.Projectile is string id) {
         ProjectileSpec spec = catalog.Projectiles[id];
-        Vector2 mount = actor.Motor.Feet + new Vector2(actor.Spec.MuzzleX * attack.Facing, actor.Spec.MuzzleY);
+        Vector2 mount = actor.Motor.LocalPoint(new(actor.Spec.MuzzleX * attack.Facing, actor.Spec.MuzzleY));
         Vector2 origin = mount;
         if (spec.Terrain) {
-          Vector2 center = new(actor.Motor.Feet.X, actor.Motor.Feet.Y - actor.Motor.Size.Y / 2);
+          Vector2 center = actor.Motor.Center;
           var muzzle = WallHit(center, mount - center, spec.Radius, false);
           if (muzzle.Shape is Shape obstruction) {
             if (scene.Environment is { } environment) {
@@ -203,9 +215,9 @@ public sealed class CombatScene {
   private void PlayerInput(Tuning tuning, Actions held, Actions pressed, Actions released) {
     CombatActor actor = Player;
     if (actor.Hitstun > 0) {
-      actor.Motor.Velocity = actor.Motor.Velocity with {
-        Y = Math.Min(tuning.FallSpeed, actor.Motor.Velocity.Y + tuning.Gravity * Dt)
-      };
+      var motor = actor.Motor;
+      motor.Locomotion?.Exotic.Advance(motor);
+      ApplyHitstunGravity(motor, tuning);
       scene.Move(actor.Motor, Dt);
       if (actor.Motor.IsCrouched && scene.CanStand(actor.Motor)) actor.Motor.StanceHeight = 0;
       actor.Charge = 0;
@@ -305,7 +317,8 @@ public sealed class CombatScene {
       float end = current.Bottom - after.Y;
       bool slam = Player.Motor.Locomotion?.SlamStep == true;
       float power = slam ? Player.Motor.Locomotion!.Settings.SlamDamage : Player.Spec.Stomp;
-      if (power > 0 && enemy.Spec.Stompable && current.Bottom > previous.Bottom &&
+      if (Player.Motor.GravitySign > 0 && Player.Motor.Locomotion?.Exotic.Face is null &&
+          power > 0 && enemy.Spec.Stompable && current.Bottom > previous.Bottom &&
           start <= 0 && end >= 0 && end > start) {
         float t = -start / (end - start);
         float playerX = previous.X + t * (current.X - previous.X);
@@ -460,11 +473,11 @@ public sealed class CombatScene {
     bool Rides(CombatActor actor) => physical?.Target(actor.Motor)?.Settings.Values is { Rideable: true, Top: "ride" };
     bool Alive(Motor motor) => physical?.Excluded(motor) != true &&
       (physical?.Target(motor)?.Prop is not null || actors.Any(a => a.Motor == motor && a.Alive &&
-        motor.Feet.Y <= scene.Definition.Bounds.Bottom));
+        !motor.Beyond(scene.Definition.Bounds)));
     foreach (CombatActor actor in enemies)
       if (Active(actor) && actor.Boss is { } phase) actor.PhaseAge = (actor.PhaseAge + 1) % phase.Period;
     foreach (SpawnState spawn in Spawns) {
-      if (spawn.Actor is not { } actor || actor.Alive && actor.Motor.Feet.Y <= scene.Definition.Bounds.Bottom) continue;
+      if (spawn.Actor is not { } actor || actor.Alive && !actor.Motor.Beyond(scene.Definition.Bounds)) continue;
       physical?.RemoveActor(actor);
       spawn.Actor = null;
       spawn.Remaining = spawn.Definition.Policy.Delay;
@@ -475,7 +488,7 @@ public sealed class CombatScene {
       }
     }
 
-    if (!Player.Alive || Player.Motor.Feet.Y > scene.Definition.Bounds.Bottom) Die();
+    if (!Player.Alive || Player.Motor.Beyond(scene.Definition.Bounds)) Die();
     else UpdateTriggers();
     Box view = updateView();
     if (!GameOver) Renew(view);

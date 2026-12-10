@@ -25,5 +25,6 @@ public sealed class SceneDefinition {
     Traversal = traversal;
     environment?.ValidateGeometry(Geometry);
     physical?.ValidateGeometry(this);
+    traversal?.ValidateGeometry(this);
   }
 }

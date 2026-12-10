@@ -5,11 +5,14 @@ public sealed class TraversalDefinition {
   public bool Enabled { get; }
   public bool ShowHud { get; }
   public IReadOnlyList<TraversalRegion> Regions { get; }
+  public IReadOnlyList<GrapplePoint> GrapplePoints { get; }
+  public IReadOnlyList<GravityZone> GravityZones { get; }
   private readonly TraversalRules? game;
   private readonly TraversalRules? scene;
 
   public TraversalDefinition(TraversalRules? game, TraversalRules? scene,
-    IEnumerable<TraversalRegion> regions, Box bounds) {
+    IEnumerable<TraversalRegion> regions, Box bounds, IEnumerable<GrapplePoint>? points = null,
+    IEnumerable<GravityZone>? gravityZones = null) {
     this.game = game;
     this.scene = scene;
     Available = game?.Available == true;
@@ -36,6 +39,46 @@ public sealed class TraversalDefinition {
         throw new InvalidDataException($"Invalid traversal region '{region.Id}'.");
     }
     Regions = Array.AsReadOnly(ordered);
+    GrapplePoints = Array.AsReadOnly((points ?? []).OrderBy(p => p.Id, StringComparer.Ordinal).ToArray());
+    GravityZones = Array.AsReadOnly((gravityZones ?? []).OrderByDescending(z => z.Priority)
+      .ThenBy(z => z.Id, StringComparer.Ordinal).ToArray());
+    foreach (var point in GrapplePoints) {
+      CombatValidation.Id(point.Id);
+      if (point.Tag is string tag) CombatValidation.Id(tag);
+      if (!Available || !ids.Add(point.Id) || !float.IsFinite(point.X) || !float.IsFinite(point.Y) ||
+          point.Mode is not (null or "pull" or "swing") || point.Platform is null && !Inside(point.Position))
+        throw new InvalidDataException($"Invalid grapple point '{point.Id}'.");
+    }
+    foreach (var zone in GravityZones) {
+      CombatValidation.Id(zone.Id);
+      if (!Available || !ids.Add(zone.Id) || zone.Priority is < -1000 or > 1000 ||
+          zone.Area.Width < 4 || zone.Area.Height < 4 || !Inside(new(zone.Area.X, zone.Area.Y)) ||
+          !Inside(new(zone.Area.Right, zone.Area.Bottom)))
+        throw new InvalidDataException($"Invalid gravity zone '{zone.Id}'.");
+    }
+
+    bool Inside(System.Numerics.Vector2 p) =>
+      p.X >= bounds.X && p.X <= bounds.Right && p.Y >= bounds.Y && p.Y <= bounds.Bottom;
+  }
+
+  internal void ValidateGeometry(SceneDefinition scene) {
+    foreach (var point in GrapplePoints) {
+      if (point.Platform is null) {
+        if (scene.Geometry.Any(s => s.Surface == Surface.Solid &&
+            point.X > s.Bounds.X && point.X < s.Bounds.Right && point.Y > s.Bounds.Y && point.Y < s.Bounds.Bottom))
+          throw new InvalidDataException($"Grapple point '{point.Id}' is inside solid terrain.");
+        continue;
+      }
+      var platform = scene.Environment?.Objects.FirstOrDefault(o => o.Placement.Id == point.Platform);
+      if (platform?.Spec.Kind != "platform" || platform.Placement.Path is not { } path ||
+          point.X < -128 || point.X > platform.Placement.Area.Width + 128 ||
+          point.Y < -128 || point.Y > platform.Placement.Area.Height + 128 ||
+          platform.Spec.Surface == "solid" && point.X > 0 && point.X < platform.Placement.Area.Width &&
+            point.Y > 0 && point.Y < platform.Placement.Area.Height ||
+          path.Any(p => p.X + point.X < scene.Bounds.X || p.X + point.X > scene.Bounds.Right ||
+            p.Y + point.Y < scene.Bounds.Y || p.Y + point.Y > scene.Bounds.Bottom))
+        throw new InvalidDataException($"Invalid platform attachment for grapple point '{point.Id}'.");
+    }
   }
 
   public TraversalSettings? Resolve(bool player, TraversalPatch? actor = null,

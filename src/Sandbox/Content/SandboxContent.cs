@@ -11,6 +11,7 @@ internal sealed class SandboxContent {
   public string ArtPath { get; }
   public CombatCatalog? Catalog { get; }
   public Dictionary<string, CombatSprite>? CombatSprites { get; }
+  public bool HasExoticArt { get; }
   public string[] EnvironmentArt { get; }
   public string[] PhysicalArt { get; }
   public IReadOnlyDictionary<string, SceneDefinition> Definitions { get; }
@@ -99,12 +100,16 @@ internal sealed class SandboxContent {
         combatRules.Enabled, patch.PhysicalPlayer);
       var regions = patch.TraversalCourse is string traversalPath
         ? ContentJson.Read<TraversalRegion[]>(Resolve(scenePath, traversalPath)) : [];
-      var traversal = new TraversalDefinition(Rules.Traversal, patch.Rules?.Traversal, regions, layout.Bounds);
+      var exotic = patch.ExoticCourse is string exoticPath
+        ? ContentJson.Read<ExoticCourseData>(Resolve(scenePath, exoticPath)) : null;
+      var traversal = new TraversalDefinition(Rules.Traversal, patch.Rules?.Traversal, regions, layout.Bounds,
+        exotic?.Points, exotic?.Zones);
       traversal.Resolve(false);
       traversal.Resolve(true, placement: patch.TraversalPlayer);
+      HasExoticArt |= traversal.Enabled && (traversal.GrapplePoints.Count > 0 || traversal.GravityZones.Count > 0);
       foreach (var profile in Profiles.Where(p => p.Actor is null))
-        traversal.Resolve(true, profile: profile.Traversal, placement: patch.TraversalPlayer,
-          height: 104);
+        HasExoticArt |= traversal.Resolve(true, profile: profile.Traversal, placement: patch.TraversalPlayer,
+          height: 104)?.UsesExoticTraversal == true;
       SceneDefinition definition = new(layout.Id, layout.Bounds, layout.Geometry, layout.Entry, layout.Combat, environment, physical, traversal);
       var probe = new SceneInstance(definition);
       definitions.Add(id, definition);
@@ -126,13 +131,18 @@ internal sealed class SandboxContent {
         CombatValidation.Require(actor.Phases is null || actor.Team != "player", $"{placement.Id}: boss must oppose player.");
         CombatValidation.Require(probe.Safe(new(placement.X, placement.Y), new(actor.Width, actor.Height)),
           $"{placement.Id}: unsafe initial actor placement.");
+        var actorTraversal = traversal.Resolve(false, actor.Traversal, placement: placement.Traversal, height: actor.Height);
+        CombatValidation.ActorTraversal(placement.Id, actor, actorTraversal);
         return new CombatSpawn(placement.Id, new(placement.X, placement.Y), actor, policy,
           RuleResolver.Resolve(Rules, patch.Rules ?? new(), actor.Movement ?? new(), placement.Movement ?? new()).Movement,
           physical.Actor(false, actor.Physical, placement.Physical),
-          traversal.Resolve(false, actor.Traversal, placement: placement.Traversal, height: actor.Height));
+          actorTraversal);
       }).ToArray());
+      HasExoticArt |= enemies[id].Any(e => e.Traversal?.UsesExoticTraversal == true);
       foreach (Profile profile in Profiles.Where(p => p.Actor is not null)) {
         CombatSpawn player = Player(id, profile);
+        HasExoticArt |= player.Traversal?.UsesExoticTraversal == true &&
+          (!profile.ExoticOnly || patch.ExoticCourse is not null);
         System.Numerics.Vector2 size = new(player.Spec.Width, player.Spec.Height);
         ValidateRespawn(probe, definition.Entry, size, id);
         foreach (CheckpointSpec point in course.Checkpoints ?? [])
@@ -148,6 +158,14 @@ internal sealed class SandboxContent {
         sprite.Scale is >= 0.1f and <= 8, "Invalid traversal pose frame, anchor or scale.");
       EnvironmentArtwork.Validate(ArtPath, ["traversal-poses"], sprite.Width * 6, sprite.Height);
       EnvironmentArtwork.Validate(ArtPath, ["traversal-regions"]);
+    }
+    if (HasExoticArt) {
+      var pose = ContentJson.Read<SpriteSpec>(Path.Combine(ArtPath, "exotic-sprite.json"));
+      CombatValidation.Require(pose.Width is >= 1 and <= 1024 && pose.Height is >= 1 and <= 1024 &&
+        pose.FootX >= 0 && pose.FootX <= pose.Width && pose.FootY >= 0 && pose.FootY <= pose.Height &&
+        pose.Scale is >= 0.1f and <= 8, "Invalid exotic pose frame, anchor or scale.");
+      EnvironmentArtwork.Validate(ArtPath, ["exotic-poses"], pose.Width * 4, pose.Height);
+      EnvironmentArtwork.Validate(ArtPath, ["exotic-markers"]);
     }
     foreach (var (id, definition) in Definitions)
       CombatValidation.Require(Profiles.Any(p => Eligible(id, p)),
@@ -172,6 +190,7 @@ internal sealed class SandboxContent {
 
   public bool Eligible(string scene, Profile profile) =>
     (Definitions[scene].Traversal?.Enabled == true || !profile.TraversalOnly) &&
+    (!profile.ExoticOnly || Scenes[scene].ExoticCourse is not null && Definitions[scene].Traversal?.Enabled == true) &&
     (CombatRules[scene].Enabled ? profile.Actor is not null : !profile.CombatOnly);
 
   public CombatSpawn Player(string scene, Profile profile) {

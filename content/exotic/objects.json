@@ -1,0 +1,76 @@
+{
+  "objects": [
+    {
+      "id": "moving-anchor",
+      "object": "shuttle",
+      "area": {
+        "x": 1890,
+        "y": 416,
+        "width": 144,
+        "height": 36
+      },
+      "path": [
+        {
+          "x": 1890,
+          "y": 416
+        },
+        {
+          "x": 2220,
+          "y": 416
+        }
+      ]
+    },
+    {
+      "id": "rope-toggle",
+      "object": "toggle",
+      "area": {
+        "x": 2490,
+        "y": 897,
+        "width": 70,
+        "height": 63
+      },
+      "signal": "rope"
+    },
+    {
+      "id": "rope-gate",
+      "object": "door",
+      "area": {
+        "x": 2780,
+        "y": 590,
+        "width": 22,
+        "height": 237
+      },
+      "signal": "rope"
+    },
+    {
+      "id": "moving-ceiling",
+      "object": "shuttle",
+      "area": {
+        "x": 4750,
+        "y": 502,
+        "width": 200,
+        "height": 36
+      },
+      "path": [
+        {
+          "x": 4750,
+          "y": 502
+        },
+        {
+          "x": 5130,
+          "y": 566
+        }
+      ]
+    },
+    {
+      "id": "lab-spikes",
+      "object": "spike",
+      "area": {
+        "x": 7950,
+        "y": 932,
+        "width": 82,
+        "height": 28
+      }
+    }
+  ]
+}

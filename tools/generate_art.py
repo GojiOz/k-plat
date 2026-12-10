@@ -292,6 +292,48 @@ def traversal():
     save(slab, "environment-slam.png")
 
 
+
+def exotic():
+    ink = "#182d3a"
+    cyan = "#73e9dc"
+    orange = "#ffb764"
+    poses = Image.new("RGBA", (384, 128))
+    for index, (hand, knee, boot) in enumerate([
+        ((72, 6), (50, 90), (36, 109)),
+        ((58, 8), (39, 91), (20, 108)),
+        ((76, 58), (61, 91), (60, 123)),
+        ((73, 49), (63, 94), (71, 121)),
+    ]):
+        frame = Image.new("RGBA", (96, 128))
+        draw = ImageDraw.Draw(frame)
+        draw.line([(44, 67), (36, 96), (46, 121)], ink, 16)
+        draw.line([(49, 69), knee, boot], "#477287", 13)
+        draw.line([boot, (boot[0] + 10, boot[1])], ink, 12)
+        draw.rounded_rectangle((29, 42, 65, 82), 8, "#ce6245", ink, 3)
+        draw.polygon([(35, 51), (60, 48), (54, 63), (38, 65)], orange)
+        draw.line([(55, 52), hand], ink, 10)
+        draw.ellipse((hand[0] - 5, hand[1] - 5, hand[0] + 5, hand[1] + 5), cyan)
+        draw.rounded_rectangle((31, 17, 68, 45), 11, ink)
+        draw.polygon([(48, 23), (70, 24), (67, 34), (48, 34)], cyan)
+        poses.paste(frame, (96 * index, 0))
+    save(poses, "exotic-poses.png")
+
+    markers = Image.new("RGBA", (128, 32))
+    draw = ImageDraw.Draw(markers)
+    for index, color in enumerate([cyan, orange]):
+        x = 32 * index
+        draw.polygon([(x + 16, 1), (x + 30, 16), (x + 16, 30), (x + 1, 16)], ink)
+        draw.polygon([(x + 16, 5), (x + 26, 16), (x + 16, 26), (x + 5, 16)], color)
+        draw.ellipse((x + 12, 12, x + 20, 20), ink)
+    for index, sign in [(2, -1), (3, 1)]:
+        x = 32 * index
+        draw.rounded_rectangle((x + 1, 1, x + 30, 30), 5, ink, cyan, 2)
+        draw.polygon([(x + 16, 15 + sign * 11), (x + 7, 15), (x + 12, 15),
+                      (x + 12, 15 - sign * 9), (x + 20, 15 - sign * 9),
+                      (x + 20, 15), (x + 25, 15)], cyan)
+    save(markers, "exotic-markers.png")
+
+
 def save(image, filename):
     path = ROOT / filename
     try:
@@ -312,3 +354,4 @@ if __name__ == "__main__":
     environment()
     physical()
     traversal()
+    exotic()

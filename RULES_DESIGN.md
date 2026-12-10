@@ -40,3 +40,7 @@ The optional environment rules distinguish game-only availability from scene act
 ## Milestone 3C.1 subset
 
 Traversal availability is game-only. Default activation and traversal HUD visibility can vary by scene. Typed role and capability patches apply in game, scene, archetype, profile and placement order. A profile can override its actor archetype, and the controlled actor's scene placement can override the profile. The resolved settings remain independent of live motor budgets. [CONTENT_REFERENCE.md](CONTENT_REFERENCE.md) defines the supported fields.
+
+## Milestone 3C.2 subset
+
+Grapple, gravity inversion and surface crawl extend the existing typed traversal role patches and availability gate. Scene placements supply immutable grapple points and gravity zones. Actor-scoped cooldowns and budgets live on the motor. Active gravity, surface orientation and local offsets are independent of world placement coordinates. The [content reference](CONTENT_REFERENCE.md) lists applicability, recharge rules and precedence.

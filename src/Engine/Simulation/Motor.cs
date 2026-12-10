@@ -12,6 +12,10 @@ public sealed class Motor(Vector2 entry, Vector2 size, TraversalSettings? traver
   internal bool CanUseGroundJump => Grounded || CoyoteRemaining > 0;
   public Box Collider => new(Feet.X - Size.X / 2, Feet.Y - Height, Size.X, Height);
   private float Height => IsCrouched ? StanceHeight : Size.Y;
+  public Vector2 Center => new(Feet.X, Feet.Y - Height / 2);
+  public int GravitySign => Locomotion?.Exotic.GravitySign ?? 1;
+  public Vector2 SupportNormal => Locomotion?.Exotic.Face is not null ? Locomotion.Exotic.Normal :
+    Support is null ? Vector2.Zero : GravitySign < 0 ? Vector2.UnitY : Support.Normal;
   public Shape? Support { get; internal set; }
   public Shape? IgnoredPlatform { get; internal set; }
   public bool Grounded => Support is not null;
@@ -29,6 +33,14 @@ public sealed class Motor(Vector2 entry, Vector2 size, TraversalSettings? traver
 
   private static float Approach(float current, float target, float step) =>
     current + Math.Clamp(target - current, -step, step);
+
+  public bool Beyond(Box bounds) => Feet.Y > bounds.Bottom || GravitySign < 0 && Feet.Y < bounds.Y;
+
+  internal void ChangeGravity(Vector2 velocity) {
+    lostSupport = false;
+    IgnoredPlatform = null;
+    SpecialImpulse(velocity);
+  }
 
   internal void ClearJumpBuffer() => BufferRemaining = 0;
 
@@ -59,10 +71,21 @@ public sealed class Motor(Vector2 entry, Vector2 size, TraversalSettings? traver
     Support = null;
   }
 
+  public Vector2 LocalPoint(Vector2 offset) {
+    var normal = Locomotion?.Exotic.Normal ?? Vector2.Zero;
+    if (normal.X != 0) {
+      Vector2 anchor = Center - normal * (Size.X / 2);
+      return anchor + new Vector2(-normal.X * offset.Y, offset.X);
+    }
+    return (GravitySign < 0 || normal.Y > 0)
+      ? new(Feet.X + offset.X, Collider.Y - offset.Y) : Feet + offset;
+  }
+
   internal void Look(int direction) => Facing = direction;
 
   public void Tick(SceneInstance scene, Tuning tuning, Actions held, Actions pressed, Actions released = Actions.None) {
     if (Locomotion is { } locomotion && scene.Definition.Traversal?.Enabled == true) {
+      locomotion.Exotic.Initialize();
       if (lostSupport && tuning.Coyote > 0) CoyoteRemaining = tuning.Coyote;
       (Belt, Traction, Wind) = scene.Environment?.SurfaceFor(this) ?? (0f, 1f, 0f);
       if (locomotion.Step(this, scene, tuning, held, ref pressed, released)) {
@@ -72,6 +95,8 @@ public sealed class Motor(Vector2 entry, Vector2 size, TraversalSettings? traver
       }
       if (IsCrouched) tuning = tuning with { WalkSpeed = locomotion.Settings.CrawlSpeed, RunSpeed = locomotion.Settings.CrawlSpeed };
     }
+    int sign = GravitySign;
+    if (sign < 0) tuning = tuning with { Gravity = tuning.Gravity * Locomotion!.Settings.InvertedGravity };
     const float dt = (float)FixedStep.Seconds;
     bool freshJump = pressed.HasFlag(Actions.Jump);
     bool jumpDown = held.HasFlag(Actions.Jump);
@@ -79,12 +104,12 @@ public sealed class Motor(Vector2 entry, Vector2 size, TraversalSettings? traver
     if (Grounded || lostSupport) CoyoteRemaining = tuning.Coyote;
     if (lostSupport && !Grounded && tuning.Coyote == 0) CoyoteRemaining = 0;
 
-    if (freshJump && held.HasFlag(Actions.Down) && Support?.Surface == Surface.OneWay) {
+    if (sign > 0 && freshJump && held.HasFlag(Actions.Down) && Support?.Surface == Surface.OneWay) {
       IgnoredPlatform = Support;
       Support = null;
       CoyoteRemaining = BufferRemaining = 0;
     } else if ((freshJump || BufferRemaining > 0) && (Grounded || CoyoteRemaining > 0)) {
-      Velocity = Velocity with { Y = -tuning.JumpSpeed };
+      Velocity = Velocity with { Y = -sign * tuning.JumpSpeed };
       holdingJump = true;
       holdRemaining = tuning.HoldTime;
       Support = null;
@@ -92,10 +117,10 @@ public sealed class Motor(Vector2 entry, Vector2 size, TraversalSettings? traver
     }
 
     if (!jumpDown && holdingJump) {
-      Velocity = Velocity with { Y = Math.Max(Velocity.Y, -tuning.ReleaseSpeed) };
+      Velocity = Velocity with { Y = sign * Math.Max(sign * Velocity.Y, -tuning.ReleaseSpeed) };
       holdingJump = false;
     }
-    float gravity = holdingJump && holdRemaining > 0 && Velocity.Y < 0 ? tuning.HoldGravity : 1;
+    float gravity = holdingJump && holdRemaining > 0 && Velocity.Y * sign < 0 ? tuning.HoldGravity : 1;
     int direction = (held.HasFlag(Actions.Right) ? 1 : 0) - (held.HasFlag(Actions.Left) ? 1 : 0);
     if (direction != 0) Facing = direction;
     float speed = held.HasFlag(Actions.Run) ? tuning.RunSpeed : tuning.WalkSpeed;
@@ -103,7 +128,7 @@ public sealed class Motor(Vector2 entry, Vector2 size, TraversalSettings? traver
     (Belt, Traction, Wind) = scene.Environment?.SurfaceFor(this) ?? (0f, 1f, 0f);
     rate *= Grounded ? Traction : tuning.AirControl;
     Velocity = new(Math.Clamp(Approach(Velocity.X, direction * speed, rate * dt) + Wind * dt, -2400, 2400),
-      Math.Min(tuning.FallSpeed, Velocity.Y + tuning.Gravity * gravity * dt));
+      sign * Math.Min(tuning.FallSpeed, sign * Velocity.Y + tuning.Gravity * gravity * dt));
     bool wasGrounded = Grounded || lostSupport;
     lostSupport = false;
     scene.Move(this, dt, Belt);

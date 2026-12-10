@@ -386,3 +386,68 @@ Physical Grab and Context resolve before movement, including release and inherit
 | Wall, ledge, slam, glide, hover, flight | Carry and grip block special movement. Usual release remains independent. | Wall slide and powered aerial moves allow ordinary combat. Hang, mantle, slam and slam recovery suppress attacks. |
 
 An obstruction can leave an actor crouched after releasing Down. Mantles follow two bounded swept legs and abort if later geometry closes the path. Wall contact and region entry leave the airborne budget unchanged by default. Landing supplies a new budget. Hit-stop and inactive scenes freeze cooldowns and budgets. Pause, focus changes and scene switches discard pending charge input. Damage interrupts special movement. Death and successful profile changes construct a standing motor with fresh transient state. Rejected profile changes retain the current motor and profile. No traversal state is written to disk.
+
+## Milestone 3C.2 exotic traversal
+
+Exotic capabilities use the same `traversal` gate, HUD rules and typed precedence as conventional capabilities. Each flag defaults to false except where indicated. A profile can use `exoticOnly: true` to appear only in enabled traversal scenes with an `exoticCourse`. `Grapple` and `GravityFlip` are remappable input actions. Surface crawl uses `Traversal`.
+
+The scene patch can specify `"exoticCourse":"placements.json"`, relative to its file. The JSON object accepts optional `points` and `zones` arrays, empty by default. IDs are unique across traversal regions, points and zones.
+
+| Object | Required fields | Optional fields |
+| --- | --- | --- |
+| Grapple point | `id` (ID), `x`, `y` (finite coordinates) | `platform` (environment platform placement ID), `mode` (`pull` or `swing`, either when omitted), `enabled` (boolean, true), `tag` (ID, unrestricted when omitted) |
+| Gravity zone | `id` (ID), `area` (world box at least 4×4 fully inside scene), `up` (boolean) | `priority` (integer −1000–1000, 0), `returnOnExit` (boolean, true) |
+
+An unparented point uses world X/Y and must be in bounds and outside solid interiors. A parented point uses X/Y offsets from the platform's top left. It must remain inside scene bounds at every waypoint, no farther than 128 units outside the platform box and outside a solid platform's interior. The point is unavailable while its platform has no live collider. World line-of-sight tests solid static and dynamic geometry and props, including gates. One-way and slope tops affect body movement, while the rope line passes through them. The closest aim angle wins, then shortest distance, then ordinal ID. Neutral aim is horizontal facing by default. A matching authored tag is required for tagged points. Disabled, out-of-cone, out-of-range and blocked points spend no uses.
+
+Coordinates stay X right and Y down. `Feet` stays at the bottom center of the AABB. Inverted support comes from the top edge of the AABB touching a solid underside. Crawl records a static face and exposes its outward world normal. World aim and left/right facing are unchanged. Jump and the rising/falling speed rules are relative to active gravity. Inverted combat offsets mirror Y about a new local origin at the top center. When crawling on a side, the local origin is on that side at mid-height, local X points down, and negative local Y points away from the wall. Ceiling crawl uses the same offset transform as inversion. Crawl hurtboxes use the fixed body AABB. Camera tracks the body center in exotic modes and uses the ordinary framing elsewhere.
+
+### Grapple settings
+
+All numbers are finite and ranges are inclusive. Lengths are world units, speeds are units/s, accelerations are units/s², and tick counts use active 60 Hz ticks.
+
+| Key | Type and range | Default | Behavior |
+| --- | --- | --- | --- |
+| `grapplePull`, `grappleSwing`, `grappleAttack`, `grappleNeutralUp` | boolean | false each | Enable pull, swing, combat while attached, or up aim at neutral input. |
+| `grappleRange` | number 16–2400 | 800 | Maximum target distance. Pull requires a range above its stop distance. Swing requires a range at least its minimum rope length. |
+| `grappleAimCos` | number 0–1 | 0.65 | Minimum dot product with eight-direction aim. |
+| `grappleTag` | ID or empty string | empty | Empty selects untagged points. An ID additionally allows points tagged with that ID. |
+| `grappleAttachX`, `grappleAttachY` | number −0.45–0.45 | 0 each | World-axis fractions of standing width and height, relative to collider center. |
+| `pullAcceleration`, `pullSpeed` | number 1–24000 and 1–2400 | 3600, 1050 | Acceleration toward the anchor and maximum pull speed. |
+| `pullStop`, `pullAutoRelease` | number 8–2400, boolean | 80, true | Stop distance. Auto release exits at that distance. False holds at rest in range until manual release or the anchor moves away. |
+| `ropeMin`, `ropeMax`, `ropeInitial` | number 8–2400, 8–2400, 0–2400 | 80, 800, 0 | Length range and initial length. Zero initial chooses current distance clamped to the range. A nonzero initial must fit that range. Swing targets must be within 64 units beyond the chosen initial length or default maximum. |
+| `ropeReelSpeed`, `ropePump` | number 0–1200 and 0–12000 | 200, 850 | Up/Down reel speed and horizontal tangent steering. Zero disables the respective input. |
+| `ropeGravity`, `ropeTangentCap` | number 0–4 and 1–2400 | 1, 1200 | Gravity multiplier and tangential speed cap relative to the anchor. |
+| `grappleCooldown`, `grappleTicks`, `grappleUses` | integer 0–3600, 0–3600, 0–32 | 18, 0, 0 | Full ticks blocked after detach, duration including the first attached tick, and successful attachments allowed before recharge. Zero duration or uses is unlimited. |
+| `grappleRecharge` | boolean | true | Recharge on eligible support. False retains spent uses for this motor lifetime. |
+
+A dual-mode profile uses Run + Grapple for pull and Grapple for swing. Jump or Grapple detaches with current world velocity and no extra jump impulse. Pull limits speed near the stop distance. An anchor disappears from consideration while obstructed or disabled. Swing permits slack, clamps tangential speed and removes outward radial velocity at tension relative to the anchor. The body follows the normal sweep and a second bounded correction only when needed. A correction beyond 96 units, an obstructed correction, a blocked rope or an anchor position discontinuity over 41 units detaches. There is no multi-segment wrapping.
+
+### Gravity and surface settings
+
+| Key | Type and range | Default | Behavior |
+| --- | --- | --- | --- |
+| `gravityFlip`, `gravityZones`, `gravityStartsUp` | boolean | false each | Manual reversal, zone participation and fresh motor orientation. A starting upward orientation requires manual flip or zone participation. |
+| `invertedGravity` | number 0.05–4 | 1 | Gravity scale during inversion. |
+| `flipCooldown`, `flipUses` | integer 0–3600 and 0–32 | 24, 1 | Full ticks blocked after manual change and flips per support cycle. Zero uses is unlimited. |
+| `flipVelocity` | `preserve`, `reflect`, `clear` | `preserve` | Preserve world momentum, reverse Y, or clear Y on an orientation change. |
+| `surfaceCrawl`, `crawlWalls`, `crawlCeiling`, `crawlAttack` | boolean | false, true, true, false | Enable crawling, side faces, undersides, and combat. Crawling needs at least one face type. |
+| `surfaceSpeed`, `surfaceReach`, `surfaceJump` | number 1–1200, 0–64, 1–2400 | 290, 18, 560 | Tangent speed, maximum perpendicular snap distance and jump impulse along the outward normal. |
+| `surfaceLock`, `surfaceCooldown`, `surfaceTicks`, `surfaceUses` | integer 0–120, 0–3600, 0–3600, 0–32 | 10, 18, 0, 0 | Steering lock after jump, full ticks blocked after detach, maximum cling time, and attachments per support cycle. Zero cling time or uses is unlimited. |
+
+Zones sample collider center just before input movement and choose highest priority then ordinal ID. The active zone retains eligibility for two units beyond its bounds to limit boundary jitter. Its direction wins over manual flip. Exit from a returning zone restores the pre-zone orientation. A retaining zone leaves its direction in effect. Flips clear jump support and buffers with no relocation. Crouched actors need standing clearance. Moving solid undersides support the inverted motor. Solid props block from below without supplying inverted support. World-oriented one-way and slope tops block downward crossings only, with no inverted refill. Belt, traction, support spring and crumble behavior applies to upright top support. Authored world-space overlap triggers, wind, projectiles and hazards still apply. The bottom-center point crossing the upper scene boundary while inverted invokes the existing pit/death policy. Scripted airborne enemies cannot author a starting inverted orientation or participate in gravity zones.
+
+Surface attach sweeps a short perpendicular approach to an eligible static `Traversable` solid face. The nearest clear face wins, then ordinal shape ID. No moving, one-way, slope or floor attachment. Horizontal input moves along the ceiling. Vertical input moves along a wall. Turns require perpendicular contacts on connected static faces at an inside corner. Reach an unsupported edge to release, hit ordinary floor support to land, press Traversal to detach, or press Jump to launch outward. Corner transfers do not recharge or spend another use.
+
+### Compatibility and clock
+
+| Context | Priority and compatibility |
+| --- | --- |
+| Physical Grab / Context | Resolves before movement. Existing carry/grip rejects a new exotic activation even in a gravity zone. No forced drop. An exotic attachment, surface jump lock or inversion blocks new grabs and active pushing. Inversion cannot ride creatures. |
+| Normal movement | Down + Jump retains priority over manual exotic activation on one-way support. Gravity zones and an eligible Gravity Flip precede a fresh Grapple. Grapple precedes an attempted surface attach. Conventional modes already active can reject manual exotic entry. |
+| Pull or swing | Only in ordinary gravity with free hands. Grapple or Jump releases. Conventional locomotion waits until the following tick. Attacks require `grappleAttack`. |
+| Surface crawl | Only in ordinary gravity with free hands. Traversal or Jump releases. Ordinary combat requires `crawlAttack`. Crouch, conventional wall/ledge actions and powers wait until detach. |
+| Inversion | Supports locomotion, coyote, buffering and variable regular jump from an underside. Crouch/slide, wall actions, extra jump, dash, charge/slam, swim/climb, glide/hover/flight, grapple and crawl are disabled while inverted. Ordinary attacks use world aim. Inverted stomp and slam are disabled. |
+| Moving geometry, combat and hazard | Motion and clearance use the shared solver. Blocked rope and displaced/invalid crawl contact release. Damage cancels exotic attachments and keeps world-space knockback. A hit preserves an inverted gravity assignment. |
+
+Recharge uses actual ground or ceiling support for the active gravity. A wall touch, a rope attachment and turning a corner cannot recharge. Timers stop on pause, hit-stop and while a cached scene is inactive. Suppressed input cannot fabricate a toggle or release. F3 retains motor and scene state, F2 deliberately starts fresh, and checkpoint or accepted profile change constructs a new motor with default orientation and standing clearance. Ordinary death preserves existing permanent defeat and reward provenance.

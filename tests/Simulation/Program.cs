@@ -17,7 +17,8 @@ using System.Numerics;
   .. CombatChecks.All,
   .. EnvironmentChecks.All,
   .. PhysicalChecks.All,
-  .. TraversalChecks.All
+  .. TraversalChecks.All,
+  .. ExoticChecks.All
 ];
 int failed = 0;
 foreach (var test in checks) {
