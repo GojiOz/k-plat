@@ -19,6 +19,7 @@ internal sealed class SandboxView : IDisposable {
   private readonly Texture2D ramp;
   private readonly SpriteSpec sprite;
   private readonly string[] help;
+  private readonly MapView mapView = new();
   private readonly EnvironmentView environmentView;
   private readonly CombatView? combatView;
   private readonly TraversalView? traversalView;
@@ -46,6 +47,7 @@ internal sealed class SandboxView : IDisposable {
   }
 
   public void Dispose() {
+    mapView.Dispose();
     combatView?.Dispose();
     traversalView?.Dispose();
     environmentView.Dispose();
@@ -69,15 +71,18 @@ internal sealed class SandboxView : IDisposable {
     BeginTextureMode(target);
     ClearBackground(Sky);
     BeginMode2D(camera);
-    DrawGrid(center - half, center + half);
-    foreach (Shape shape in session.Scene.Definition.Geometry) DrawShape(shape);
+    if (session.Map is { } map) mapView.Draw(map, session, false);
+    else {
+      DrawGrid(center - half, center + half);
+      foreach (Shape shape in session.Scene.Definition.Geometry) DrawShape(shape);
+    }
     var combat = session.Scene.Combat;
     traversalView?.DrawWorld(session);
     if (session.Scene.Definition.Id == "exotic")
       foreach (var sign in ExoticLayout.Signs) DrawText(sign.Text, sign.X, sign.Y, 23, Ink);
     if (session.Scene.Definition.Id == "traversal")
       foreach (var sign in TraversalLayout.Signs) DrawText(sign.Text, sign.X, sign.Y, 23, Ink);
-    if (combat is null && session.Scene.Environment is null)
+    if (session.Map is null && combat is null && session.Scene.Environment is null)
       foreach (var sign in Course.Signs) DrawText(sign.Text, sign.X, sign.Y, 23, Ink);
     if (combat is null || combat.Player.Alive && !session.Debug && combat.Player.Attack is null && combat.Player.Charge == 0)
       DrawActor(session);
@@ -92,7 +97,11 @@ internal sealed class SandboxView : IDisposable {
       environmentView.DrawPhysicalWorld(physical, session.Viewport, session.Debug);
     }
     if (combat is not null) combatView!.DrawWorld(session, combat, traversalView);
-    if (session.Debug) DrawWorldDebug(session);
+    if (session.Map is { } foreground) mapView.Draw(foreground, session, true);
+    if (session.Debug) {
+      if (session.Map is not null) MapView.DrawWorldDebug(session.Scene.Definition, session.Viewport);
+      DrawWorldDebug(session);
+    }
     EndMode2D();
     if (session.Rules.ShowHud) {
       if (combat is null) DrawHud(session);
@@ -101,6 +110,7 @@ internal sealed class SandboxView : IDisposable {
     if (session.Debug) {
       DrawDiagnostics(session);
       if (combat is not null) CombatView.DrawDebug(combat);
+      if (session.Map is { } debugMap) MapView.DrawDebug(debugMap, session);
     }
     if (combat is not null) CombatView.DrawStatus(combat);
     if (session.Scene.Environment is { } active) environmentView.DrawOverlay(active, session.Actor, session.Rules.ShowHud, session.Debug, session.Scene.Physical is not null);

@@ -1,0 +1,12 @@
+{
+  "rules": {
+    "hp": 2
+  },
+  "movement": {
+    "walkSpeed": 0,
+    "runSpeed": 0
+  },
+  "traversal": {
+    "groundDash": false
+  }
+}

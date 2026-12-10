@@ -1,6 +1,6 @@
 # K-Plat
 
-K-Plat is a native, single-player 2D platformer framework. Milestone 1 ships a playable movement and physics sandbox with a labeled course and a practice variant. Milestone 2 adds a shared combat course with numeric-HP and one-hit arcade rules. Milestone 3A adds a dynamic environment course with external object placements. Milestone 3B adds a physical interaction course with props, carrying, throws, pressure plates and creature riding. Milestone 3C.1 adds a conventional locomotion course with profile-specific traversal. Milestone 3C.2 adds an exotic traversal lab for grappling, swinging, gravity reversal and surface crawling. All courses use original placeholder art and code-built static geometry.
+K-Plat is a native, single-player 2D platformer framework. Milestone 1 ships a playable movement and physics sandbox with a labeled course and a practice variant. Milestone 2 adds a shared combat course with numeric-HP and one-hit arcade rules. Milestone 3A adds a dynamic environment course with external object placements. Milestone 3B adds a physical interaction course with props, carrying, throws, pressure plates and creature riding. Milestone 3C.1 adds a conventional locomotion course with profile-specific traversal. Milestone 3C.2 adds an exotic traversal lab for grappling, swinging, gravity reversal and surface crawling. Milestone 4A adds an editable Tiled introduction and feature gallery, with the same runtime as the eight legacy courses. All courses use original placeholder art.
 
 ## Build and run
 
@@ -19,7 +19,7 @@ dotnet publish src/Sandbox/Sandbox.csproj -c Release -r win-x64 --self-contained
 
 The publish output is `src/Sandbox/bin/Release/net10.0/win-x64/publish/`. Run `Sandbox.exe` from the published files with the .NET 10 runtime installed. The app loads `content/game.json` beside the executable and resolves its references from that file. Keep the executable and its content directory together when copying a build.
 
-The executable test harness is dependency-free beyond .NET and returns a nonzero code on failure. It covers fixed ticks, input edges and suppression, jump timing and air control, thin solids at high speeds, slopes and seams including overhead clearance, one-way surfaces, camera and typed rules, plus combat timing, charge and input cancellation, projectile collision order, stomp priority, damage, boss phases, checkpoints, lives and renewal. Environment checks cover transport, blocked motion, one-way crossing, surfaces, signals, gates, keys, rewards, regeneration, hazards and active-tick clocks. `--validate-content` checks the manifest, all scene/profile combinations, bindings, combat and environment catalogs, physical definitions and placements, and artwork headers without opening a window. Physical checks cover input arbitration, carry clearance, stack and platform transport, prop occupancy, thrown impacts, riding, and lifetime recovery. Traversal checks cover capability resolution, stance clearance, region transitions, movement budgets, slam, moving support, combat and carry. Exotic checks cover grapple selection, tension, reeling, moving anchors, obstruction, inverted support and jumps, zones, surface corners, carry refusal and shared combat. The desktop decodes textures at startup.
+The executable test harness returns a nonzero code on failure and runs headlessly without loading native raylib. It covers fixed ticks, input edges and suppression, jump timing and air control, thin solids at high speeds, slopes and seams including overhead clearance, one-way surfaces, camera and typed rules, plus combat timing, charge and input cancellation, projectile collision order, stomp priority, damage, boss phases, checkpoints, lives and renewal. Environment checks cover transport, blocked motion, one-way crossing, surfaces, signals, gates, keys, rewards, regeneration, hazards and active-tick clocks. `--validate-content` checks the manifest, all scene/profile combinations, bindings, combat and environment catalogs, physical definitions and placements, and artwork headers without opening a window. Physical checks cover input arbitration, carry clearance, stack and platform transport, prop occupancy, thrown impacts, riding, and lifetime recovery. Traversal checks cover capability resolution, stance clearance, region transitions, movement budgets, slam, moving support, combat and carry. Exotic checks cover grapple selection, tension, reeling, moving anchors, obstruction, inverted support and jumps, zones, surface corners, carry refusal and shared combat. Importer checks cover atlas and layer normalization, all orthogonal transforms, malformed data, manifest selection, and imported placements in the simulation. Content validation checks referenced map, atlas and image headers. The desktop decodes Tiled textures on first draw.
 
 ## Controls
 
@@ -45,7 +45,7 @@ The executable test harness is dependency-free beyond .NET and returns a nonzero
 | Pause / resume | Tab | Start |
 | Debug / live tuning | F1 | Unbound |
 | Fresh sandbox run / reset to current entry | F2 | Unbound |
-| Cycle course / practice / combat HP / combat arcade / environment / physical / traversal / exotic | F3 | Unbound |
+| Cycle scenes in manifest order | F3 | Unbound |
 | Cycle eligible profiles | F4 | Unbound |
 | Borderless fullscreen | F11 | Unbound |
 
@@ -76,7 +76,23 @@ Press F3 seven times from the starting course. Press F4 for **Grappler** (swing)
 - Jump toward a solid crawl face, then press Traversal within reach. Hold Up or Down on a wall and Left or Right on the ceiling. Move into a connected inside corner to turn onto the next face, then use its tangent controls. Jump pushes away from the face. Press Traversal again to release without a jump.
 - Use F1 to inspect normals, the current anchor and blocked candidate, rope slack and correction, zone and surface contact, and timers. F3 retains live ability state. F2 starts a fresh run. F4 checks standing clearance and resets ability state on success.
 
+## Tiled courses
+
+Press F3 eight times from the starting course for **Tideworks Introduction** and nine times for **Tideworks Gallery**. The introduction supports movement and drop-through practice. The gallery has combat, props, mechanisms, an elevated route and traversal profiles. Use F4 for River to climb and swim, or choose Grappler, Gravity or Exotic Lab to try the anchor and inversion stations. The rightmost goal in the gallery uses the usual course-clear status. F1 shows the map source, effective layer visibility and parallax, geometry and marker IDs, and the tile under the mouse.
+
+Open `content/tiled/k-plat.tiled-project` in Tiled to edit the supplied maps. Tiled is optional for build, play and validation. See [TILED_REFERENCE.md](TILED_REFERENCE.md) for the supported JSON subset, authoring examples and the edit/save/restart workflow.
+
 ## Manual playtests
+
+### Tiled
+
+1. Cycle through the eight legacy courses and both maps with F3. In the introduction, run both directions over the ramps, land on the one-way deck, and drop through with Down + Jump. Toggle F1 and verify the hidden collision layer still supplies support.
+2. Enter the gallery, compare the eight asymmetric tiles, and walk behind the near gantry. Follow the staircase upward with the camera tracking and the skyline scrolling at a different rate. Inspect a sample tile with the mouse and F1. Change zoom in debug and resize the window or toggle F11 to exercise letterboxing.
+3. Press L near the jar, carry it toward the target, and press L again to throw. Touch the checkpoint and confirm its ID in F1. Put the crate on the plate and watch the first gate open. After the plate gate, press E inside the toggle to open the next gate. Jump into the underside of the reward cache and collect the drop.
+4. Ride the diagonal shuttle, then use River to climb the ladder and swim through the pool. Aim at the moving anchor from the side or above using Grappler. Walk into and out of the inversion volume with Gravity, and reach the far-right goal. Try the lower route with Precise.
+5. In a working copy, edit and save a visual tile in Tiled, rebuild or update the deployed content, and restart. Offset a visual layer and confirm collision stays in place. Move the hidden collision layer as a separate edit and confirm F1 shows the new geometry. Replace an atlas with a same-size PNG and verify the new art after restart. Restore the fixture afterward.
+
+### Legacy courses
 
 1. Start in the runway. Compare walking, running, stopping and air steering with F4. Change a value in F1 and confirm the source changes to session, then restore it.
 2. Tap and hold Jump in open space. Jump under the low ceiling. At the first gap, compare a jump shortly after leaving the lip with one after the coyote window. Press Jump just before a landing to check buffering. Miss the gap to exercise pit reset.

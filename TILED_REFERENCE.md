@@ -1,0 +1,81 @@
+# Tiled authoring
+
+Open `content/tiled/k-plat.tiled-project` in Tiled, then open `maps/intro.tmj` or `maps/gallery.tmj`. These fixtures use the Tiled 1.10 JSON format with Tiled 1.11 editor metadata. The project supplies object classes and a few matching default values. Set required gameplay properties explicitly, since Tiled can omit class defaults when saving. Build and runtime read the files directly without a Tiled installation.
+
+```text
+content/
+  game.json                  Manifest, scene IDs and F3 order
+  tiled/
+    k-plat.tiled-project     Optional editor project
+    intro.json, gallery.json Scene source and rule patches
+    maps/                    Editable TMJ files
+    tilesets/                Shared editable TSJ atlas definitions
+    art/                     Original PNG atlas and layer art
+    patches/                 Optional typed placement overrides
+```
+
+## Format and coordinates
+
+Maps are finite, orthogonal, and 64×64 per cell. TMJ or equivalent JSON uses native numeric tile arrays. Select **CSV** in Tiled's tile layer format to save JSON arrays. A finite tile layer has the same dimensions as its map. Each axis is 1–16,384 cells with up to 1,000,000 cells total per layer. Map bounds run from `(0,0)` to `(width × 64,height × 64)`. World units are pixels. X increases right and Y down.
+
+The loader supports inline atlas tilesets and external TSJ or equivalent JSON. Atlas PNGs use `columns`, `tilecount`, `tilewidth`, `tileheight`, `margin`, `spacing`, `imagewidth`, `imageheight` and optional pixel `tileoffset`. Positive offsets move art right and down. Cells align to the grid's bottom edge before the offset. PNG headers must match declared dimensions and each axis must be 1–16,384 pixels.
+
+Zero GID is empty. The importer decodes unsigned GIDs, clears all four highest bits, ignores the reserved orthogonal bit 29 (`0x10000000`), and finds the largest `firstgid` at or below the decoded ID. A cell must resolve to a local index inside that atlas. For an orthogonal tile, the diagonal flag swaps axes first, then horizontal and vertical flips apply in that order. The gallery's row of eight corner symbols exercises every combination. See the [Tiled JSON map format](https://doc.mapeditor.org/en/stable/reference/json-map-format/) and [Global Tile IDs](https://doc.mapeditor.org/en/stable/reference/global-tile-ids/).
+
+Map paths resolve from the scene patch, tileset paths from the map, image paths from the map or tileset that declares them, and placement patches from the map. Use relative paths with forward slashes, including `../` for siblings inside the content root. Absolute paths, escaping the root, and symlinks on these references are rejected. Game rules and legacy sidecars retain their existing JSON schema and path rules. Editor metadata and unrelated custom properties are tolerated. Recognized gameplay properties must have a matching Tiled property type and JSON value. Object and tile classes accept `class` or older `type`. Two different nonempty values are an error.
+
+## Layers
+
+Set custom properties on the layer as needed.
+
+| Layer | `role` (string) | Behavior |
+| --- | --- | --- |
+| Tile | `visual` (default) | Artwork only. |
+| Tile | `collision` | Each nonempty cell adds one shape and may also draw its tile. Set a layer `surface` default or set `surface` (string) on each collision tile. Tile value wins. |
+| Object | `gameplay` | Reads the placement classes below. |
+| Object | `visual` (default) | Non-tile editor annotations are ignored. |
+| Image | `visual` (default) | PNG, with optional native `repeatx` and `repeaty`. Standard PNG alpha applies. |
+| Group | `visual` (default) | Recurses into child layers. Set roles on the child layers. |
+
+Use `renderBand` (string) `behind` (default) or `front`. Children inherit the group's band and may override it. Within a band, drawing follows Tiled layer order, including nested layers. Tile submission follows the map's `renderorder`. Groups add pixel offsets and multiply opacity and parallax along each axis. An invisible ancestor hides all descendants. Leaf `offsetx` and `offsety` are pixels, and legacy leaf `x` and `y` are tile units. Gameplay positions use those offsets even on hidden layers. Parallax affects presentation only. For factor `p`, the view draws the layer shifted by `(cameraCenter − mapParallaxOrigin) × (1 − p)` in world pixels. Factor 1 scrolls with the world and factor 0 holds its position relative to the viewport center. Combined factors support −128 through 128.
+
+Tile collision accepts `solid`, `oneWay`, `slopeUp` (rises to the right) and `slopeDown`. A tile or collision layer can set `traversable` (bool, true by default). Tile overrides layer. Horizontal collision flip mirrors slopes. Vertical or diagonal collision flips are rejected. Visual flips and atlas offsets affect only art. Collision is anchored to the 64×64 cell after layer offsets. Use an invisible collision layer and a separate visual layer for independent art and geometry. F1 outlines collision even when its layer is hidden.
+
+## Gameplay classes
+
+Place unrotated rectangles or points in a `gameplay` object layer. Rectangles use top-left X/Y and positive width/height. An actor or prop may use a point at exact feet or a rectangle whose bottom center gives its feet. A `Path` uses a polyline and each vertex is relative to its origin plus layer offsets.
+
+Every object may supply `id` (string using ASCII letters, digits, periods, underscores, colons and hyphens). Otherwise it uses `object:<Tiled object ID>`. Renaming an object or changing array order preserves identity. Collision cell IDs use `tile:<layer ID>:<column>:<row>` with zero-based local cells. Use explicit IDs when copying objects or layers across maps. IDs, including markers and sidecar placements, must be unique within a scene. The runtime reserves `player`. A reference accepts a Tiled object property with the target's numeric ID or a string with its stable gameplay ID. A Tiled object reference of 0 is unset.
+
+| Class | Shape | Properties |
+| --- | --- | --- |
+| `Entry` | Point | `entry` string name, `default` bool (false). Exactly one default entry is required. Entry names must be unique. Feet must be safe and initially supported. |
+| `Exit` | Rectangle | `scene`, `entry` strings. Destination scene and named entry must exist. A legacy destination exposes `default`. |
+| `CameraZone` | Rectangle | ID and bounds are reserved metadata. |
+| `Solid`, `OneWay`, `SlopeUp`, `SlopeDown` | Rectangle | `traversable` bool (true). Slopes must be 64×64. |
+| `Actor` | Feet | `catalog` string actor key, optional `patch` file with `rules`, `movement`, `physical` and `traversal` objects. |
+| `Prop` | Feet | `catalog` string prop key, optional `patch` file with physical policy fields. |
+| `Checkpoint` | Rectangle | `spawn` reference to a `Spawn` point. Feet must be safe and initially supported. |
+| `Spawn` | Point | Exact checkpoint feet. |
+| `Pickup` | Rectangle | `hp` float or int (0), `ammo` int (0), with the regular combat ranges. Score is available through existing combat/reward definitions. |
+| `Goal` | Rectangle | One goal per map. Uses the regular combat clear trigger. A goal as the sole combat-class placement may also use an enabled noncombat environment. |
+| `Environment` | Rectangle | `catalog` string archetype key, optional `signal` and `key` strings, `path` reference to `Path`, `drop` reference to `Drop`, `patch` file with environment policy fields, `enabled` bool overriding that file if present. |
+| `Path` | Polyline | Two or more top-left waypoints. The first world waypoint must equal the mover's top left. Moving shapes must fit the bounds at each waypoint and avoid crossing static solid rectangles. |
+| `Drop` | Rectangle | Reward area where required by the environment archetype. |
+| `Traversal` | Rectangle | `kind` string (`ladder`, `rope`, `vine`, `water`), `priority` int (0), `currentX` and `currentY` float or int (0), `align` and `automatic` bool (false), `topEntry` and `bottomEntry` bool (true). |
+| `Grapple` | Point | Optional `platform` reference to a moving `Environment` object, `mode` string (`pull` or `swing`, either when omitted), `enabled` bool (true), `tag` string. For a parented anchor, place its point in world space at the platform's initial pose. Import converts it to a platform-relative offset. |
+| `GravityZone` | Rectangle | Required `up` bool, `priority` int (0), `returnOnExit` bool (true). |
+
+Visibility affects rendering only. Hidden gameplay placements stay active under their existing engine rules. Exit and CameraZone markers are validated and available to diagnostics. Travel and camera-zone activation are deferred to Milestone 4B.
+
+Map and sidecar authoring can mix across categories. Pick just one source within each of combat (actors, checkpoints, pickups and goals), environment, props, traversal regions, and exotic points/zones. The usual scene patch sets rules for all of them and cannot override game-wide availability. Each optional subsystem can be empty on a Tiled map. Rich placement patches use strict engine JSON and the normal precedence. See [CONTENT_REFERENCE.md](CONTENT_REFERENCE.md) for engine ranges, policies and defaults.
+
+## Add or edit a scene
+
+1. Duplicate `maps/intro.tmj` and its scene patch, keeping their relative layout, or start a finite orthogonal map with 64×64 cells. In the patch set `"map": "maps/my-dock.tmj"` and optionally add `"rules": { "combat": { "enabled": false }, "camera": { "zoom": 0.85 } }`. Add `"my-dock": "tiled/my-dock.json"` to the `scenes` object in `game.json`. Set `entry` in the manifest to boot there or cycle with F3.
+2. For an enemy, enable combat in the game and scene, add an `Actor` point and set string `catalog` to `sandbox:walker`. To override inheritance, add a `patch` of type file pointing to a JSON object such as `{"rules":{"hp":2},"movement":{"walkSpeed":0,"runSpeed":0}}`.
+3. For a shuttle, enable the environment, add an `Environment` rectangle and set `catalog` to `shuttle`. Create a `Path` polyline from the rectangle's top-left corner and select it in the `path` reference. For a checkpoint, create a `Spawn` point on safe support and reference it from a `Checkpoint` rectangle. To add a switch and gate, use `toggle` and `door` with the same `signal` string.
+4. Enable physical interactions for a `Prop` with `catalog` set to `crate`. Enable traversal for a `Grapple` point. Use `platform` to link the point to a moving shuttle if desired. Choose a grapple-capable profile when playing.
+5. Save the map and any changed TSJ files. Build to copy repository content, then run `dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --validate-content` and launch normally. When editing deployed content, keep directories together, validate the deployed executable with `--validate-content`, and restart to load the changes.
+
+Unsupported features include infinite/chunked maps, non-orthogonal maps, TMX/TSX, base64/compressed data, image-collection tilesets, atlas animation, grid-stretched tiles, decorative tile objects, templates, rotated gameplay objects, and gameplay polygons and ellipses. Layer tint, non-normal blending and transparent color keys are unsupported. PNG alpha is supported. The sandbox uses its own clear color and ignores editor background colors. F1 shows effective layer state and nearby geometry and gameplay IDs. Source validation errors are printed at startup before a window opens.

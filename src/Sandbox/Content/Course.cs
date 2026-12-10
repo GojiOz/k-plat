@@ -4,7 +4,6 @@ using KPlat.Engine;
 namespace KPlat.Sandbox;
 
 internal static class Course {
-  public static IReadOnlyList<string> Ids { get; } = ["course", "practice", "combat-hp", "combat-arcade", "environment", "physical", "traversal", "exotic"];
   public static IReadOnlyList<(int X, int Y, string Text)> Signs { get; } = [
     (128, 1380, "01   WALK / RUN / STOP"),
     (930, 1260, "02   LOW CEILING / SHORT JUMP"),
@@ -22,6 +21,7 @@ internal static class Course {
     if (id == "physical") return PhysicalLayout.Build(combat);
     if (id == "environment") return EnvironmentLayout.Build(id, combat, environment);
     if (id is "combat-hp" or "combat-arcade") return CombatLayout.Build(id, combat);
+    CombatValidation.Require(id is "course" or "practice", $"Unknown legacy scene builder '{id}'. Supply a map in the scene patch.");
     Shape[] geometry = [
       new("west", new(0, 0, 64, 1536)),
       new("runway", new(0, 1536, 1792, 128)),

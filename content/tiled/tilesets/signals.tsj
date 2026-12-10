@@ -1,0 +1,19 @@
+{
+  "type": "tileset",
+  "version": "1.10",
+  "tiledversion": "1.11.2",
+  "name": "signals",
+  "image": "../art/signals.png",
+  "imagewidth": 128,
+  "imageheight": 64,
+  "tilewidth": 64,
+  "tileheight": 64,
+  "tilecount": 2,
+  "columns": 2,
+  "margin": 0,
+  "spacing": 0,
+  "tileoffset": {
+    "x": 0,
+    "y": -4
+  }
+}

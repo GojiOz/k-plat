@@ -1,0 +1,18 @@
+{
+  "map": "maps/gallery.tmj",
+  "rules": {
+    "environment": {
+      "enabled": true
+    },
+    "physical": {
+      "enabled": true,
+      "player": {
+        "strength": 7,
+        "range": 70
+      }
+    },
+    "traversal": {
+      "enabled": true
+    }
+  }
+}

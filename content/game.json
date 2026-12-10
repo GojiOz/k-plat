@@ -12,7 +12,9 @@
     "environment": "environment/scene.json",
     "physical": "physical/scene.json",
     "traversal": "traversal/scene.json",
-    "exotic": "exotic/scene.json"
+    "exotic": "exotic/scene.json",
+    "tiled-intro": "tiled/intro.json",
+    "tiled-gallery": "tiled/gallery.json"
   },
   "profiles": [
     "precise.json",

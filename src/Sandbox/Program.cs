@@ -6,7 +6,7 @@ try {
   var content = new SandboxContent(Path.Combine(AppContext.BaseDirectory, "content", "game.json"));
   var input = new DesktopInput(content.InputPath);
   if (args is ["--validate-content"]) {
-    Console.WriteLine("Sandbox manifest, rules, profiles, scenes, bindings, combat, environment, physical placements, traversal and artwork headers validated.");
+    Console.WriteLine("Sandbox manifest, rules, profiles, scenes, bindings, combat, environment, physical placements, traversal, Tiled maps, tilesets and artwork headers validated.");
     return 0;
   }
 

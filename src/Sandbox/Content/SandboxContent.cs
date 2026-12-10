@@ -14,6 +14,7 @@ internal sealed class SandboxContent {
   public bool HasExoticArt { get; }
   public string[] EnvironmentArt { get; }
   public string[] PhysicalArt { get; }
+  public IReadOnlyDictionary<string, MapVisuals> MapVisuals { get; }
   public IReadOnlyDictionary<string, SceneDefinition> Definitions { get; }
   public IReadOnlyDictionary<string, CombatRules> CombatRules { get; }
   public IReadOnlyDictionary<string, CombatSpawn[]> Enemies { get; }
@@ -23,10 +24,6 @@ internal sealed class SandboxContent {
     if (Manifest.Id != "k-plat:sandbox" || Manifest.Scenes is null || Manifest.Profiles is not { Length: >= 2 } ||
         string.IsNullOrEmpty(Manifest.Entry) || !Manifest.Scenes.ContainsKey(Manifest.Entry))
       throw new InvalidDataException($"{path}: expected the sandbox ID, valid entry and at least two profiles.");
-    if (!Manifest.Scenes.Keys.All(Course.Ids.Contains) ||
-        !Manifest.Scenes.ContainsKey("course") || !Manifest.Scenes.ContainsKey("practice"))
-      throw new InvalidDataException($"{path}: scenes must match the sandbox course IDs.");
-
     string rulesPath = Resolve(path, Manifest.Rules);
     Rules = ContentJson.Read<SceneRules>(rulesPath);
     InputPath = Resolve(path, Manifest.Input);
@@ -48,6 +45,9 @@ internal sealed class SandboxContent {
     var rules = new Dictionary<string, CombatRules>();
     var enemies = new Dictionary<string, CombatSpawn[]>();
     Definitions = definitions;
+    var visuals = new Dictionary<string, MapVisuals>(StringComparer.Ordinal);
+    MapVisuals = visuals;
+    string root = Path.GetDirectoryName(path)!;
     CombatRules = rules;
     Enemies = enemies;
     CombatValidation.Require(Profiles.Count(p => !p.CombatOnly) >= 2 &&
@@ -75,82 +75,127 @@ internal sealed class SandboxContent {
       : new Dictionary<string, PhysicalSpec>();
     PhysicalArt = propCatalog.Values.Select(s => s.Art).Distinct(StringComparer.Ordinal).ToArray();
     foreach (var (id, patch) in Scenes) {
-      string scenePath = Resolve(path, Manifest.Scenes[id]);
-      CombatRules combatRules = CombatRuleResolver.Scene(Rules.Combat, patch.Rules?.Combat);
-      rules.Add(id, combatRules);
-      CombatRuleResolver.Actor(true, patch.Player, null);
-      CombatCourse? course = patch.CombatCourse is string coursePath
-        ? ContentJson.Read<CombatCourse>(Resolve(scenePath, coursePath)) : null;
-      SceneDefinition layout = Course.Build(id, course);
-      EnvironmentLayoutData? data = patch.EnvironmentCourse is string environmentPath
-        ? ContentJson.Read<EnvironmentLayoutData>(Resolve(scenePath, environmentPath)) : null;
-      CombatValidation.Require(data is null || data.Objects is not null, $"{id}: environment course requires objects.");
-      var environment = new EnvironmentDefinition(Rules.Environment, patch.Rules?.Environment,
-        environmentCatalog, data?.Objects ?? [], layout.Bounds, data?.Goal);
-      CombatValidation.Require(!environment.Enabled || data is not null, $"{id}: enabled environment requires course data.");
-      CombatValidation.Require(!environment.Enabled || combatRules.Enabled || !environment.Objects.Any(o => o.Enabled &&
-        (o.Damage && o.Spec.Kind is ("hazard" or "trap" or "crusher") && (o.Spec.Damage > 0 || o.Spec.Lethal) &&
-          (o.Spec.Teams?.Contains("player") ?? true) ||
-         o.Spec.RewardHp > 0 || o.Spec.RewardAmmo > 0 || o.Spec.RewardScore > 0 ||
-         o.Spec.Hits?.Any(h => h is "melee" or "projectile" or "throw") == true)),
-        $"{id}: enabled damage, combat rewards and attack hits require combat.");
-      var props = patch.PhysicalCourse is string propPath
-        ? ContentJson.Read<PhysicalPlacement[]>(Resolve(scenePath, propPath)) : [];
-      var physical = new PhysicalDefinition(Rules.Physical, patch.Rules?.Physical, propCatalog, props,
-        combatRules.Enabled, patch.PhysicalPlayer);
-      var regions = patch.TraversalCourse is string traversalPath
-        ? ContentJson.Read<TraversalRegion[]>(Resolve(scenePath, traversalPath)) : [];
-      var exotic = patch.ExoticCourse is string exoticPath
-        ? ContentJson.Read<ExoticCourseData>(Resolve(scenePath, exoticPath)) : null;
-      var traversal = new TraversalDefinition(Rules.Traversal, patch.Rules?.Traversal, regions, layout.Bounds,
-        exotic?.Points, exotic?.Zones);
-      traversal.Resolve(false);
-      traversal.Resolve(true, placement: patch.TraversalPlayer);
-      HasExoticArt |= traversal.Enabled && (traversal.GrapplePoints.Count > 0 || traversal.GravityZones.Count > 0);
-      foreach (var profile in Profiles.Where(p => p.Actor is null))
-        HasExoticArt |= traversal.Resolve(true, profile: profile.Traversal, placement: patch.TraversalPlayer,
-          height: 104)?.UsesExoticTraversal == true;
-      SceneDefinition definition = new(layout.Id, layout.Bounds, layout.Geometry, layout.Entry, layout.Combat, environment, physical, traversal);
-      var probe = new SceneInstance(definition);
-      definitions.Add(id, definition);
-      CombatValidation.Require(course is null || definition.Combat is not null && Catalog is not null,
-        $"{id}: combat course requires a combat layout and catalog.");
-      CombatValidation.Require(!combatRules.Enabled || course is not null, $"{id}: enabled combat requires course data.");
-      if (course is null) {
-        foreach (var size in new System.Numerics.Vector2[] { new(44, 104), new(52, 110) })
-          ValidateRespawn(probe, definition.Entry, size, id);
-        continue;
-      }
-      CombatValidation.Course(definition, Catalog!);
-      enemies.Add(id, course.Actors.Select(placement => {
-        ActorSpec actor = Catalog!.Actors[placement.Actor];
-        var policy = CombatRuleResolver.Actor(false, Rules.Combat?.Enemies, patch.Rules?.Combat?.Enemies,
-          actor.Rules, placement.Rules);
-        CombatValidation.Require(actor.Phases is null || policy.Damage == "numericHp" && policy.Respawn == "never",
-          $"{placement.Id}: bosses require numericHp and never renewal.");
-        CombatValidation.Require(actor.Phases is null || actor.Team != "player", $"{placement.Id}: boss must oppose player.");
-        CombatValidation.Require(probe.Safe(new(placement.X, placement.Y), new(actor.Width, actor.Height)),
-          $"{placement.Id}: unsafe initial actor placement.");
-        var actorTraversal = traversal.Resolve(false, actor.Traversal, placement: placement.Traversal, height: actor.Height);
-        CombatValidation.ActorTraversal(placement.Id, actor, actorTraversal);
-        return new CombatSpawn(placement.Id, new(placement.X, placement.Y), actor, policy,
-          RuleResolver.Resolve(Rules, patch.Rules ?? new(), actor.Movement ?? new(), placement.Movement ?? new()).Movement,
-          physical.Actor(false, actor.Physical, placement.Physical),
-          actorTraversal);
-      }).ToArray());
-      HasExoticArt |= enemies[id].Any(e => e.Traversal?.UsesExoticTraversal == true);
-      foreach (Profile profile in Profiles.Where(p => p.Actor is not null)) {
-        CombatSpawn player = Player(id, profile);
-        HasExoticArt |= player.Traversal?.UsesExoticTraversal == true &&
-          (!profile.ExoticOnly || patch.ExoticCourse is not null);
-        System.Numerics.Vector2 size = new(player.Spec.Width, player.Spec.Height);
-        ValidateRespawn(probe, definition.Entry, size, id);
-        foreach (CheckpointSpec point in course.Checkpoints ?? [])
-          ValidateRespawn(probe, new(point.X, point.Y), size, $"{point.Id} ({profile.Id})");
+      try {
+        CombatValidation.Id(id);
+        string scenePath = Resolve(path, Manifest.Scenes[id]);
+        TiledMap? map = patch.Map is string fileName
+          ? TiledImporter.Read(root, ContentPath.Resolve(root, scenePath, fileName), id) : null;
+        CombatRules combatRules = CombatRuleResolver.Scene(Rules.Combat, patch.Rules?.Combat);
+        rules.Add(id, combatRules);
+        CombatRuleResolver.Actor(true, patch.Player, null);
+        CombatCourse? course = patch.CombatCourse is string coursePath
+          ? ContentJson.Read<CombatCourse>(Resolve(scenePath, coursePath)) : null;
+        Exclusive(course, map?.Combat, id, "combat");
+        course ??= map?.Combat;
+        CombatValidation.Require(course is null || course.Actors is not null, $"{id}: combat course requires actors.");
+        if (map is not null && combatRules.Enabled) course ??= new([]);
+        SceneDefinition layout = map?.Scene ?? Course.Build(id, course);
+        CombatValidation.Require(map is not null || course is null || layout.Combat is not null,
+          $"{id}: combat course requires a combat layout.");
+        if (map is not null) visuals.Add(id, map.Visuals);
+        EnvironmentLayoutData? data = patch.EnvironmentCourse is string environmentPath
+          ? ContentJson.Read<EnvironmentLayoutData>(Resolve(scenePath, environmentPath)) : null;
+        Exclusive(data, map?.Environment, id, "environment");
+        data ??= map?.Environment;
+        if (map?.Combat is not null && !combatRules.Enabled && course is { Actors.Length: 0 } &&
+            course.Checkpoints?.Length == 0 && course.Pickups?.Length == 0 && course.Goal is Box movementGoal) {
+          CombatValidation.Require(data?.Goal is null, $"{id}: map goal conflicts with environment sidecar goal.");
+          data = new(data?.Objects ?? [], movementGoal);
+          course = null;
+        }
+        CombatValidation.Require(data is null || data.Objects is not null, $"{id}: environment course requires objects.");
+        var environment = new EnvironmentDefinition(Rules.Environment, patch.Rules?.Environment,
+          environmentCatalog, data?.Objects ?? [], layout.Bounds, data?.Goal);
+        CombatValidation.Require(map is not null || !environment.Enabled || data is not null, $"{id}: enabled environment requires course data.");
+        CombatValidation.Require(!environment.Enabled || combatRules.Enabled || !environment.Objects.Any(o => o.Enabled &&
+          (o.Damage && o.Spec.Kind is ("hazard" or "trap" or "crusher") && (o.Spec.Damage > 0 || o.Spec.Lethal) &&
+            (o.Spec.Teams?.Contains("player") ?? true) ||
+           o.Spec.RewardHp > 0 || o.Spec.RewardAmmo > 0 || o.Spec.RewardScore > 0 ||
+           o.Spec.Hits?.Any(h => h is "melee" or "projectile" or "throw") == true)),
+          $"{id}: enabled damage, combat rewards and attack hits require combat.");
+        var props = patch.PhysicalCourse is string propPath
+          ? ContentJson.Read<PhysicalPlacement[]>(Resolve(scenePath, propPath)) : map?.Props ?? [];
+        Exclusive(patch.PhysicalCourse, map is { Props.Length: > 0 } ? map.Props : null, id, "physical");
+        var physical = new PhysicalDefinition(Rules.Physical, patch.Rules?.Physical, propCatalog, props,
+          combatRules.Enabled, patch.PhysicalPlayer);
+        var regions = patch.TraversalCourse is string traversalPath
+          ? ContentJson.Read<TraversalRegion[]>(Resolve(scenePath, traversalPath)) : map?.Regions ?? [];
+        Exclusive(patch.TraversalCourse, map is { Regions.Length: > 0 } ? map.Regions : null, id, "traversal region");
+        var exotic = patch.ExoticCourse is string exoticPath
+          ? ContentJson.Read<ExoticCourseData>(Resolve(scenePath, exoticPath)) : null;
+        bool importedExotic = map is not null && (map.Exotic.Points!.Length > 0 || map.Exotic.Zones!.Length > 0);
+        Exclusive(exotic, importedExotic ? map!.Exotic : null, id, "exotic");
+        if (importedExotic) exotic = map!.Exotic;
+        var traversal = new TraversalDefinition(Rules.Traversal, patch.Rules?.Traversal, regions, layout.Bounds,
+          exotic?.Points, exotic?.Zones);
+        traversal.Resolve(false);
+        traversal.Resolve(true, placement: patch.TraversalPlayer);
+        HasExoticArt |= traversal.Enabled && (traversal.GrapplePoints.Count > 0 || traversal.GravityZones.Count > 0);
+        foreach (var profile in Profiles.Where(p => p.Actor is null))
+          HasExoticArt |= traversal.Resolve(true, profile: profile.Traversal, placement: patch.TraversalPlayer,
+            height: 104)?.UsesExoticTraversal == true;
+        SceneDefinition definition = new(layout.Id, layout.Bounds, layout.Geometry, layout.Entry, course, environment, physical, traversal, layout.Markers);
+        if (map is not null) {
+          ValidateMapIds(definition, map);
+          environment.ValidatePaths(definition.Geometry);
+          CombatValidation.Require(environment.Enabled || data?.Goal is null, $"{id}: a noncombat goal requires environment.");
+        }
+        var probe = new SceneInstance(definition);
+        definitions.Add(id, definition);
+        CombatValidation.Require(course is null || definition.Combat is not null && Catalog is not null,
+          $"{id}: combat course requires a combat layout and catalog.");
+        CombatValidation.Require(!combatRules.Enabled || course is not null, $"{id}: enabled combat requires course data.");
+        if (course is null) {
+          foreach (var size in new System.Numerics.Vector2[] { new(44, 104), new(52, 110) })
+            ValidateEntries(probe, size, id);
+          continue;
+        }
+        CombatValidation.Course(definition, Catalog!);
+        enemies.Add(id, course.Actors!.Select(placement => {
+          ActorSpec actor = Catalog!.Actors[placement.Actor];
+          var policy = CombatRuleResolver.Actor(false, Rules.Combat?.Enemies, patch.Rules?.Combat?.Enemies,
+            actor.Rules, placement.Rules);
+          CombatValidation.Require(actor.Phases is null || policy.Damage == "numericHp" && policy.Respawn == "never",
+            $"{placement.Id}: bosses require numericHp and never renewal.");
+          CombatValidation.Require(actor.Phases is null || actor.Team != "player", $"{placement.Id}: boss must oppose player.");
+          CombatValidation.Require(probe.Safe(new(placement.X, placement.Y), new(actor.Width, actor.Height)),
+            $"{placement.Id}: unsafe initial actor placement.");
+          var actorTraversal = traversal.Resolve(false, actor.Traversal, placement: placement.Traversal, height: actor.Height);
+          CombatValidation.ActorTraversal(placement.Id, actor, actorTraversal);
+          return new CombatSpawn(placement.Id, new(placement.X, placement.Y), actor, policy,
+            RuleResolver.Resolve(Rules, patch.Rules ?? new(), actor.Movement ?? new(), placement.Movement ?? new()).Movement,
+            physical.Actor(false, actor.Physical, placement.Physical),
+            actorTraversal);
+        }).ToArray());
+        HasExoticArt |= enemies[id].Any(e => e.Traversal?.UsesExoticTraversal == true);
+        foreach (Profile profile in Profiles.Where(p => p.Actor is not null)) {
+          CombatSpawn player = Player(id, profile);
+          HasExoticArt |= player.Traversal?.UsesExoticTraversal == true &&
+            (!profile.ExoticOnly || patch.ExoticCourse is not null || importedExotic);
+          System.Numerics.Vector2 size = new(player.Spec.Width, player.Spec.Height);
+          ValidateEntries(probe, size, id);
+          foreach (CheckpointSpec point in course.Checkpoints ?? [])
+            ValidateRespawn(probe, new(point.X, point.Y), size, $"{point.Id} ({profile.Id})", map is not null);
+        }
+      } catch (Exception error) when (error is InvalidDataException or IOException) {
+        throw new InvalidDataException($"{Manifest.Scenes[id]}{(patch.Map is null ? "" : $" ({patch.Map})")}: {error.Message}", error);
       }
     }
 
+    foreach (var scene in Definitions.Values)
+      foreach (var exit in scene.Markers?.Exits ?? [])
+        CombatValidation.Require(Definitions.TryGetValue(exit.Scene, out var destination) &&
+          (destination.Markers?.Entries.ContainsKey(exit.Entry) ?? exit.Entry == "default"),
+          $"{scene.Id}/{exit.Id}: unknown exit destination '{exit.Scene}/{exit.Entry}'.");
+
     EnvironmentArtwork.Validate(ArtPath, EnvironmentArt.Concat(PhysicalArt));
+    var actorSprite = ContentJson.Read<SpriteSpec>(Path.Combine(ArtPath, "sprite.json"));
+    CombatValidation.Require(actorSprite.Width is >= 1 and <= 1024 && actorSprite.Height is >= 1 and <= 1024 &&
+      actorSprite.FootX >= 0 && actorSprite.FootX <= actorSprite.Width && actorSprite.FootY >= 0 && actorSprite.FootY <= actorSprite.Height &&
+      actorSprite.Scale is >= 0.1f and <= 8, "Invalid player sprite frame, anchor or scale.");
+    EnvironmentArtwork.Validate(ArtPath, ["actor"], actorSprite.Width * 7, actorSprite.Height);
+    EnvironmentArtwork.Validate(ArtPath, ["solid", "slope"], 64, 64);
+    EnvironmentArtwork.Validate(ArtPath, ["one-way"], 64, 16);
     if (Definitions.Values.Any(scene => scene.Traversal?.Enabled == true)) {
       var sprite = ContentJson.Read<SpriteSpec>(Path.Combine(ArtPath, "traversal-sprite.json"));
       CombatValidation.Require(sprite.Width is >= 1 and <= 1024 && sprite.Height is >= 1 and <= 1024 &&
@@ -190,7 +235,8 @@ internal sealed class SandboxContent {
 
   public bool Eligible(string scene, Profile profile) =>
     (Definitions[scene].Traversal?.Enabled == true || !profile.TraversalOnly) &&
-    (!profile.ExoticOnly || Scenes[scene].ExoticCourse is not null && Definitions[scene].Traversal?.Enabled == true) &&
+    (!profile.ExoticOnly || Definitions[scene].Traversal is { Enabled: true } t &&
+      (Scenes[scene].ExoticCourse is not null || t.GrapplePoints.Count + t.GravityZones.Count > 0)) &&
     (CombatRules[scene].Enabled ? profile.Actor is not null : !profile.CombatOnly);
 
   public CombatSpawn Player(string scene, Profile profile) {
@@ -217,9 +263,37 @@ internal sealed class SandboxContent {
       throw new InvalidDataException($"{owner}: path leaves the content directory: {path}");
     return resolved;
   }
-  private static void ValidateRespawn(SceneInstance scene, System.Numerics.Vector2 feet, System.Numerics.Vector2 size, string id) {
-    CombatValidation.Require(scene.Safe(feet, size), $"{id}: unsafe entry or checkpoint.");
-    scene.Definition.Environment?.ValidateRespawn(new(feet.X - size.X / 2, feet.Y - size.Y, size.X, size.Y));
+  private static void Exclusive(object? sidecar, object? imported, string id, string category) =>
+    CombatValidation.Require(sidecar is null || imported is null, $"{id}: choose map or sidecar for {category} placements.");
+
+  private static void ValidateEntries(SceneInstance probe, System.Numerics.Vector2 size, string id) {
+    if (probe.Definition.Markers is not { } markers) {
+      ValidateRespawn(probe, probe.Definition.Entry, size, id);
+      return;
+    }
+    foreach (var (name, feet) in markers.Entries) ValidateRespawn(probe, feet, size, $"{id}/{name}", true);
   }
 
+  private static void ValidateMapIds(SceneDefinition scene, TiledMap map) {
+    HashSet<string> ids = new(map.Ids, StringComparer.Ordinal) { "player" };
+    CombatValidation.Require(!map.Ids.Contains("player"), $"{scene.Id}: 'player' is reserved.");
+    IEnumerable<string> other = [];
+    if (map.Combat is null && scene.Combat is { } combat)
+      other = other.Concat(combat.Actors.Select(a => a.Id)).Concat((combat.Checkpoints ?? []).Select(c => c.Id))
+        .Concat((combat.Pickups ?? []).Select(p => p.Id));
+    if (map.Environment is null) other = other.Concat(scene.Environment!.Objects.Select(o => o.Placement.Id));
+    if (map.Props.Length == 0) other = other.Concat(scene.Physical!.Props.Select(p => p.Placement.Id));
+    if (map.Regions.Length == 0) other = other.Concat(scene.Traversal!.Regions.Select(r => r.Id));
+    if (map.Exotic.Points!.Length + map.Exotic.Zones!.Length == 0)
+      other = other.Concat(scene.Traversal!.GrapplePoints.Select(p => p.Id)).Concat(scene.Traversal.GravityZones.Select(z => z.Id));
+    foreach (string id in other)
+      CombatValidation.Require(ids.Add(id), $"{scene.Id}: duplicate gameplay ID '{id}'.");
+  }
+
+  private static void ValidateRespawn(SceneInstance scene, System.Numerics.Vector2 feet, System.Numerics.Vector2 size,
+    string id, bool mustStand = false) {
+    CombatValidation.Require(scene.Safe(feet, size), $"{id}: unsafe entry or checkpoint.");
+    scene.Definition.Environment?.ValidateRespawn(new(feet.X - size.X / 2, feet.Y - size.Y, size.X, size.Y));
+    CombatValidation.Require(!mustStand || scene.Spawn(size, feet).Grounded, $"{id}: entry or checkpoint needs initial support.");
+  }
 }

@@ -1,0 +1,6 @@
+using System.Numerics;
+
+namespace KPlat.Engine;
+
+public sealed record SceneMarkers(string DefaultEntry, IReadOnlyDictionary<string, Vector2> Entries,
+  IReadOnlyList<SceneExit> Exits, IReadOnlyDictionary<string, Box> CameraZones);
