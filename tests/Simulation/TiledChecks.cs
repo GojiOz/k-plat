@@ -7,6 +7,8 @@ internal static class TiledChecks {
   public static (string, Action)[] All => [
     ("Tiled firstgid, atlas geometry, all orthogonal flips and hidden collision", Visuals),
     ("Tiled layer tree, typed data, stable IDs and invalid format diagnostics", Validation),
+    ("Tiled intro ramp support across every seam at walk and run speed", IntroSlopes),
+    ("Tiled intro drop-through at centers and seams, with independent lower deck", IntroDrop),
     ("Tiled manifest extension and legacy/imported simulation equivalence", Selection),
     ("Tiled combat, checkpoint and moving platform simulation", CombatAndPlatform),
     ("Tiled physical throw, prop plate, ladder and moving grapple simulation", PhysicalAndTraversal)
@@ -63,6 +65,79 @@ internal static class TiledChecks {
       return;
     }
     throw new InvalidOperationException($"Invalid Tiled content was accepted ({expected}).");
+  }
+
+  private static void IntroDrop() {
+    var content = Load(Content);
+    var layout = content.Definitions["tiled-intro"];
+    var lower = new Shape("test-lower", new(960, 536, 576, 16), Surface.OneWay);
+    var detached = new Shape("test-detached", new(1420, 448, 110, 64), Surface.OneWay);
+    var stacked = new SceneDefinition(layout.Id, layout.Bounds, layout.Geometry.Append(lower).Append(detached), layout.Entry);
+    var tuning = content.Effective(layout.Id, content.Profiles[0]).Movement;
+    foreach (var definition in new[] { layout, stacked }) {
+      var scene = new SceneInstance(definition);
+      foreach (float x in new[] { 1184f, 1216f, 1215.75f, 1216.25f, 1248f, 1279.75f, 1280f, 1280.25f, 1312f })
+        foreach (int direction in new[] { 0, -1, 1 }) {
+          Actions travel = direction < 0 ? Actions.Left | Actions.Run :
+            direction > 0 ? Actions.Right | Actions.Run : Actions.None;
+          string attempt = $"drop from {x}, direction {direction}";
+          // Reach run speed first, then start the drop at the authored world coordinate.
+          float distance = 0, speed = 0;
+          const int leadTicks = 12;
+          float dt = (float)FixedStep.Seconds;
+          for (int tick = 0; tick < leadTicks; tick++) {
+            speed = Math.Min(tuning.RunSpeed, speed + tuning.Acceleration * dt);
+            distance += speed * dt;
+          }
+          var actor = scene.Spawn(new(44, 104), new(x - direction * distance, 448));
+          for (int tick = 0; tick < leadTicks; tick++) scene.TickMovement(actor, tuning, travel, Actions.None);
+          Check(actor.Grounded && Math.Abs(actor.Feet.X - x) < .002f, $"Invalid test start for {attempt}.");
+          scene.TickMovement(actor, tuning, travel | Actions.Down | Actions.Jump, Actions.Jump);
+          Check(actor.Feet.Y > 448 && !actor.Grounded, $"Deck recaught player on first tick of {attempt}.");
+          var deck = actor.IgnoredPlatformIds.ToHashSet(StringComparer.Ordinal);
+          Check(deck.SetEquals(Enumerable.Range(17, 5).Select(column => $"tile:3:{column}:7")),
+            $"Expected only the continuous upper deck during {attempt}.");
+          for (int tick = 0; tick < 35 && !actor.Grounded; tick++)
+            scene.TickMovement(actor, tuning, travel, Actions.None);
+          if (definition == stacked) {
+            Check(actor.Support?.Id == lower.Id, $"Separate lower deck did not catch {attempt}: {actor.Feet}.");
+            if (direction == 0)
+              Check(deck.SetEquals(actor.IgnoredPlatformIds), "Landing cleared the upper deck while the collider still straddled its top.");
+            scene.TickMovement(actor, tuning, Actions.Down | Actions.Jump, Actions.Jump);
+            for (int tick = 0; tick < 35 && !actor.Grounded; tick++)
+              scene.TickMovement(actor, tuning, Actions.None, Actions.None);
+          }
+          Check(actor.Grounded && actor.Feet.Y == 640, $"Did not reach floor after {attempt}.");
+          if (definition == stacked) {
+            // At Y=640, a 104-unit body has reached exactly the lower platform top.
+            Check(!actor.IgnoredPlatformIds.Any(), "A cleared deck was still ignored.");
+          }
+        }
+    }
+  }
+
+  private static void IntroSlopes() {
+    var content = Load(Content);
+    var scene = new SceneInstance(content.Definitions["tiled-intro"]);
+    var tuning = content.Effective(scene.Definition.Id, content.Profiles[0]).Movement;
+    foreach (Actions pace in new[] { Actions.None, Actions.Run }) {
+      var actor = scene.Spawn(new(44, 104), new(540, 640));
+      for (int pass = 0; pass < 8; pass++) {
+        bool right = pass % 2 == 0;
+        var travel = pace | (right ? Actions.Right : Actions.Left);
+        HashSet<string> supports = [];
+        for (int tick = 0; tick < 150 && (right ? actor.Feet.X < 1010 : actor.Feet.X > 540); tick++) {
+          scene.TickMovement(actor, tuning, travel, Actions.None);
+          float x = actor.Feet.X;
+          float height = 640 - Math.Clamp(Math.Min(x - 640, 832 - x), 0, 64);
+          Check(actor.Grounded && actor.Velocity.Y == 0 && Math.Abs(actor.Feet.Y - height) < .005f,
+            $"{travel}, pass {pass}, tick {tick}, feet {actor.Feet}, support {actor.Support?.Id}, expected Y {height}.");
+          supports.Add(actor.Support!.Id);
+        }
+        Check(supports.IsSupersetOf(["tile:3:10:9", "tile:3:11:9", "tile:3:12:9"]),
+          $"{travel} missed ramp or crest support.");
+      }
+    }
   }
 
   private static SandboxContent Load(string root) => new(Path.Combine(root, "game.json"));

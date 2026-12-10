@@ -41,6 +41,8 @@ Use `renderBand` (string) `behind` (default) or `front`. Children inherit the gr
 
 Tile collision accepts `solid`, `oneWay`, `slopeUp` (rises to the right) and `slopeDown`. A tile or collision layer can set `traversable` (bool, true by default). Tile overrides layer. Horizontal collision flip mirrors slopes. Vertical or diagonal collision flips are rejected. Visual flips and atlas offsets affect only art. Collision is anchored to the 64×64 cell after layer offsets. Use an invisible collision layer and a separate visual layer for independent art and geometry. F1 outlines collision even when its layer is hidden.
 
+Adjacent static one-way cells with the same top height form a continuous drop-through deck. Down + Jump ignores that deck until the collider moves completely below its top or horizontally clear of the deck. Separate decks retain their own collision, including lower one-way landings. Adjacent floor tiles keep their IDs. At equal-height seams, support selection gives priority to a slope and otherwise prefers the tile under the center foot. F1 shows the current support ID and any ignored drop-through IDs.
+
 ## Gameplay classes
 
 Place unrotated rectangles or points in a `gameplay` object layer. Rectangles use top-left X/Y and positive width/height. An actor or prop may use a point at exact feet or a rectangle whose bottom center gives its feet. A `Path` uses a polyline and each vertex is relative to its origin plus layer offsets.

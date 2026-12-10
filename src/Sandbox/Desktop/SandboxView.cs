@@ -158,7 +158,8 @@ internal sealed class SandboxView : IDisposable {
       ("fallSpeed", t.FallSpeed), ("coyote", t.Coyote), ("buffer", t.Buffer), ("zoom", c.Zoom),
       ("deadX", c.DeadX), ("deadY", c.DeadY), ("lookAhead", c.LookAhead)
     ];
-    DrawRectangle(18, 18, 480, 574, new Color(13, 24, 32, 240));
+    string[][] ignored = a.IgnoredPlatformIds.Order(StringComparer.Ordinal).Chunk(3).ToArray();
+    DrawRectangle(18, 18, 480, 574 + (ignored.Length == 0 ? 0 : 18 * (1 + ignored.Length)), new Color(13, 24, 32, 240));
     DrawText($"{session.Scene.Definition.Id} / {session.Profile.Name}", 34, 32, 24, Mint);
     DrawText($"Velocity {a.Velocity.X:F1}, {a.Velocity.Y:F1}", 34, 65, 19, Ink);
     DrawText($"Grounded {a.Grounded}   Support {a.Support?.Id ?? "-"}", 34, 91, 19, Ink);
@@ -172,6 +173,10 @@ internal sealed class SandboxView : IDisposable {
     }
     DrawText("PgUp/PgDn select   -/= edit   Backspace restore", 34, 535, 17, Mint);
     DrawText("F3 scene   F4 profile   F2 reset   F1 close", 34, 559, 17, Mint);
+    if (ignored.Length == 0) return;
+    DrawText("Drop-through surfaces", 34, 584, 16, Mint);
+    for (int i = 0; i < ignored.Length; i++)
+      DrawText(string.Join("  ", ignored[i]), 34, 602 + i * 18, 15, Ink);
   }
 
   private static void DrawGrid(Vector2 low, Vector2 high) {

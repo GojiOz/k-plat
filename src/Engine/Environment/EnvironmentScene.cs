@@ -278,8 +278,7 @@ public sealed class EnvironmentScene {
         if (obj.Collider is null) body.Motor.LoseSupport();
         else body.Motor.Support = obj.Collider;
       }
-      if (body.Motor.IgnoredPlatform?.Id == previous.Id && obj.Collider is not null)
-        body.Motor.IgnoredPlatform = obj.Collider;
+      if (obj.Collider is { Surface: Surface.OneWay } next) body.Motor.RefreshIgnoredPlatform(next);
     }
   }
 
@@ -366,7 +365,7 @@ public sealed class EnvironmentScene {
   }
 
   private static float TopCrossing(Motor motor, Box platform, Vector2 motion, string id) {
-    if (motor.IgnoredPlatform?.Id == id || motion.Y >= 0 || motor.Feet.Y > platform.Y)
+    if (motor.IgnoresPlatform(id) || motion.Y >= 0 || motor.Feet.Y > platform.Y)
       return float.PositiveInfinity;
     float time = (motor.Feet.Y - platform.Y) / motion.Y;
     return time <= 1 && platform.OverlapsX(motor.Collider.X - motion.X * time, motor.Collider.Right - motion.X * time)

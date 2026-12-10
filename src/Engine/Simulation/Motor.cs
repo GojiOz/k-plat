@@ -17,7 +17,8 @@ public sealed class Motor(Vector2 entry, Vector2 size, TraversalSettings? traver
   public Vector2 SupportNormal => Locomotion?.Exotic.Face is not null ? Locomotion.Exotic.Normal :
     Support is null ? Vector2.Zero : GravitySign < 0 ? Vector2.UnitY : Support.Normal;
   public Shape? Support { get; internal set; }
-  public Shape? IgnoredPlatform { get; internal set; }
+  public Shape? IgnoredPlatform => drops.Count == 0 ? null : drops[^1].Platform;
+  public IEnumerable<string> IgnoredPlatformIds => drops.SelectMany(drop => drop.Ids);
   public bool Grounded => Support is not null;
   public Vector2 WallNormal { get; internal set; }
   public Vector2 CeilingNormal { get; internal set; }
@@ -27,6 +28,7 @@ public sealed class Motor(Vector2 entry, Vector2 size, TraversalSettings? traver
   public float Belt { get; private set; }
   public float Traction { get; private set; } = 1;
   public float Wind { get; private set; }
+  private readonly List<OneWayDrop> drops = [];
   private float holdRemaining;
   private bool lostSupport;
   private bool holdingJump;
@@ -38,17 +40,29 @@ public sealed class Motor(Vector2 entry, Vector2 size, TraversalSettings? traver
 
   internal void ChangeGravity(Vector2 velocity) {
     lostSupport = false;
-    IgnoredPlatform = null;
+    drops.Clear();
     SpecialImpulse(velocity);
+  }
+
+  internal void ClearDrops(EnvironmentScene? environment) {
+    if (drops.Count == 0) return;
+    Box body = Collider;
+    drops.RemoveAll(drop => drop.Clears(body, environment?.DropClearance(drop.Platform) ?? drop.Platform.Bounds.Y));
   }
 
   internal void ClearJumpBuffer() => BufferRemaining = 0;
 
   private static float Countdown(float value, float dt) => value <= dt + 0.000001f ? 0 : value - dt;
 
-  internal void IgnoreSupport() {
-    IgnoredPlatform = Support;
+  internal void IgnoreSupport(SceneInstance scene) {
+    if (Support is { Surface: Surface.OneWay } support) drops.Add(scene.Drop(support));
     Support = null;
+  }
+
+  internal bool IgnoresPlatform(string id) {
+    foreach (var drop in drops)
+      if (drop.Contains(id)) return true;
+    return false;
   }
 
   internal void Impulse(Vector2 velocity) {
@@ -83,6 +97,11 @@ public sealed class Motor(Vector2 entry, Vector2 size, TraversalSettings? traver
 
   internal void Look(int direction) => Facing = direction;
 
+  internal void RefreshIgnoredPlatform(Shape next) {
+    foreach (var drop in drops)
+      if (drop.Platform.Id == next.Id) drop.Platform = next;
+  }
+
   public void Tick(SceneInstance scene, Tuning tuning, Actions held, Actions pressed, Actions released = Actions.None) {
     if (Locomotion is { } locomotion && scene.Definition.Traversal?.Enabled == true) {
       locomotion.Exotic.Initialize();
@@ -105,8 +124,7 @@ public sealed class Motor(Vector2 entry, Vector2 size, TraversalSettings? traver
     if (lostSupport && !Grounded && tuning.Coyote == 0) CoyoteRemaining = 0;
 
     if (sign > 0 && freshJump && held.HasFlag(Actions.Down) && Support?.Surface == Surface.OneWay) {
-      IgnoredPlatform = Support;
-      Support = null;
+      IgnoreSupport(scene);
       CoyoteRemaining = BufferRemaining = 0;
     } else if ((freshJump || BufferRemaining > 0) && (Grounded || CoyoteRemaining > 0)) {
       Velocity = Velocity with { Y = -sign * tuning.JumpSpeed };
