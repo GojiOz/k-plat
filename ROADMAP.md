@@ -4,7 +4,10 @@ Each commission has acceptance tests and a standalone specification. Implement i
 
 1. **Movement and physics sandbox**: native project, fixed step, 1920x1080, original 128 px player, 64 px tiles, movement feel, robust solids/one-way platforms and initial slopes, camera, multiple test character profiles, general game rules/scene patches, live tuning, test course/debug. Code-built definitions.
 2. **Combat and enemies**: contact, melee/ranged/charge/stomp, AI, death/health/lives/checkpoint baseline, damage/respawn defaults and explicit exceptions, permanent defeat, boss baseline.
-3. **Environment and advanced traversal**: moving platforms/conveyors, hazards, ladders/water, reactive geometry, switches, push/pull/carry/throw/riding, climb/wall/dash/slide/advanced movement, grappling and gravity variants as appropriate; subdivide if needed.
+3. **Environment and advanced traversal** (three separately commissioned and tested parts):
+   - **3A Dynamic environments**: moving platforms/elevators, conveyors/ice/wind, springs, crumble/reward/destructible blocks, switches/plates/keys/gates, hazards and crushers.
+   - **3B Physical interactions**: push/pull, carry/lift/throw objects and enemies, riding eligible creatures, thrown attacks, object collision and reset policies.
+   - **3C Advanced traversal**: ladders/ropes/vines, swimming/currents, wall slide/jump, dash/slide, ledge grab/mantle, multiple jumps, charge jump/slam, glide/hover/flight, grappling/swinging, gravity reversal and wall/ceiling crawling as appropriate; may subdivide further.
 4. **Tiled and scene management**: tile/image layers, parallax, collision/object layers, named transitions, exits/checkpoints, camera zones, scene cache and reset semantics, authored test maps with no owner art.
 5. **Characters, abilities and power-ups**: ability costs/cooldowns/charges, unlocks, configurable characters and switching, forms, mounts/vehicles, weapons/equipment, companions and party capability foundations.
 6. **World structure and progression**: stage select, node maps/secret exits, connected world, ability gates, optional RPG inventory/stats/XP/levels, progression rules and character recruitment.
