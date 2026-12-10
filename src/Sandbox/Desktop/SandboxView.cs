@@ -1,0 +1,188 @@
+using System.Globalization;
+using System.Numerics;
+using KPlat.Engine;
+using Raylib_cs;
+using static Raylib_cs.Raylib;
+
+namespace KPlat.Sandbox;
+
+internal sealed class SandboxView : IDisposable {
+  private static readonly Color Sky = new(20, 33, 43, 255);
+  private static readonly Color Grid = new(34, 53, 62, 255);
+  private static readonly Color Ink = new(213, 229, 211, 255);
+  private static readonly Color Mint = new(151, 218, 183, 255);
+  private static readonly Color Amber = new(248, 181, 109, 255);
+  private readonly RenderTexture2D target;
+  private readonly Texture2D actorArt;
+  private readonly Texture2D tile;
+  private readonly Texture2D ledge;
+  private readonly Texture2D ramp;
+  private readonly SpriteSpec sprite;
+  private readonly string[] help;
+
+  public SandboxView(string art, DesktopInput input) {
+    sprite = ContentJson.Read<SpriteSpec>(Path.Combine(art, "sprite.json"));
+    if (sprite.Width is < 1 or > 1024 || sprite.Height is < 1 or > 1024 ||
+        sprite.FootX < 0 || sprite.FootX > sprite.Width || sprite.FootY < 0 || sprite.FootY > sprite.Height ||
+        sprite.Scale is < 0.1f or > 8)
+      throw new InvalidDataException($"{art}/sprite.json: invalid frame, anchor or scale.");
+    help = [
+      input.Help(Actions.Left, Actions.Right, Actions.Down),
+      input.Help(Actions.Jump, Actions.Run, Actions.Pause),
+      input.Help(Actions.Debug, Actions.Reset, Actions.Scene, Actions.Profile, Actions.Fullscreen)
+    ];
+    actorArt = LoadArt(art, "actor.png", sprite.Width * 7, sprite.Height);
+    tile = LoadArt(art, "solid.png", 64, 64);
+    ledge = LoadArt(art, "one-way.png", 64, 16);
+    ramp = LoadArt(art, "slope.png", 64, 64);
+    target = LoadRenderTexture(TrackingCamera.Width, TrackingCamera.Height);
+    SetTextureFilter(target.Texture, TextureFilter.Point);
+  }
+
+  public void Dispose() {
+    UnloadRenderTexture(target);
+    UnloadTexture(actorArt);
+    UnloadTexture(tile);
+    UnloadTexture(ledge);
+    UnloadTexture(ramp);
+  }
+
+  public void Draw(SandboxSession session) {
+    var settings = session.CameraSettings;
+    Vector2 center = session.Camera.Center;
+    Vector2 half = new(TrackingCamera.Width / (2 * settings.Zoom), TrackingCamera.Height / (2 * settings.Zoom));
+    Camera2D camera = new() {
+      Offset = new(TrackingCamera.Width / 2, TrackingCamera.Height / 2),
+      Target = center,
+      Zoom = settings.Zoom
+    };
+
+    BeginTextureMode(target);
+    ClearBackground(Sky);
+    BeginMode2D(camera);
+    DrawGrid(center - half, center + half);
+    foreach (Shape shape in session.Scene.Definition.Geometry) DrawShape(shape);
+    foreach (var sign in Course.Signs) DrawText(sign.Text, sign.X, sign.Y, 23, Ink);
+    DrawActor(session);
+    if (session.Debug) DrawWorldDebug(session);
+    EndMode2D();
+    if (session.Rules.ShowHud) DrawHud(session);
+    if (session.Debug) DrawDiagnostics(session);
+    if (session.Paused) {
+      DrawRectangle(774, 466, 372, 112, Sky);
+      DrawText("PAUSED", 873, 491, 42, Amber);
+      DrawText("Use Pause to resume", 847, 545, 20, Ink);
+    }
+    EndTextureMode();
+
+    Box fit = TrackingCamera.Letterbox(GetScreenWidth(), GetScreenHeight());
+    BeginDrawing();
+    ClearBackground(Color.Black);
+    DrawTexturePro(target.Texture, new(0, 0, TrackingCamera.Width, -TrackingCamera.Height),
+      Rect(fit), Vector2.Zero, 0, Color.White);
+    EndDrawing();
+  }
+
+  private void DrawActor(SandboxSession session) {
+    Motor actor = session.Actor;
+    bool moving = Math.Abs(actor.Velocity.X) > 20;
+    int cycle = (int)(session.ActiveSeconds * 9) % 2;
+    int frame = !actor.Grounded ? (actor.Velocity.Y < 0 ? 5 : 6) :
+      moving ? (Math.Abs(actor.Velocity.X) > session.Rules.Movement.WalkSpeed + 8 ? 3 : 1) + cycle : 0;
+    float anchor = actor.Facing < 0 ? sprite.Width - sprite.FootX : sprite.FootX;
+    DrawTexturePro(actorArt, new(frame * sprite.Width, 0, sprite.Width * actor.Facing, sprite.Height),
+      new(actor.Feet.X - anchor * sprite.Scale, actor.Feet.Y - sprite.FootY * sprite.Scale,
+        sprite.Width * sprite.Scale, sprite.Height * sprite.Scale), Vector2.Zero, 0, Color.White);
+  }
+
+  private static void DrawDiagnostics(SandboxSession session) {
+    Motor a = session.Actor;
+    Tuning t = session.Rules.Movement;
+    var c = session.CameraSettings;
+    var sources = session.Rules.Sources;
+    (string Name, float Value)[] tuning = [
+      ("acceleration", t.Acceleration), ("deceleration", t.Deceleration), ("walkSpeed", t.WalkSpeed),
+      ("runSpeed", t.RunSpeed), ("gravity", t.Gravity), ("jumpSpeed", t.JumpSpeed), ("airControl", t.AirControl),
+      ("holdGravity", t.HoldGravity), ("holdTime", t.HoldTime), ("releaseSpeed", t.ReleaseSpeed),
+      ("fallSpeed", t.FallSpeed), ("coyote", t.Coyote), ("buffer", t.Buffer), ("zoom", c.Zoom),
+      ("deadX", c.DeadX), ("deadY", c.DeadY), ("lookAhead", c.LookAhead)
+    ];
+    DrawRectangle(18, 18, 480, 574, new Color(13, 24, 32, 240));
+    DrawText($"{session.Scene.Definition.Id} / {session.Profile.Name}", 34, 32, 24, Mint);
+    DrawText($"Velocity {a.Velocity.X:F1}, {a.Velocity.Y:F1}", 34, 65, 19, Ink);
+    DrawText($"Grounded {a.Grounded}   Support {a.Support?.Id ?? "-"}", 34, 91, 19, Ink);
+    DrawText($"Coyote {a.CoyoteRemaining:F3}s   Buffer {a.BufferRemaining:F3}s", 34, 117, 19, Ink);
+    DrawText($"HUD {session.Rules.ShowHud} [{sources["showHud"]}]", 34, 143, 19, Ink);
+    for (int i = 0; i < tuning.Length; i++) {
+      var (name, value) = tuning[i];
+      string source = name == "zoom" ? session.ZoomSource : sources[name];
+      string line = $"{name}  {value.ToString("0.###", CultureInfo.InvariantCulture)}  [{source}]";
+      DrawText(line, 34, 173 + i * 21, 18, session.Selected == name ? Amber : Ink);
+    }
+    DrawText("PgUp/PgDn select   -/= edit   Backspace restore", 34, 535, 17, Mint);
+    DrawText("F3 scene   F4 profile   F2 reset   F1 close", 34, 559, 17, Mint);
+  }
+
+  private static void DrawGrid(Vector2 low, Vector2 high) {
+    for (float x = MathF.Floor(low.X / 64) * 64; x <= high.X; x += 64)
+      DrawLineV(new(x, low.Y), new(x, high.Y), Grid);
+    for (float y = MathF.Floor(low.Y / 64) * 64; y <= high.Y; y += 64)
+      DrawLineV(new(low.X, y), new(high.X, y), Grid);
+  }
+
+  private void DrawHud(SandboxSession session) {
+    DrawRectangle(18, 952, 1884, 109, new Color(13, 24, 32, 235));
+    DrawText($"PLATFORMING SANDBOX   /   {session.Profile.Name}", 35, 965, 21, Mint);
+    for (int i = 0; i < help.Length; i++) DrawText(help[i], 35, 992 + i * 20, 17, Ink);
+  }
+
+  private void DrawShape(Shape shape) {
+    Box bounds = shape.Bounds;
+    if (shape.IsSlope) {
+      int facing = shape.Surface == Surface.RiseRight ? 1 : -1;
+      DrawTexturePro(ramp, new(0, 0, 64 * facing, 64), Rect(bounds), Vector2.Zero, 0, Color.White);
+      return;
+    }
+    var texture = shape.Surface == Surface.OneWay ? ledge : tile;
+    for (float y = bounds.Y; y < bounds.Bottom; y += texture.Height)
+      for (float x = bounds.X; x < bounds.Right; x += texture.Width) {
+        float width = Math.Min(texture.Width, bounds.Right - x);
+        float height = Math.Min(texture.Height, bounds.Bottom - y);
+        DrawTexturePro(texture, new(0, 0, width, height), new(x, y, width, height), Vector2.Zero, 0, Color.White);
+      }
+  }
+
+  private static void DrawWorldDebug(SandboxSession session) {
+    Motor actor = session.Actor;
+    DrawRectangleLinesEx(Rect(actor.Collider), 2, Amber);
+    DrawCircleV(actor.Feet, 4, Mint);
+    if (actor.Support is Shape support) {
+      DrawLineEx(actor.Feet, actor.Feet + 52 * support.Normal, 3, Mint);
+      DrawLineEx(new(support.Bounds.X, support.Floor(support.Bounds.X)),
+        new(support.Bounds.Right, support.Floor(support.Bounds.Right)), 2, Mint);
+    }
+    var body = actor.Collider;
+    if (actor.WallNormal != Vector2.Zero) {
+      Vector2 contact = new(actor.WallNormal.X > 0 ? body.X : body.Right, body.Y + body.Height / 2);
+      DrawLineEx(contact, contact + actor.WallNormal * 48, 3, Amber);
+    }
+    if (actor.CeilingNormal != Vector2.Zero)
+      DrawLineEx(new(actor.Feet.X, body.Y), new(actor.Feet.X, body.Y + 48), 3, Amber);
+    DrawRectangleLinesEx(Rect(session.Scene.Definition.Bounds), 3, Amber);
+    var c = session.CameraSettings;
+    Vector2 center = session.Camera.Center;
+    DrawRectangleLinesEx(new(center.X - c.DeadX / c.Zoom, center.Y - c.DeadY / c.Zoom,
+      2 * c.DeadX / c.Zoom, 2 * c.DeadY / c.Zoom), 2, Mint);
+  }
+
+  private static Texture2D LoadArt(string root, string name, int width, int height) {
+    string path = Path.Combine(root, name);
+    Texture2D texture = LoadTexture(path);
+    if (texture.Id == 0 || texture.Width != width || texture.Height != height)
+      throw new InvalidDataException($"{path}: expected a readable {width}x{height} image.");
+    SetTextureFilter(texture, TextureFilter.Point);
+    return texture;
+  }
+
+  private static Rectangle Rect(Box box) => new(box.X, box.Y, box.Width, box.Height);
+}
