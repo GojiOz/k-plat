@@ -118,6 +118,8 @@ internal sealed class SandboxView : IDisposable {
       environmentView.DrawPhysicalOverlay(activePhysical, session.Rules.ShowHud, session.Debug,
         session.Actor.Locomotion is not null && session.Debug ? 275 : 135);
     traversalView?.DrawOverlay(session);
+    if (session.Debug && (session.Scene.TravelEnabled || session.Scene.Definition.Markers?.Zones?.Count > 0))
+      DrawTravelDiagnostics(session);
     if (!session.Paused && session.Rules.ShowHud && session.ExitPrompt is { } door)
       DrawText(session.ExitError ?? (door.Activation == "interact" ? $"Interact   {door.Id}" : door.Id),
         700, 900, 23, Mint);
@@ -176,14 +178,6 @@ internal sealed class SandboxView : IDisposable {
     }
     DrawText("PgUp/PgDn select   -/= edit   Backspace restore", 34, 535, 17, Mint);
     DrawText("F3 scene   F4 profile   F2 reset   F1 close", 34, 559, 17, Mint);
-    if (session.Scene.TravelEnabled || session.Scene.Definition.Markers?.Zones?.Count > 0) {
-      DrawRectangle(505, 18, 910, 128, new Color(13, 24, 32, 240));
-      DrawText(session.TravelDebug, 520, 29, 18, Mint);
-      DrawText(session.TravelStateDebug, 520, 53, 17, Ink);
-      DrawText(session.CameraDebug, 520, 77, 16, Ink);
-      var viewport = session.Viewport;
-      DrawText($"Viewport {viewport.X:F1}, {viewport.Y:F1}  {viewport.Width:F1} × {viewport.Height:F1}", 520, 101, 17, Ink);
-    }
     if (ignored.Length == 0) return;
     DrawText("Drop-through surfaces", 34, 584, 16, Mint);
     for (int i = 0; i < ignored.Length; i++)
@@ -217,6 +211,18 @@ internal sealed class SandboxView : IDisposable {
         float height = Math.Min(texture.Height, bounds.Bottom - y);
         DrawTexturePro(texture, new(0, 0, width, height), new(x, y, width, height), Vector2.Zero, 0, Color.White);
       }
+  }
+
+  private static void DrawTravelDiagnostics(SandboxSession session) {
+    const int X = 515;
+    const int Y = 752;
+    DrawRectangle(X, Y, 1370, 128, new Color(13, 24, 32, 245));
+    DrawText(session.TravelDebug, X + 15, Y + 11, 18, Mint);
+    DrawText(session.TravelStateDebug, X + 15, Y + 36, 17, Ink);
+    DrawText(session.CameraDebug, X + 15, Y + 60, 17, Ink);
+    var viewport = session.Viewport;
+    DrawText($"Viewport {viewport.X:F1}, {viewport.Y:F1}  {viewport.Width:F1} × {viewport.Height:F1}",
+      X + 15, Y + 84, 17, Ink);
   }
 
   private static void DrawWorldDebug(SandboxSession session) {
