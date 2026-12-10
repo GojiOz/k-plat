@@ -54,7 +54,7 @@ internal sealed class SandboxSession {
       return;
     }
     if (pressed.HasFlag(Actions.Debug)) Debug = !Debug;
-    if (pressed.HasFlag(Actions.Fullscreen)) ToggleFullscreen();
+    if (pressed.HasFlag(Actions.Fullscreen)) ToggleBorderlessWindowed();
 
     if (pressed.HasFlag(Actions.Pause)) {
       Paused = !Paused;

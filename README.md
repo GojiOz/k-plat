@@ -35,7 +35,7 @@ The executable test harness is dependency-free beyond .NET and returns a nonzero
 | Reset to the current entry | F2 | Unbound |
 | Cycle course / practice | F3 | Unbound |
 | Cycle Precise / Momentum | F4 | Unbound |
-| Fullscreen | F11 | Unbound |
+| Borderless fullscreen | F11 | Unbound |
 
 Up is available as a directional action. The current course uses Down for intentional platform drop-through. See [CONTENT_REFERENCE.md](CONTENT_REFERENCE.md) for rebinding.
 
