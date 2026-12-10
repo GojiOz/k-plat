@@ -26,8 +26,9 @@ internal sealed class SandboxSession {
   private static readonly string[] TuningFields =
     ["acceleration", "deceleration", "walkSpeed", "runSpeed", "gravity", "jumpSpeed", "airControl", "zoom"];
   private readonly SandboxContent content;
-  private readonly Dictionary<string, SceneInstance> combatCache = new();
+  private readonly Dictionary<string, SceneInstance> sceneCache = new();
   private readonly string[] sceneIds;
+  private readonly Dictionary<string, Motor> movementCache = new();
   private Motor? movementActor;
   private readonly FixedStep clock = new();
   private readonly ActionBuffer gameplay = new();
@@ -49,7 +50,7 @@ internal sealed class SandboxSession {
 
   public void Advance(double elapsed, Actions held, Actions taps) {
     const Actions gameplayActions = Actions.Left | Actions.Right | Actions.Up | Actions.Down | Actions.Jump | Actions.Run |
-      Actions.Primary | Actions.Secondary | Actions.Special;
+      Actions.Primary | Actions.Secondary | Actions.Special | Actions.Interact;
     gameplay.Sample(held & gameplayActions, taps & gameplayActions);
     commands.Sample(held & ~gameplayActions, taps & ~gameplayActions);
     Actions pressed = commands.Consume().Pressed;
@@ -117,12 +118,20 @@ internal sealed class SandboxSession {
         }
         return;
       }
-      Actor.Tick(Scene, Rules.Movement, snapshot.Held, snapshot.Pressed);
+      Scene.TickMovement(Actor, Rules.Movement, snapshot.Held, snapshot.Pressed);
       ActiveSeconds += FixedStep.Seconds;
       respawn = Actor.Feet.Y > Scene.Definition.Bounds.Bottom;
       Track(false);
     });
-    if (respawn && Scene.Combat is null) Restart();
+    if (respawn && Scene.Combat is null && Scene.Environment is null) Restart();
+    else if (respawn && Scene.Combat is null) {
+      Scene.Environment!.RequestReset();
+      movementActor = Scene.Spawn(Actor.Size);
+      movementCache[sceneId] = movementActor;
+      gameplay.SuppressHeld();
+      clock.Reset();
+      Track(true);
+    }
     else if (respawn) clock.Reset();
   }
 
@@ -157,23 +166,36 @@ internal sealed class SandboxSession {
 
   private void Restart(bool fresh = false) {
     Rules = content.Effective(sceneId, Profile, patch);
-    if (fresh) combatCache.Clear();
+    if (fresh) {
+      sceneCache.Clear();
+      movementCache.Clear();
+    }
     if (content.CombatRules[sceneId].Enabled) {
       var player = content.Player(sceneId, Profile);
-      if (!combatCache.TryGetValue(sceneId, out SceneInstance? cached)) {
+      if (!sceneCache.TryGetValue(sceneId, out SceneInstance? cached)) {
         Scene = new(content.Definitions[sceneId]);
         Scene.EnableCombat(content.Catalog!, content.CombatRules[sceneId], content.Enemies[sceneId], player);
-        combatCache.Add(sceneId, Scene);
+        sceneCache.Add(sceneId, Scene);
       } else {
         Scene = cached;
         var combat = Scene.Combat!;
         if (combat.Player.Spec != player.Spec) combat.SwitchPlayer(player);
       }
     } else {
-      Scene = new(content.Definitions[sceneId]);
-      movementActor = Scene.Spawn(profileIndex % 2 == 0 ? new(44, 104) : new(52, 110));
+      bool cachedEnvironment = content.Definitions[sceneId].Environment?.Enabled == true;
+      Vector2 size = profileIndex % 2 == 0 ? new(44, 104) : new(52, 110);
+      if (cachedEnvironment && sceneCache.TryGetValue(sceneId, out SceneInstance? cached)) {
+        Scene = cached;
+        movementActor = movementCache.TryGetValue(sceneId, out Motor? motor) &&
+          motor.Size == size ? motor : Scene.Spawn(size);
+      } else {
+        Scene = new(content.Definitions[sceneId]);
+        movementActor = Scene.Spawn(size);
+        if (cachedEnvironment) sceneCache.Add(sceneId, Scene);
+      }
+      if (cachedEnvironment) movementCache[sceneId] = movementActor;
     }
-    ActiveSeconds = Scene.Combat?.TickIndex * FixedStep.Seconds ?? 0;
+    ActiveSeconds = (Scene.Combat?.TickIndex ?? Scene.Environment?.TickIndex ?? 0) * FixedStep.Seconds;
     gameplay.SuppressHeld();
     clock.Reset();
     Track(true);

@@ -1,0 +1,66 @@
+{
+  "actors": [
+    {
+      "id": "riding-walker",
+      "actor": "sandbox:walker",
+      "x": 820,
+      "y": 865,
+      "movement": {
+        "walkSpeed": 0,
+        "runSpeed": 0
+      }
+    },
+    {
+      "id": "permanent-guard",
+      "actor": "sandbox:pursuer",
+      "x": 4630,
+      "y": 900
+    }
+  ],
+  "checkpoints": [
+    {
+      "id": "bank-checkpoint",
+      "area": {
+        "x": 1060,
+        "y": 790,
+        "width": 65,
+        "height": 110
+      },
+      "x": 1100,
+      "y": 900
+    },
+    {
+      "id": "spring-checkpoint",
+      "area": {
+        "x": 3240,
+        "y": 790,
+        "width": 85,
+        "height": 110
+      },
+      "x": 3280,
+      "y": 900
+    },
+    {
+      "id": "trap-checkpoint",
+      "area": {
+        "x": 5410,
+        "y": 790,
+        "width": 65,
+        "height": 110
+      },
+      "x": 5445,
+      "y": 900
+    },
+    {
+      "id": "finish-checkpoint",
+      "area": {
+        "x": 6460,
+        "y": 790,
+        "width": 75,
+        "height": 110
+      },
+      "x": 6500,
+      "y": 900
+    }
+  ]
+}

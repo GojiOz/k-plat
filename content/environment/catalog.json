@@ -1,0 +1,179 @@
+{
+  "shuttle": {
+    "kind": "platform",
+    "art": "env-shuttle",
+    "speed": 115,
+    "dwell": 35
+  },
+  "lift": {
+    "kind": "platform",
+    "art": "env-lift",
+    "surface": "oneWay",
+    "travel": "signal",
+    "speed": 135
+  },
+  "diagonal": {
+    "kind": "platform",
+    "art": "env-diagonal",
+    "surface": "oneWay",
+    "speed": 100,
+    "dwell": 24
+  },
+  "belt": {
+    "kind": "conveyor",
+    "art": "env-belt",
+    "belt": -230
+  },
+  "ice": {
+    "kind": "ice",
+    "art": "env-ice",
+    "traction": 0.09
+  },
+  "wind": {
+    "kind": "wind",
+    "art": "env-wind",
+    "wind": 1500
+  },
+  "spring": {
+    "kind": "spring",
+    "art": "env-spring",
+    "launch": {
+      "x": 430,
+      "y": -1080
+    },
+    "cooldown": 42
+  },
+  "crumble": {
+    "kind": "crumble",
+    "art": "env-crumble",
+    "surface": "oneWay",
+    "activation": "first",
+    "delay": 36,
+    "regenerate": 130,
+    "rules": {
+      "reset": true
+    }
+  },
+  "reward": {
+    "kind": "reward",
+    "art": "env-reward",
+    "hits": [
+      "head"
+    ],
+    "rewardScore": 150,
+    "rewardAmmo": 4,
+    "teams": [
+      "player"
+    ]
+  },
+  "wall": {
+    "kind": "block",
+    "art": "env-wall",
+    "hp": 2,
+    "hits": [
+      "melee",
+      "projectile"
+    ],
+    "regenerate": 420,
+    "teams": [
+      "player"
+    ]
+  },
+  "shutter": {
+    "kind": "platform",
+    "art": "env-shutter",
+    "speed": 210,
+    "dwell": 48
+  },
+  "toggle": {
+    "kind": "switch",
+    "art": "env-toggle",
+    "mode": "toggle",
+    "teams": [
+      "player"
+    ]
+  },
+  "key": {
+    "kind": "key",
+    "art": "env-key",
+    "teams": [
+      "player"
+    ]
+  },
+  "door": {
+    "kind": "gate",
+    "art": "env-door",
+    "teams": [
+      "player"
+    ]
+  },
+  "plate": {
+    "kind": "plate",
+    "art": "env-plate",
+    "teams": [
+      "player"
+    ]
+  },
+  "latch": {
+    "kind": "plate",
+    "art": "env-latch",
+    "mode": "latched",
+    "teams": [
+      "player"
+    ]
+  },
+  "spike": {
+    "kind": "hazard",
+    "art": "env-spike",
+    "damage": 2,
+    "damageType": "spike",
+    "cooldown": 60,
+    "teams": [
+      "player"
+    ]
+  },
+  "lava": {
+    "kind": "hazard",
+    "art": "env-lava",
+    "damage": 0,
+    "lethal": true,
+    "damageType": "heat",
+    "teams": [
+      "player"
+    ]
+  },
+  "trap": {
+    "kind": "trap",
+    "art": "env-trap",
+    "mode": "signal",
+    "warning": 55,
+    "active": 42,
+    "recovery": 75,
+    "damage": 2,
+    "teams": [
+      "player"
+    ]
+  },
+  "pulse": {
+    "kind": "trap",
+    "art": "env-pulse",
+    "warning": 80,
+    "active": 32,
+    "recovery": 65,
+    "damage": 1,
+    "teams": [
+      "player"
+    ]
+  },
+  "crusher": {
+    "kind": "crusher",
+    "art": "env-crusher",
+    "speed": 360,
+    "dwell": 25,
+    "damage": 2,
+    "cooldown": 54,
+    "teams": [
+      "player"
+    ]
+  }
+}

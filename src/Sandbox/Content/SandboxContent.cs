@@ -11,6 +11,7 @@ internal sealed class SandboxContent {
   public string ArtPath { get; }
   public CombatCatalog? Catalog { get; }
   public Dictionary<string, CombatSprite>? CombatSprites { get; }
+  public string[] EnvironmentArt { get; }
   public IReadOnlyDictionary<string, SceneDefinition> Definitions { get; }
   public IReadOnlyDictionary<string, CombatRules> CombatRules { get; }
   public IReadOnlyDictionary<string, CombatSpawn[]> Enemies { get; }
@@ -63,6 +64,10 @@ internal sealed class SandboxContent {
       CombatRuleResolver.Actor(true, player.Rules, null);
     }
 
+    var environmentCatalog = Manifest.Environment is string environmentFile
+      ? ContentJson.Read<Dictionary<string, EnvironmentSpec>>(Resolve(path, environmentFile))
+      : new Dictionary<string, EnvironmentSpec>();
+    EnvironmentArt = environmentCatalog.Values.Select(s => s.Art).Distinct(StringComparer.Ordinal).ToArray();
     foreach (var (id, patch) in Scenes) {
       string scenePath = Resolve(path, Manifest.Scenes[id]);
       CombatRules combatRules = CombatRuleResolver.Scene(Rules.Combat, patch.Rules?.Combat);
@@ -70,12 +75,29 @@ internal sealed class SandboxContent {
       CombatRuleResolver.Actor(true, patch.Player, null);
       CombatCourse? course = patch.CombatCourse is string coursePath
         ? ContentJson.Read<CombatCourse>(Resolve(scenePath, coursePath)) : null;
-      SceneDefinition definition = Course.Build(id, course);
+      SceneDefinition layout = Course.Build(id, course);
+      EnvironmentLayoutData? data = patch.EnvironmentCourse is string environmentPath
+        ? ContentJson.Read<EnvironmentLayoutData>(Resolve(scenePath, environmentPath)) : null;
+      CombatValidation.Require(data is null || data.Objects is not null, $"{id}: environment course requires objects.");
+      var environment = new EnvironmentDefinition(Rules.Environment, patch.Rules?.Environment,
+        environmentCatalog, data?.Objects ?? [], layout.Bounds, data?.Goal);
+      CombatValidation.Require(!environment.Enabled || data is not null, $"{id}: enabled environment requires course data.");
+      CombatValidation.Require(!environment.Enabled || combatRules.Enabled || !environment.Objects.Any(o => o.Enabled &&
+        (o.Damage && o.Spec.Kind is ("hazard" or "trap" or "crusher") && (o.Spec.Damage > 0 || o.Spec.Lethal) ||
+         o.Spec.RewardHp > 0 || o.Spec.RewardAmmo > 0 || o.Spec.RewardScore > 0 ||
+         o.Spec.Hits?.Any(h => h is "melee" or "projectile") == true)),
+        $"{id}: enabled damage, combat rewards and attack hits require combat.");
+      SceneDefinition definition = new(layout.Id, layout.Bounds, layout.Geometry, layout.Entry, layout.Combat, environment);
+      var probe = new SceneInstance(definition);
       definitions.Add(id, definition);
       CombatValidation.Require(course is null || definition.Combat is not null && Catalog is not null,
         $"{id}: combat course requires a combat layout and catalog.");
       CombatValidation.Require(!combatRules.Enabled || course is not null, $"{id}: enabled combat requires course data.");
-      if (course is null) continue;
+      if (course is null) {
+        foreach (var size in new System.Numerics.Vector2[] { new(44, 104), new(52, 110) })
+          ValidateRespawn(probe, definition.Entry, size, id);
+        continue;
+      }
       CombatValidation.Course(definition, Catalog!);
       enemies.Add(id, course.Actors.Select(placement => {
         ActorSpec actor = Catalog!.Actors[placement.Actor];
@@ -84,18 +106,21 @@ internal sealed class SandboxContent {
         CombatValidation.Require(actor.Phases is null || policy.Damage == "numericHp" && policy.Respawn == "never",
           $"{placement.Id}: bosses require numericHp and never renewal.");
         CombatValidation.Require(actor.Phases is null || actor.Team != "player", $"{placement.Id}: boss must oppose player.");
+        CombatValidation.Require(probe.Safe(new(placement.X, placement.Y), new(actor.Width, actor.Height)),
+          $"{placement.Id}: unsafe initial actor placement.");
         return new CombatSpawn(placement.Id, new(placement.X, placement.Y), actor, policy,
           RuleResolver.Resolve(Rules, patch.Rules ?? new(), actor.Movement ?? new(), placement.Movement ?? new()).Movement);
       }).ToArray());
       foreach (Profile profile in Profiles.Where(p => p.Actor is not null)) {
         CombatSpawn player = Player(id, profile);
         System.Numerics.Vector2 size = new(player.Spec.Width, player.Spec.Height);
-        CombatValidation.Require(CombatValidation.Safe(definition, definition.Entry, size), $"{id}: unsafe player entry.");
+        ValidateRespawn(probe, definition.Entry, size, id);
         foreach (CheckpointSpec point in course.Checkpoints ?? [])
-          CombatValidation.Require(CombatValidation.Safe(definition, new(point.X, point.Y), size),
-            $"{point.Id}: unsafe checkpoint for {profile.Id}.");
+          ValidateRespawn(probe, new(point.X, point.Y), size, $"{point.Id} ({profile.Id})");
       }
     }
+
+    EnvironmentArtwork.Validate(ArtPath, EnvironmentArt);
 
     foreach (var scene in Scenes)
       foreach (var profile in Profiles)
@@ -132,4 +157,9 @@ internal sealed class SandboxContent {
       throw new InvalidDataException($"{owner}: path leaves the content directory: {path}");
     return resolved;
   }
+  private static void ValidateRespawn(SceneInstance scene, System.Numerics.Vector2 feet, System.Numerics.Vector2 size, string id) {
+    CombatValidation.Require(scene.Safe(feet, size), $"{id}: unsafe entry or checkpoint.");
+    scene.Definition.Environment?.ValidateRespawn(new(feet.X - size.X / 2, feet.Y - size.Y, size.X, size.Y));
+  }
+
 }

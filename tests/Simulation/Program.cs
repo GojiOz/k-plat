@@ -14,7 +14,8 @@ using System.Numerics;
   ("camera dead zones, clamp and letterbox", Camera),
   ("rule precedence, explicit false/zero and scope isolation", Rules),
   ("invalid content and range diagnostics", Invalid),
-  .. CombatChecks.All
+  .. CombatChecks.All,
+  .. EnvironmentChecks.All
 ];
 int failed = 0;
 foreach (var test in checks) {

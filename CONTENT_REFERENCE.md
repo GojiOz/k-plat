@@ -1,6 +1,6 @@
 # Sandbox content reference
 
-The desktop executable reads `content/game.json` from its executable directory. Keys are case-sensitive. JSON types must match the tables. Omit optional fields to inherit. Null, duplicate keys and unknown properties are rejected. Paths must be relative to the owning manifest directory and stay inside it. There is one sandbox game with two movement scenes and two variants of a shared combat layout.
+The desktop executable reads `content/game.json` from its executable directory. Keys are case-sensitive. JSON types must match the tables. Omit optional fields to inherit. Null, duplicate keys and unknown properties are rejected. Paths must be relative to the owning manifest directory and stay inside it. There is one sandbox game with two movement scenes, two variants of a shared combat layout, and a dynamic environment layout.
 
 ## Manifest
 
@@ -11,11 +11,12 @@ The desktop executable reads `content/game.json` from its executable directory. 
 | `rules` | string | Required. Game rules file. |
 | `input` | string | Required. Input bindings file. |
 | `art` | string | Required. Artwork directory. |
-| `scenes` | object | Required. Maps `course`, `practice` and optionally `combat-hp` and `combat-arcade` to patch files. |
+| `scenes` | object | Required. Maps `course`, `practice` and optionally `combat-hp`, `combat-arcade` and `environment` to patch files. |
 | `profiles` | string array | Required. At least two non-combat-only profiles. First eligible profile is selected at startup. |
 | `combat` | string | Optional path to a combat catalog. |
+| `environment` | string | Optional path to an environment archetype dictionary. |
 
-A game rules document has optional `showHud` (boolean), `camera` (object), `movement` (object) and `combat` (object). A scene patch document has optional `rules` (same structure as game rules) and `placement` (movement object for the sandbox's controlled actor). A profile has required `id` (unique nonempty string), `name` (nonempty display string), and `movement` (object, possibly empty).
+A game rules document has optional `showHud` (boolean), `camera` (object), `movement` (object), `combat` (object) and `environment` (object). A scene patch document has optional `rules` (same structure as game rules) and `placement` (movement object for the sandbox's controlled actor). A profile has required `id` (unique nonempty string), `name` (nonempty display string), and `movement` (object, possibly empty).
 
 Scene settings resolve engine → game → scene. Movement resolves engine → game → scene → profile/archetype → placement → session. Fields merge independently. A present zero or false overrides inherited values. F1 displays the source of each effective field. A scene cannot inherit a prior scene's overrides. For example, `practice.json` contains:
 
@@ -64,7 +65,7 @@ The motor uses swept axis contacts in substeps of at most 4 units per axis at va
 
 ## Input
 
-`keyboard`, `buttons` and `axes` are required objects mapping case-sensitive action names to arrays of string bindings. Empty arrays or omitted actions leave that device action unbound. Actions are `Left`, `Right`, `Up`, `Down`, `Jump`, `Run`, `Pause`, `Debug`, `Reset`, `Fullscreen`, `Scene`, `Profile`, `Primary`, `Secondary` and `Special`. See the shipped `content/input.json` for a complete example.
+`keyboard`, `buttons` and `axes` are required objects mapping case-sensitive action names to arrays of string bindings. Empty arrays or omitted actions leave that device action unbound. Actions are `Left`, `Right`, `Up`, `Down`, `Jump`, `Run`, `Pause`, `Debug`, `Reset`, `Fullscreen`, `Scene`, `Profile`, `Primary`, `Secondary`, `Special` and `Interact`. See the shipped `content/input.json` for a complete example.
 
 Keyboard and button values use Raylib-cs 7.0.2 enum names, such as `Space` and `RightFaceDown`. Axes use a Raylib-cs axis name plus direction sign, such as `LeftX-` or `RightTrigger+`. Thresholds are optional numbers in 0.05–0.95. `stickThreshold` defaults to 0.28 on the signed stick axis. `triggerThreshold` defaults to 0.35 on the 0–1 travel range. Live tuning keys are fixed debug shortcuts. Combat bindings can be omitted in movement-only content.
 
@@ -150,7 +151,7 @@ Each `phases` element requires `threshold` (first is 1, second strictly between 
 | `lifetime` | integer 1–3600 | 90. |
 | `radius` | number >0–128 | 6. Square hit volume half-width and half-height. |
 | `aim` | `horizontal`, `eightWay` | horizontal. Aim is locked at action start. |
-| `terrain` | boolean | true. Sweep against solids, including checking the muzzle segment. One-ways and slopes are pass-through for projectiles. |
+| `terrain` | boolean | true. Sweep against static and dynamic solids, including checking the muzzle segment. One-ways and slopes are pass-through for projectiles. |
 | `pierce` | boolean | false. A projectile can hit each eligible target once; nonpiercing shots stop on the first eligible target even if it is protected. Walls win ties, and tied actors use ordinal ID order. |
 | `art` | art ID | `bolt`. |
 
@@ -164,3 +165,58 @@ Scene patches may reference `combatCourse`, a path relative to that scene patch.
 | `goal` | optional scene-space box | Overlap after boss defeat records course clear. |
 
 Enemies do not physically block one another or the player. A valid stomp tests the descending crossing and horizontal overlap before contact damage. On death the player gets a fresh motor, HP and starting ammo. Existing projectiles clear and held inputs must be released. F4 keeps the fraction of health, remaining lives and existing finite ammo stock, and clears the player's action and shots. Pause and focus changes cancel charge and queued chains. Combat PNG dimensions and anchors come from `art/combat-sprites.json`. Entries use `width`, `height`, `footX`, `footY`, and `scale` with the same bounds as movement artwork, plus `frames` (3 for actors and 1 for props/effects). Width, height, anchors and frames are required, scale defaults to 1. PNG filenames are the art IDs with `.png` appended. Art IDs cannot contain a colon.
+
+## Dynamic environments
+
+The optional game rules field `environment.available` is game-only (boolean, false). `environment.enabled` (boolean, false) can be overridden per scene. Enabling an unavailable environment or putting `available` in scene rules fails validation. An enabled scene needs an `environmentCourse` path relative to its scene patch. The manifest's `environment` file is an optional dictionary of archetypes. Environment scenes work without combat when effective damage, combat rewards, and melee/projectile block hits are absent. Non-damaging hazards may remain visible.
+
+The optional game/scene `environment.objects` policy and archetype/placement `rules` use three booleans. Precedence is engine → game → scene → archetype → placement. `enabled` (true) instantiates the object, `damage` (true) permits hazard damage, and `reset` (false) opts into death reset at checkpoint or entry. False explicitly overrides true. Resets wait for clearance, and keys, keyed unlocks, and reward provenance persist. A claimed drop stays collected and an unclaimed drop persists. F2 clears the cache and all provenance.
+
+An environment course has required `objects` (array, can be empty), and optional `goal` (scene-space box, overlap records course clear). Values are in world units. Each placement has these fields.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `id` | ID | Required, unique in scene and distinct from static shape IDs |
+| `object` | ID | Required archetype reference |
+| `area` | box | Required positive scene-space box |
+| `path` | array of `{"x":number,"y":number}` | Used only by platforms and crushers. At least two distinct top-left positions. First equals area's top left. Each waypoint box must fit the bounds. |
+| `signal` | ID | Published by a switch or plate. Read by a signal gate, lift, trap or block with a signal hit. |
+| `key` | ID | Required on key pickups and keyed gates. Gate control is exactly one of key or signal. |
+| `drop` | box | Required exactly when a block dispenses HP, ammo or score. The pickup spawns here. Must fit the scene and clear its source block and static solids. |
+| `rules` | policy | Optional placement override |
+
+### Archetypes
+
+`kind` and `art` are required. `art` is a strip ID in the manifest's art directory with `.png` appended. Art IDs cannot include a colon. All times are integer active 60 Hz ticks. Numeric bounds include their endpoints unless shown otherwise. Fields that apply to one kind are inactive on other kinds unless incompatible configurations are explicitly rejected.
+
+| Field | Type, range and default | Effect |
+| --- | --- | --- |
+| `kind` | enum | `platform`, `crusher`, `conveyor`, `ice`, `wind`, `spring`, `crumble`, `block`, `reward`, `switch`, `plate`, `key`, `gate`, `hazard`, `trap` |
+| `surface` | `solid` (default), `oneWay` | Collider type. Blocks, rewards and crushers require solid. Regions, triggers and pickups have no collider. |
+| `teams` | unique team ID array, omitted matches all | Filters surface effects, hazard damage, plate occupancy, switch/key use and actor block hits. Empty matches no actors. Geometry blocks independently. |
+| `speed`, `dwell` | (0,2400] units/s, 120; 0–36000 ticks, 0 | Waypoint speed and full ticks waiting after arrival |
+| `travel` | `pingPong` (default), `loop`, `signal` | Reverse at ends, travel last-to-first, or seek last while on and first while off. Signal reversal follows the same segments backward. |
+| `belt` | −2400–2400 units/s, 0 | Support-only displacement independent of motor speed |
+| `traction` | 0–4, 1 | Ground acceleration/deceleration multiplier on ice |
+| `wind` | −2400–2400 units/s², 0 | Horizontal acceleration while overlapping. Overlapping wind sums clamp to ±2400. |
+| `launch` | point, default (0,0) | Spring velocity. X −2400–2400, Y −2400 to below 0 required on springs. |
+| `cooldown` | 0–36000, 30 | Shared spring or per-actor hazard/crusher cooldown. At most one activation per tick. |
+| `activation` | `support` (default), `trigger`, `first` | Supported spring or sustained crumble contact. Spring-only `trigger` uses overlap instead of collision. Crumble-only `first` continues its warning after leaving. Springs require fresh contact and cancel held-jump effects on launch. |
+| `delay` | 0–36000, 30 | Crumble warning ticks. Zero can remove the collider on the contact tick. |
+| `regenerate` | optional 0–36000 | Only block/crumble. Omit for no timed restoration. Zero retries from the next tick. Restoration waits for clearance. |
+| `hp` | (0,10000], 1 | Block HP. Head strikes subtract 1. Attack hits use move damage. Reward blocks activate on a single eligible hit. |
+| `hits` | unique nonempty array of `head`, `melee`, `projectile`, `signal` | Required on blocks and rewards. Head requires an upward ceiling strike. Melee checks nearest intersecting solid with line of sight and the attack registry. Terrain-enabled projectile hits the earliest solid. A rising signal applies full block HP once. |
+| `spentSolid` | boolean, true | Spent reward keeps collision |
+| `rewardHp`, `rewardAmmo`, `rewardScore` | number 0–10000, integer 0–9999, integer 0–100000, defaults 0 | Block dispenses one pickup. Player overlap collects if HP/ammo benefits or score is positive. |
+| `mode` | enum per kind | Switch requires `toggle` or `once`. Plate uses `momentary` (default) or `latched`. Trap uses periodic `momentary` or `signal`. Other kinds use default `momentary`. |
+| `consumeKey` | boolean, true | Remove or retain one key of the gate's ID when first unlocked. |
+| `damage`, `damageType` | number 0–10000, 1; ID, `hazard` | Shared damage pipeline for hazards, crushers and traps |
+| `lethal` | boolean, false | A successful hit kills even with zero numeric damage. Immunity, iframes and boss vulnerability apply. |
+| `knockX`, `knockY` | 0–2400 units/s, 180/240 | Horizontal impulse away from hazard and upward impulse |
+| `warning`, `active`, `recovery` | 0–36000, 1–36000, 0–36000 defaults 30/30/60 | Trap phase lengths. A ready signal trap starts on a rising edge. Each actor can take one successful hit in the active phase. A zero warning starts active on the trigger tick. |
+
+For example, a scene can enable dynamic objects but set `"objects":{"damage":false}`, then set `"rules":{"damage":true,"reset":true}` on a particular hazard placement in a combat course. Use `content/environment/` for complete shipped examples.
+
+Interact uses a fresh edge and acts on the first eligible placement in ordinal ID order. Switches require overlap. A keyed gate can be unlocked within 28 world units. A plate samples living eligible actors after movement and damage. Multiple sources for a signal combine with logical OR. Consumers read the preceding active tick's snapshot and cannot emit derived signals. Key inventory is local to the cached scene.
+
+Moving geometry stops and retries when the full tick displacement is blocked. A crusher may damage an actor on swept push contact even when blocked. Down + Jump ignores the moving one-way platform by ID until the actor leaves its horizontal extent, lands on another support, or their top passes the lowest top plane on its path. Slopes remain static. Solid terrain wins projectile ties against actors, and terrain IDs order tied solids. Gate closing and regrowth retry if occupied. Authored entry and checkpoint positions must clear dynamic hazards, initial solids and mobile travel paths. Pause, focus suspension, hit-stop, inactive scenes and game-over freeze timers.

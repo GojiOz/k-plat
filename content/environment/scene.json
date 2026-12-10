@@ -1,0 +1,15 @@
+{
+  "rules": {
+    "environment": {
+      "enabled": true
+    },
+    "combat": {
+      "lives": 0,
+      "enemies": {
+        "respawn": "never"
+      }
+    }
+  },
+  "environmentCourse": "objects.json",
+  "combatCourse": "combat.json"
+}

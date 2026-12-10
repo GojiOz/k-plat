@@ -32,3 +32,7 @@ Implement loading and validation of a game manifest and general rules, at least 
 ## Milestone 2 subset
 
 The shipped schema adds a typed `combat` patch under game and scene rules, and typed actor patches at archetype and placement scope. See [CONTENT_REFERENCE.md](CONTENT_REFERENCE.md) for exact keys, defaults, precedence, clock and reset semantics. The arcade scene uses one-hit defaults with numeric boss and permanent placement exceptions. The HP scene uses the same catalog and placements with numeric defaults. Camera, timed, checkpoint and permanent renewal are implemented. Scene-re-entry renewal and conditional renewal remain deferred.
+
+## Milestone 3A subset
+
+The optional environment rules distinguish game-only availability from scene activation. Enabled, damage and reset object policies resolve through game, scene, archetype and placement. See [CONTENT_REFERENCE.md](CONTENT_REFERENCE.md) for the supported fields and clock.
