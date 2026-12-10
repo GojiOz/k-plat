@@ -16,6 +16,10 @@ public sealed class SceneTravel(TravelRules? game = null) {
 
   public int DormantDeaths => State?.Deaths ?? preCombatDeaths;
 
+  public void ClampDormantHp(float? maxHp) {
+    if (State is { } state && maxHp is float max) State = state with { Hp = Math.Min(state.Hp, max) };
+  }
+
   public void MovementDeath() {
     if (State is { } state) State = state with { Deaths = state.Deaths + 1 };
     else preCombatDeaths++;
@@ -70,7 +74,12 @@ public sealed class SceneTravel(TravelRules? game = null) {
       view(false, !died);
       if (died) return new(Active: true, Died: true);
     }
-    return new(TryTravel(scene, scene.Combat?.Player.Motor ?? actor, destination), Active: true);
+    var controlled = scene.Combat?.Player.Motor ?? actor;
+    if (controlled.Character is { Available: true } character)
+      foreach (var marker in scene.Definition.Markers?.Unlocks ?? [])
+        if (marker.Area.Overlaps(controlled.Collider))
+          character.ChangeUnlock(marker.Change, scene.Definition.Id, marker.Id);
+    return new(TryTravel(scene, controlled, destination), Active: true);
   }
 
   public TravelArrival? TryTravel(SceneInstance source, Motor actor,
@@ -141,7 +150,7 @@ public sealed class SceneTravel(TravelRules? game = null) {
       if (exit.Held == "transfer") {
         if (held.Prop?.Placement.Transferable != true)
           return Reject("This held entity cannot transfer.");
-        attachment = room.Physical?.Attachment(arriving, held, target.Spawn?.Physical);
+        attachment = room.Physical?.Attachment(arriving, held, target.Physical ?? target.Spawn?.Physical);
         if (attachment is null || parkedProp is not null)
           return Reject("Destination cannot accept the held prop.");
       }
@@ -171,13 +180,19 @@ public sealed class SceneTravel(TravelRules? game = null) {
     if (room.Combat is { } combat && target.Spawn is { } spawn) {
       arriving = combat.Arrive(spawn with { Feet = feet }, resources, preCombatDeaths);
       room.ConfigureArrival(arriving, facing == 0 ? actor.Facing : facing);
+      if (resources is null && actor.Character is { } run) combat.SeedCharacterAmmo(run);
       resources = combat.Capture(resources);
       if (previous > 0) combat.EnterAgain();
     }
-    if (attachment is Vector2 anchor) room.Physical!.AcceptProp(held!, arriving, anchor, target.Spawn?.Physical);
+    if (attachment is Vector2 anchor) room.Physical!.AcceptProp(held!, arriving, anchor, target.Physical ?? target.Spawn?.Physical);
     if (exit.PreserveVelocity && arriving.GravitySign == actor.GravitySign && attachment is null &&
         room.SafeArrivalMotion(arriving, actor.Velocity))
       arriving.Velocity = actor.Velocity;
+    arriving.Character = actor.Character;
+    actor.Character = null;
+    arriving.CharacterPhysical = target.Physical;
+    arriving.Character?.CancelInput();
+    if (arriving.Character is not null) arriving.Locomotion?.InheritFormLimits(actor.Locomotion, arriving.Grounded);
     room.TravelOccupancy(arriving);
     room.TravelInteract = false;
     State = resources;

@@ -60,9 +60,10 @@ public sealed class PhysicalDefinition {
     }).ToArray());
   }
 
-  public PhysicalSettings Actor(bool player, PhysicalPolicy? archetype, PhysicalPolicy? placement) =>
-    PhysicalSettings.Resolve(player ? game?.Player : game?.Actors, player ? scene?.Player : scene?.Actors,
-      archetype, placement);
+  public PhysicalSettings Actor(bool player, PhysicalPolicy? archetype, PhysicalPolicy? placement, PhysicalPolicy? form = null) =>
+    form is null
+      ? PhysicalSettings.Resolve(player ? game?.Player : game?.Actors, player ? scene?.Player : scene?.Actors, archetype, placement)
+      : PhysicalSettings.Resolve(player ? game?.Player : game?.Actors, player ? scene?.Player : scene?.Actors, archetype, form, placement);
 
   internal bool Accepts(PhysicalProp prop) =>
     catalog.TryGetValue(prop.Placement.Prop, out var spec) && spec == prop.Spec &&

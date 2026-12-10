@@ -95,3 +95,20 @@ The Pump Annex adds `art/pump-conduits.png` (768 × 896). This original backgrou
 These are static PNGs with top-left image coordinates and tile-layer atlas cells bottom-aligned to the 64 px map grid before applying the tileset draw offset. Runtime actor and mechanism artwork still comes from the existing catalog references. Replace an atlas with a same-size PNG to preserve its grid, tile IDs and collision metadata. If changing grid geometry, edit the TSJ and recheck the maps' local tile references. When changing image-layer dimensions, update the corresponding dimensions in the map if Tiled has saved them there. Restart the executable after updating deployed files.
 
 `python3 tools/generate_tiled_art.py` regenerates missing originals with Pillow and preserves existing replacement art. Build, validation and play require only the checked-in PNGs.
+
+## Character lab placeholders
+
+The character lab uses separate three-frame horizontal PNG strips under `content/art/`. Frames are idle, startup/charge and active. World-facing mirrors at the foot anchor. Authored form art also follows wall, ceiling and gravity orientation. The transform ring uses the form's authored effect duration and is drawn in the view.
+
+| PNG stem | Frame pixels | Foot anchor |
+| --- | --- | --- |
+| `forms-dockhand` | 58 × 113 | 29, 109 |
+| `forms-swift` | 60 × 101 | 30, 97 |
+| `forms-relay` | 62 × 105 | 31, 101 |
+| `forms-bulwark` | 102 × 162 | 51, 158 |
+| `forms-kite` | 93 × 99 | 46, 95 |
+| `forms-newt` | 70 × 63 | 35, 59 |
+
+`forms-dockhand-portrait.png`, `forms-swift-portrait.png` and `forms-relay-portrait.png` are 48 × 48 single frames with anchor (48,48). The view uses the same `combat-sprites.json` metadata for sprites and portraits. Update frame sizes and anchor when replacing art, and run the content validator before launch. Collider and hurtbox dimensions are independent of sprite sizes.
+
+`content/tiled/art/forms-concourse-signs.png` and `forms-foundry-signs.png` are transparent 2560 × 896 signage layers at world origin. The two TMJ rooms reuse the original Structure TSJ and terrain PNG. `tools/generate_character_lab.py` generates the placeholders and initial room layouts using Python and Pillow. Run it on a clean working copy when regenerating the fixtures because it rewrites these specific art and TMJ files. Normal Tiled editing and game builds use the checked-in files directly.

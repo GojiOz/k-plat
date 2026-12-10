@@ -31,7 +31,16 @@ public sealed class SceneDefinition {
       new System.Collections.ObjectModel.ReadOnlyDictionary<string, Box>(new Dictionary<string, Box>(markers.CameraZones, StringComparer.Ordinal)),
       markers.EntryFacing is null ? null :
         new System.Collections.ObjectModel.ReadOnlyDictionary<string, int>(new Dictionary<string, int>(markers.EntryFacing, StringComparer.Ordinal)),
-      markers.Zones is null ? null : Array.AsReadOnly(markers.Zones.ToArray()));
+      markers.Zones is null ? null : Array.AsReadOnly(markers.Zones.ToArray()),
+      markers.Unlocks is null ? null : Array.AsReadOnly(markers.Unlocks.ToArray()));
+    var unlockIds = new HashSet<string>(StringComparer.Ordinal);
+    foreach (var unlock in Markers?.Unlocks ?? []) {
+      CombatValidation.Id(unlock.Id);
+      CombatValidation.Id(unlock.Change.Id);
+      CombatValidation.Require(unlockIds.Add(unlock.Id) && Enum.IsDefined(unlock.Change.Kind),
+        $"{id}/{unlock.Id}: invalid unlock kind or duplicate marker.");
+      EnvironmentValidation.Area(unlock.Area, Bounds, unlock.Id);
+    }
     Travel = travel;
     environment?.ValidateGeometry(Geometry);
     physical?.ValidateGeometry(this);

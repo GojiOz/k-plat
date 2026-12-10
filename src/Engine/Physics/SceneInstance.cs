@@ -293,6 +293,38 @@ public sealed class SceneInstance {
     actor.Feet = actor.Feet with { Y = target };
   }
 
+  public void BindCharacter(Motor motor, CharacterRun run, PhysicalSettings? physical = null) {
+    motor.Character = run;
+    motor.CharacterPhysical = physical;
+  }
+
+  internal bool CanChangeForm(Motor motor, Vector2 size, bool forced, out string reason) {
+    reason = "Put down the held object or finish the physical interaction.";
+    if (Physical?.Carrier == motor || Physical?.Grip is not null ||
+        Physical?.Targets.Any(t => t.SeparatingFrom == motor || t.Id == motor.Support?.Id) == true) return false;
+    reason = "Finish the current movement or hitstun.";
+    if (!forced && (Combat?.CanChangeForm == false || motor.GravitySign < 0 ||
+        motor.Locomotion?.Mode is not (null or "normal" or "crouch" or "wallSlide" or "swim"))) return false;
+    reason = "Destination collider is obstructed.";
+    return SafeArrival(motor.Feet, size);
+  }
+
+  internal Motor ChangeForm(Motor motor, FormTarget target, FormPolicy policy) {
+    Physical?.DetachForTravel(motor);
+    Motor replacement = Combat is { } combat
+      ? combat.ChangeForm(target.Combat!, policy.Iframes)
+      : Spawn(target.Size, motor.Feet, target.Traversal);
+    replacement.Character = motor.Character;
+    motor.Character = null;
+    replacement.CharacterPhysical = target.Physical;
+    ConfigureArrival(replacement, motor.Facing);
+    replacement.Locomotion?.InheritFormLimits(motor.Locomotion, motor.Grounded && replacement.Grounded);
+    if (policy.KeepVelocity && replacement.GravitySign == motor.GravitySign && SafeArrivalMotion(replacement, motor.Velocity))
+      replacement.Velocity = motor.Velocity;
+    TravelOccupancy(replacement);
+    return replacement;
+  }
+
   public bool Safe(Vector2 feet, Vector2 size) {
     var body = new Box(feet.X - size.X / 2, feet.Y - size.Y, size.X, size.Y);
     return !(Physical?.Geometry().Any(s => s.Bounds.Overlaps(body)) ?? false) &&
@@ -301,6 +333,13 @@ public sealed class SceneInstance {
       (shape.Surface == Surface.Solid && shape.Bounds.Overlaps(body) ||
        shape.Surface == Surface.OneWay && shape.Bounds.OverlapsX(body.X, body.Right) &&
        body.Y < shape.Bounds.Y && body.Bottom > shape.Bounds.Y)) ?? false);
+  }
+
+  internal Actions PendingFormInteraction(Motor motor, Actions pressed) {
+    if (motor.Character?.PendingReturn != true) return pressed;
+    if (Physical?.Carrier == motor && (pressed & (Actions.Context | Actions.Grab)) != 0 &&
+        Physical.CanDrop(Physical.Carried!, motor)) Physical.DropForTravel(motor);
+    return pressed & ~(Actions.Context | Actions.Grab);
   }
 
   internal bool SafeArrivalMotion(Motor motor, Vector2 velocity) {
@@ -377,10 +416,11 @@ public sealed class SceneInstance {
   }
 
   public void TickMovement(Motor actor, Tuning tuning, Actions held, Actions pressed, Actions released = Actions.None) {
+    pressed = PendingFormInteraction(actor, pressed);
     Vector2 size = actor.Size;
     Vector2 entry = Arrival ?? Definition.Entry;
     Box reserve = new(entry.X - size.X / 2, entry.Y - size.Y, size.X, size.Y);
-    Physical?.Begin(actor, null, "player", reserve);
+    Physical?.Begin(actor, actor.CharacterPhysical, "player", reserve);
     if (Environment is { } environment) {
       List<EnvironmentBody> bodies = [new(actor, "player")];
       Physical?.AddBodies(bodies);

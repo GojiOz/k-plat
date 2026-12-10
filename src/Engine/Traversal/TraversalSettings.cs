@@ -256,7 +256,7 @@ public sealed record TraversalSettings {
       .Select(group => $"{group.Key}: {string.Join("/", group.Select(pair => pair.Key))}")) };
   }
 
-  internal static void Validate(TraversalPatch patch, string source) {
+  public static void Validate(TraversalPatch patch, string source) {
     Range(patch.AirJumps, 0, 8, nameof(AirJumps));
     Range(patch.AirJumpSpeed, 1, 2400, nameof(AirJumpSpeed));
     Range(patch.AirDashes, 0, 8, nameof(AirDashes));

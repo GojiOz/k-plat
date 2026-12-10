@@ -19,6 +19,7 @@ internal sealed class SandboxView : IDisposable {
   private readonly Texture2D ramp;
   private readonly SpriteSpec sprite;
   private readonly string[] help;
+  private readonly string formHelp;
   private readonly MapView mapView = new();
   private readonly EnvironmentView environmentView;
   private readonly CombatView? combatView;
@@ -35,6 +36,8 @@ internal sealed class SandboxView : IDisposable {
       input.Help(Actions.Jump, Actions.Run, Actions.Pause),
       input.Help(Actions.Debug, Actions.Reset, Actions.Scene, Actions.Profile, Actions.Fullscreen)
     ];
+    formHelp = input.Help(Actions.NextForm, Actions.Transform)
+      .Replace("NextForm", "Next form", StringComparison.Ordinal);
     if (traversal) traversalView = new(art, input, exotic);
     actorArt = LoadArt(art, "actor.png", sprite.Width * 7, sprite.Height);
     tile = LoadArt(art, "solid.png", 64, 64);
@@ -78,6 +81,13 @@ internal sealed class SandboxView : IDisposable {
     }
     var combat = session.Scene.Combat;
     traversalView?.DrawWorld(session);
+    if (session.Character is { } run) {
+      foreach (var marker in session.Scene.Definition.Markers?.Unlocks ?? [])
+        if (!run.IsClaimed(session.Scene.Definition.Id, marker.Id))
+          DrawRectangleLinesEx(Rect(marker.Area), 3, Amber);
+      if (run.Effect > 0) DrawCircleLines((int)session.Actor.Center.X, (int)session.Actor.Center.Y,
+        session.Actor.Size.Y * 0.7f + run.Effect, Mint);
+    }
     if (session.Scene.Definition.Id == "exotic")
       foreach (var sign in ExoticLayout.Signs) DrawText(sign.Text, sign.X, sign.Y, 23, Ink);
     if (session.Scene.Definition.Id == "traversal")
@@ -123,6 +133,7 @@ internal sealed class SandboxView : IDisposable {
     if (!session.Paused && session.Rules.ShowHud && session.ExitPrompt is { } door)
       DrawText(session.ExitError ?? (door.Activation == "interact" ? $"Interact   {door.Id}" : door.Id),
         700, 900, 23, Mint);
+    DrawCharacter(session);
     if (session.Paused) {
       DrawRectangle(774, 466, 372, 112, Sky);
       DrawText("PAUSED", 873, 491, 42, Amber);
@@ -140,6 +151,11 @@ internal sealed class SandboxView : IDisposable {
 
   private void DrawActor(SandboxSession session) {
     Motor actor = session.Actor;
+    if (session.FormArt is { } art) {
+      bool flash = session.Scene.Combat?.Player.Flash % 4 >= 2;
+      combatView!.DrawForm(art, actor, flash ? Amber : Color.White, facing: actor.Facing);
+      return;
+    }
     if (traversalView?.DrawPose(actor, session.Scene.Combat?.Player.Flash > 0) == true) return;
     bool moving = Math.Abs(actor.Velocity.X) > 20;
     int cycle = (int)(session.ActiveSeconds * 9) % 2;
@@ -149,6 +165,54 @@ internal sealed class SandboxView : IDisposable {
     DrawTexturePro(actorArt, new(frame * sprite.Width, 0, sprite.Width * actor.Facing, sprite.Height),
       new(actor.Feet.X - anchor * sprite.Scale, actor.Feet.Y - sprite.FootY * sprite.Scale,
         sprite.Width * sprite.Scale, sprite.Height * sprite.Scale), Vector2.Zero, 0, session.Scene.Combat?.Player.Flash > 0 ? Amber : Color.White);
+  }
+
+  private void DrawCharacter(SandboxSession session) {
+    if (session.Character is not { } run) return;
+    if (session.SelectingCharacter) {
+      DrawRectangle(0, 0, TrackingCamera.Width, TrackingCamera.Height, new Color(13, 24, 32, 248));
+      DrawText("Choose a character", 680, 275, 48, Mint);
+      for (int i = 0; i < session.Roster.Count; i++)
+        DrawText(session.RosterName(i), 685, 367 + i * 42, 30, i == session.RosterIndex ? Amber : Ink);
+      DrawText(formHelp, 685, 410 + session.Roster.Count * 42, 22, Ink);
+      return;
+    }
+    if (!session.Rules.ShowHud && !session.Debug) return;
+    var lines = new List<string>();
+    bool hud = session.Rules.ShowHud;
+    if (session.Debug || hud && session.CharacterFlag(r => r.ShowIdentity))
+      lines.Add($"{session.Identity!.Name} / {session.Profile.Name}");
+    if (hud && session.CharacterFlag(r => r.ShowSelector) && run.Available) {
+      lines.Add($"Selected: {session.SelectedFormName} {(run.IsUnlocked(run.Selected) ? "" : "(locked)")}");
+      lines.Add(formHelp);
+    }
+    bool showResources = session.Debug || hud && session.CharacterFlag(r => r.ShowResources);
+    if (showResources) lines.AddRange(run.Resources.PoolStatus.Concat(run.AbilityStatus(session.Debug)));
+    if (session.Debug) {
+      lines.Add($"Forms {(run.Available ? "enabled" : "disabled")} / abilities {(run.AbilitiesEnabled ? "enabled" : "disabled")}");
+      lines.AddRange(run.FormStatus);
+      lines.Add(run.TransitionStatus);
+      lines.Add($"Last cost {run.Resources.LastPurchase ?? "-"}");
+    }
+    if ((session.Debug || hud && session.CharacterFlag(r => r.ShowSelector)) &&
+        (run.Denied ?? run.Resources.Denied) is { } denied) lines.Add(denied);
+    if (!session.Debug && hud && session.CharacterFlag(r => r.ShowSelector) && (run.PendingReturn || run.Remaining > 0))
+      lines.Add(run.PendingReturn ? "Returning when clear" : $"Time left {Math.Ceiling(run.Remaining * FixedStep.Seconds):0}s");
+    if (lines.Count == 0) return;
+    var meters = showResources ? run.Resources.MeterValues.ToArray() : [];
+    int y = Math.Max(120, 850 - lines.Count * 22 - meters.Length * 11);
+    DrawRectangle(1215, y, 685, 18 + lines.Count * 22 + meters.Length * 11, new Color(13, 24, 32, 240));
+    if (hud && session.CharacterFlag(r => r.ShowIdentity) && session.Identity?.Portrait is { } portrait)
+      combatView!.DrawSprite(portrait, new(1890, y + 56), Color.White);
+    foreach (var line in lines) {
+      DrawText(line, 1227, y + 10, 16, Ink);
+      y += 22;
+    }
+    foreach (var meter in meters) {
+      DrawRectangle(1227, y + 7, 144, 5, Grid);
+      DrawRectangle(1227, y + 7, 144 * meter.Value / meter.Max, 5, Mint);
+      y += 11;
+    }
   }
 
   private static void DrawDiagnostics(SandboxSession session) {

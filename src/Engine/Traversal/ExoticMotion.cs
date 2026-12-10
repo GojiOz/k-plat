@@ -131,7 +131,7 @@ public sealed class ExoticMotion(TraversalSettings settings) {
 
   private bool Grapple(Motor motor, SceneInstance scene, Tuning tuning, Vector2 input, bool release) {
     if (Anchor is not { } point) return false;
-    if (release || settings.GrappleTicks > 0 && AttachedTicks >= settings.GrappleTicks ||
+    if (release || !motor.AbilityAllowed(AbilityAction.Grapple) || settings.GrappleTicks > 0 && AttachedTicks >= settings.GrappleTicks ||
         scene.GrapplePosition(point) is not Vector2 current ||
         !scene.GrappleVisible(motor, AttachPoint(motor), current)) {
       ReleaseGrapple(release ? "Grapple released" : "Anchor obstructed, unavailable or expired");
@@ -227,6 +227,11 @@ public sealed class ExoticMotion(TraversalSettings settings) {
     Rejected = reason;
   }
 
+  internal void InheritFormLimits(ExoticMotion? old, bool grounded) {
+    GrappleCooldown = old?.GrappleCooldown ?? 0;
+    if (!grounded && settings.GrappleUses > 0) GrappleUsed = settings.GrappleUses;
+  }
+
   private void ReleaseGrapple(string reason) {
     Anchor = null;
     AttachedTicks = 0;
@@ -298,10 +303,17 @@ public sealed class ExoticMotion(TraversalSettings settings) {
 
     if (grapple && !drop) {
       if (Candidate is not { } point || restricted || conventional || motor.IsCrouched ||
-          GrappleCooldown != 0 || settings.GrappleUses > 0 && GrappleUsed >= settings.GrappleUses) {
+          GrappleCooldown != 0 || settings.GrappleUses > 0 && GrappleUsed >= settings.GrappleUses ||
+          !motor.UseAbility(AbilityAction.Grapple, probe: true)) {
         Rejected ??= "Grapple unavailable in current state";
       } else {
         AnchorPosition = scene.GrapplePosition(point)!.Value;
+        bool costed = motor.HasAbilityBinding(AbilityAction.Grapple);
+        if (costed && !swing && Vector2.Distance(AttachPoint(motor), AnchorPosition) <= settings.PullStop + Contact) {
+          Rejected = "Anchor is inside pull stop distance";
+          return false;
+        }
+        var feet = motor.Feet;
         AnchorDelta = Vector2.Zero;
         RopeLength = settings.RopeInitial == 0
           ? Math.Clamp(Vector2.Distance(AttachPoint(motor), AnchorPosition), settings.RopeMin, settings.RopeMax)
@@ -310,7 +322,14 @@ public sealed class ExoticMotion(TraversalSettings settings) {
         Anchor = point;
         GrappleUsed++;
         motor.SpecialImpulse(motor.Velocity);
-        return Grapple(motor, scene, tuning, direction with { Y = 0 }, false);
+        bool moved = Grapple(motor, scene, tuning, direction with { Y = 0 }, false);
+        if (costed && Anchor is null && motor.Feet == feet) {
+          GrappleUsed--;
+          GrappleCooldown = 0;
+        } else {
+          motor.UseAbility(AbilityAction.Grapple);
+        }
+        return moved;
       }
     }
 

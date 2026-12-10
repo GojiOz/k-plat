@@ -2,10 +2,10 @@ namespace KPlat.Engine;
 
 public static class CombatRuleResolver {
   public static ResolvedActorPolicy Actor(bool player, ActorPolicy? game, ActorPolicy? scene,
-    ActorPolicy? archetype = null, ActorPolicy? placement = null) {
+    ActorPolicy? archetype = null, ActorPolicy? placement = null, ActorPolicy? form = null) {
     Dictionary<string, string> sources = new();
-    string[] layers = ["game", "scene", "archetype", "placement"];
-    ActorPolicy[] patches = [game ?? new(), scene ?? new(), archetype ?? new(), placement ?? new()];
+    string[] layers = ["game", "scene", "archetype", "form", "placement"];
+    ActorPolicy[] patches = [game ?? new(), scene ?? new(), archetype ?? new(), form ?? new(), placement ?? new()];
     T Pick<T>(string name, T fallback, Func<ActorPolicy, T?> read, Func<T, bool> valid) where T : struct {
       sources[name] = "engine";
       for (int i = 0; i < patches.Length; i++) {

@@ -1,0 +1,274 @@
+{
+  "protagonist": "dockhand",
+  "roster": [
+    "dockhand",
+    "swift",
+    "relay"
+  ],
+  "characters": {
+    "dockhand": {
+      "name": "Dockhand",
+      "baseForm": "dockhand",
+      "forms": [
+        "dockhand"
+      ],
+      "portrait": "forms-dockhand-portrait"
+    },
+    "swift": {
+      "name": "Swift",
+      "baseForm": "swift",
+      "forms": [
+        "swift"
+      ],
+      "pools": {
+        "flux": {
+          "max": 360,
+          "initial": 245,
+          "regen": 2,
+          "delay": 70
+        }
+      },
+      "unlockedAbilities": [
+        "burst"
+      ],
+      "portrait": "forms-swift-portrait"
+    },
+    "relay": {
+      "name": "Relay",
+      "baseForm": "relay",
+      "forms": [
+        "relay",
+        "bulwark",
+        "kite",
+        "newt"
+      ],
+      "unlockedForms": [
+        "bulwark",
+        "newt"
+      ],
+      "unlockedAbilities": [
+        "burst",
+        "pulse",
+        "morph",
+        "thrusters"
+      ],
+      "pools": {
+        "flux": {
+          "max": 360,
+          "initial": 245,
+          "regen": 2,
+          "delay": 70
+        }
+      },
+      "portrait": "forms-relay-portrait"
+    }
+  },
+  "forms": {
+    "dockhand": {
+      "name": "Dockhand",
+      "profile": "k-plat:precise",
+      "art": "forms-dockhand",
+      "width": 44,
+      "height": 104,
+      "physical": {
+        "strength": 3,
+        "range": 70
+      }
+    },
+    "swift": {
+      "name": "Swift",
+      "profile": "hybrid",
+      "art": "forms-swift",
+      "actor": "sandbox:blade",
+      "width": 39,
+      "height": 88,
+      "movement": {
+        "acceleration": 5100,
+        "runSpeed": 825
+      },
+      "traversal": {
+        "groundDash": true,
+        "airDashes": 1,
+        "airJumps": 1,
+        "wallSlide": true,
+        "wallJump": true
+      },
+      "physical": {
+        "strength": 2,
+        "range": 65
+      },
+      "actions": {
+        "Dash": "burst"
+      }
+    },
+    "relay": {
+      "name": "Relay",
+      "profile": "hybrid",
+      "art": "forms-relay",
+      "width": 46,
+      "height": 98,
+      "traversal": {
+        "groundDash": true,
+        "airDashes": 1
+      },
+      "physical": {
+        "strength": 3,
+        "range": 70
+      },
+      "actions": {
+        "Dash": "burst",
+        "ChargedShot": "pulse"
+      },
+      "actor": "sandbox:hybrid"
+    },
+    "bulwark": {
+      "name": "Bulwark",
+      "profile": "hybrid",
+      "art": "forms-bulwark",
+      "width": 83,
+      "height": 150,
+      "rules": {
+        "hp": 10
+      },
+      "damage": "absorb",
+      "movement": {
+        "walkSpeed": 190,
+        "runSpeed": 390,
+        "jumpSpeed": 730
+      },
+      "traversal": {
+        "slam": true,
+        "slamDamage": 5
+      },
+      "physical": {
+        "strength": 9,
+        "range": 80,
+        "carrySpeed": 0.95
+      },
+      "activation": "morph",
+      "startup": 6,
+      "effect": 26,
+      "cooldown": 38,
+      "resistance": {
+        "contact": 0.75
+      },
+      "hurt": {
+        "x": -36,
+        "y": -144,
+        "width": 72,
+        "height": 144
+      },
+      "actor": "sandbox:hybrid",
+      "melee": "bulwark-breaker",
+      "rangedEnabled": false
+    },
+    "kite": {
+      "name": "Kite",
+      "profile": "hybrid",
+      "art": "forms-kite",
+      "actor": "sandbox:gunner",
+      "width": 54,
+      "height": 88,
+      "movement": {
+        "runSpeed": 580
+      },
+      "traversal": {
+        "flight": true,
+        "flightTicks": 165,
+        "flightSpeed": 590,
+        "grapplePull": true,
+        "grappleNeutralUp": true,
+        "grappleAttack": true,
+        "grappleRange": 760,
+        "grappleUses": 2,
+        "airJumps": 1
+      },
+      "physical": {
+        "enabled": false
+      },
+      "actions": {
+        "Grapple": "winch",
+        "Flight": "thrusters",
+        "ChargedShot": "pulse"
+      },
+      "activation": "morph",
+      "duration": 960,
+      "effect": 19,
+      "cooldown": 35,
+      "keepVelocity": true,
+      "revertOnDepletion": true
+    },
+    "newt": {
+      "name": "Newt",
+      "profile": "hybrid",
+      "art": "forms-newt",
+      "actor": "sandbox:blade",
+      "width": 39,
+      "height": 55,
+      "traversal": {
+        "swim": true,
+        "swimAttack": true,
+        "surfaceCrawl": true,
+        "airJumps": 1,
+        "crawlWalls": true,
+        "crawlCeiling": true
+      },
+      "physical": {
+        "strength": 0
+      },
+      "activation": "morph",
+      "duration": 300,
+      "effect": 20,
+      "cooldown": 28,
+      "from": [
+        "relay",
+        "bulwark",
+        "kite"
+      ]
+    }
+  },
+  "abilities": {
+    "burst": {
+      "action": "dash",
+      "cost": {
+        "flux": 35
+      },
+      "cooldown": 38,
+      "charges": 2,
+      "recharge": 135
+    },
+    "winch": {
+      "action": "grapple",
+      "cost": {
+        "flux": 42
+      },
+      "cooldown": 26
+    },
+    "thrusters": {
+      "action": "flight",
+      "cost": {
+        "flux": 4
+      },
+      "drain": {
+        "flux": 3
+      },
+      "cooldown": 20
+    },
+    "pulse": {
+      "action": "chargedShot",
+      "cost": {
+        "flux": 68
+      },
+      "cooldown": 55,
+      "charges": 2,
+      "recharge": 145
+    },
+    "morph": {
+      "action": "transform",
+      "cost": {
+        "flux": 34
+      },
+      "cooldown": 40
+    }
+  }
+}

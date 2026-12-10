@@ -12,7 +12,16 @@ internal sealed class SandboxSession {
   public SceneInstance Scene { get; private set; } = null!;
   public Motor Actor => Scene.Combat?.Player.Motor ?? movementActor!;
   public Box Viewport => zoneCamera.Viewport;
-  public Profile Profile => content.Profiles[profileIndex];
+  public CharacterRun? Character { get; private set; }
+  public Profile Profile => Character is { } run ? content.FormProfile(run.Form) : content.Profiles[profileIndex];
+  public bool SelectingCharacter { get; private set; }
+  public CharacterSpec? Identity => Character is { } run ? content.Characters!.Characters[run.Id] : null;
+  public string? FormArt => Character is { } run ? content.CharacterArt(run.Form) : null;
+  public string? SelectedFormName => Character is { } run ? content.Characters!.Forms[run.Selected].Name : null;
+  public bool CharacterFlag(Func<CharacterRules, bool?> field) => content.CharacterFlag(sceneId, field);
+  public IReadOnlyList<string> Roster => content.Characters?.Roster ?? [];
+  public int RosterIndex { get; private set; }
+  public string RosterName(int index) => content.Characters!.Characters[Roster[index]].Name;
   public ResolvedRules Rules { get; private set; } = null!;
   public TrackingCamera Camera => zoneCamera.Camera;
   public CameraSettings CameraSettings => zoneCamera.Settings;
@@ -79,8 +88,13 @@ internal sealed class SandboxSession {
     travel = new(content.Rules.Travel);
     sceneIds = content.Scenes.Keys.ToArray();
     sceneId = content.Manifest.Entry;
-    SelectProfile(false);
-    Restart();
+    if (content.Characters is { } catalog) {
+      SelectingCharacter = catalog.Roster is not null;
+      StartCharacter(catalog.Protagonist);
+    } else {
+      SelectProfile(false);
+      Restart();
+    }
   }
 
   public void Advance(double elapsed, Actions held, Actions taps) =>
@@ -89,7 +103,7 @@ internal sealed class SandboxSession {
   internal void Advance(double elapsed, Actions held, Actions taps, bool hasFocus) {
     const Actions gameplayActions = Actions.Left | Actions.Right | Actions.Up | Actions.Down | Actions.Jump | Actions.Run |
       Actions.Primary | Actions.Secondary | Actions.Special | Actions.Interact | Actions.Grab | Actions.Context | Actions.Dash | Actions.Traversal |
-      Actions.Grapple | Actions.GravityFlip;
+      Actions.Grapple | Actions.GravityFlip | Actions.Transform | Actions.NextForm;
     gameplay.Sample(held & gameplayActions, taps & gameplayActions);
     commands.Sample(held & ~gameplayActions, taps & ~gameplayActions);
     Actions pressed = commands.Consume().Pressed;
@@ -108,6 +122,26 @@ internal sealed class SandboxSession {
     }
     if (pressed.HasFlag(Actions.Debug)) Debug = !Debug;
     if (pressed.HasFlag(Actions.Fullscreen)) ToggleBorderlessWindowed();
+
+    if (content.Characters is { } catalog) {
+      if (pressed.HasFlag(Actions.Reset)) {
+        SelectingCharacter = catalog.Roster is not null;
+        RosterIndex = 0;
+        StartCharacter(catalog.Protagonist);
+        return;
+      }
+      if (SelectingCharacter) {
+        var selection = gameplay.Consume().Pressed;
+        if (selection.HasFlag(Actions.NextForm))
+          RosterIndex = (RosterIndex + 1) % Roster.Count;
+        if (selection.HasFlag(Actions.Transform)) {
+          SelectingCharacter = false;
+          StartCharacter(Roster[RosterIndex]);
+        }
+        return;
+      }
+      pressed &= ~(Actions.Scene | Actions.Profile);
+    }
 
     if (pressed.HasFlag(Actions.Pause)) {
       Paused = !Paused;
@@ -148,7 +182,30 @@ internal sealed class SandboxSession {
     clock.Advance(elapsed, () => {
       if (respawn || transitioned) return;
       var snapshot = gameplay.ConsumeEdges();
-      var outcome = travel.Tick(Scene, Actor, Rules.Movement, snapshot.Held, snapshot.Pressed,
+      if (Character is { } run && !movementRespawnPending && !Actor.Beyond(Scene.Definition.Bounds) &&
+          Scene.Combat is not ({ Freeze: > 0 } or { GameOver: true } or { RespawnPending: true })) {
+        run.Advance(Actor.Grounded);
+        Motor old = Actor;
+        var replacement = run.TickForm(Scene, old, snapshot.Pressed, id => content.CharacterTarget(sceneId, id));
+        if (replacement != old) {
+          if (Scene.Combat is null) {
+            movementCache[sceneId] = movementActor = replacement;
+            travel.ClampDormantHp(content.CharacterTarget(sceneId, run.Form)?.MaxHp);
+          }
+          Rules = Effective();
+          gameplay.SuppressHeld();
+          snapshot = default;
+        }
+        if (run.PendingReturn) {
+          Scene.Combat?.CancelInput();
+          Actions allowed = Actions.Jump | Actions.Interact;
+          if (Scene.Physical?.Carrier == Actor) allowed |= Actions.Grab | Actions.Context;
+          snapshot = (snapshot.Held & ~Actions.Traversal, snapshot.Pressed & allowed, Actions.None);
+        }
+      }
+      var tuning = Character is { PendingReturn: true } returning
+        ? content.FormRules(sceneId, returning.BaseForm).Movement : Rules.Movement;
+      var outcome = travel.Tick(Scene, Actor, tuning, snapshot.Held, snapshot.Pressed,
         snapshot.Released, (snap, tick) => {
           Track(snap, tick);
           return Viewport;
@@ -156,6 +213,7 @@ internal sealed class SandboxSession {
       if (outcome.Active) ActiveSeconds += FixedStep.Seconds;
       else if (Scene.Combat?.GameOver != true) gameplay.SuppressHeld();
       if (outcome.Died) {
+        Rules = Effective();
         respawn = true;
         gameplay.SuppressHeld();
       }
@@ -170,19 +228,24 @@ internal sealed class SandboxSession {
         Scene.Definition.Traversal?.Enabled != true && Scene.Arrival is null) Restart();
     else if (respawn && Scene.Combat is null) {
       if (!movementRespawnPending) {
+        Character?.Death();
+        Rules = Effective();
         Scene.Environment?.RequestReset();
         Scene.Physical?.RequestReset();
         movementRespawnPending = true;
       }
       var feet = Scene.Arrival ?? Scene.Definition.Entry;
-      if (Scene.Arrival.HasValue && !Scene.SafeArrival(feet, Actor.Size)) {
-        Scene.TickVacant(feet, Actor.Size);
+      var target = Character is { } run ? content.CharacterTarget(sceneId, run.Form) : null;
+      var size = target?.Size ?? Actor.Size;
+      if ((Scene.Arrival.HasValue || Character is not null) && !Scene.SafeArrival(feet, size)) {
+        Scene.TickVacant(feet, size);
         gameplay.SuppressHeld();
         clock.Reset();
         return;
       }
       movementRespawnPending = false;
-      movementActor = Scene.Spawn(Actor.Size, feet, content.Traversal(sceneId, Profile));
+      movementActor = Scene.Spawn(size, feet, target?.Traversal ?? content.Traversal(sceneId, Profile));
+      AttachCharacter(target);
       if (Scene.Arrival.HasValue) Scene.ConfigureArrival(movementActor, Scene.ArrivalFacing);
       movementCache[sceneId] = movementActor;
       gameplay.SuppressHeld();
@@ -193,6 +256,7 @@ internal sealed class SandboxSession {
   }
 
   private void CancelInput() {
+    Character?.CancelInput();
     Actor.Locomotion?.CancelInput();
     Scene.Combat?.CancelInput();
   }
@@ -222,8 +286,51 @@ internal sealed class SandboxSession {
       return;
     }
 
-    Rules = content.Effective(sceneId, Profile, patch);
+    Rules = Effective();
     Track(false);
+  }
+
+  private ResolvedRules Effective() => Character is { } run
+    ? content.FormRules(sceneId, run.Form, patch) : content.Effective(sceneId, Profile, patch);
+
+  private void AttachCharacter(FormTarget? target) {
+    if (Character is not { } run) return;
+    run.Available = CharacterFlag(r => r.Enabled);
+    run.AbilitiesEnabled = CharacterFlag(r => r.Abilities);
+    run.Restrict(content.CharacterRestrictions(sceneId, r => r.BlockedForms),
+      content.CharacterRestrictions(sceneId, r => r.BlockedAbilities));
+    Scene.BindCharacter(Actor, run, target?.Physical);
+    if (Scene.Combat is { } combat)
+      combat.CharacterRespawn = () => content.CharacterTarget(sceneId, run.Form)!.Combat!;
+  }
+
+  private void StartCharacter(string id) {
+    Character = content.CreateCharacter(id);
+    sceneId = content.Manifest.Entry;
+    travel.Reset();
+    sceneCache.Clear();
+    movementCache.Clear();
+    liveProfiles.Clear();
+    movementRespawnPending = false;
+    Paused = false;
+    patch = null;
+    zoom = null;
+    Rules = Effective();
+    var target = content.CharacterTarget(sceneId, Character.Form)!;
+    Scene = new(content.Definitions[sceneId]);
+    Scene.TravelEnabled = travel.Enabled(Scene.Definition);
+    if (target.Combat is { } spawn) {
+      Scene.EnableCombat(content.Catalog!, content.CombatRules[sceneId], content.Enemies[sceneId], spawn);
+      Scene.Combat!.SeedCharacterAmmo(Character);
+    }
+    else movementCache[sceneId] = movementActor = Scene.Spawn(target.Size, Scene.Definition.Entry, target.Traversal);
+    sceneCache[sceneId] = Scene;
+    entryId = Scene.Definition.Markers?.DefaultEntry ?? "default";
+    AttachCharacter(target);
+    ActiveSeconds = 0;
+    gameplay.SuppressHeld();
+    clock.Reset();
+    Track(true);
   }
 
   private void Restart(bool fresh = false) {
@@ -306,13 +413,22 @@ internal sealed class SandboxSession {
   }
 
   internal TravelTarget? TravelDestination(string id, bool reentry) {
-    if (!content.Definitions.TryGetValue(id, out var definition) || !content.Eligible(id, Profile)) return null;
-    CombatSpawn? player = content.CombatRules[id].Enabled ? content.Player(id, Profile) : null;
+    if (!content.Definitions.TryGetValue(id, out var definition)) return null;
+    FormTarget? target = null;
+    if (Character is { } run) {
+      target = content.CharacterTarget(id, run.Form);
+      if (target is null || content.CharacterTarget(id, run.BaseForm) is null ||
+          run.Form != run.BaseForm && !content.CharacterFlag(id, r => r.Enabled) ||
+          content.CharacterRestrictions(id, r => r.BlockedForms).Contains(run.Form)) return null;
+    } else if (!content.Eligible(id, Profile)) return null;
+    CombatSpawn? player = Character is null
+      ? (content.CombatRules[id].Enabled ? content.Player(id, Profile) : null) : target?.Combat;
     if (!sceneCache.TryGetValue(id, out var room) || travel.Lifecycle(definition) == "resetOnReentry") {
       room = new(definition) { TravelEnabled = travel.Enabled(definition) };
       if (player is not null)
         room.EnableCombat(content.Catalog!, content.CombatRules[id], content.Enemies[id], player);
     }
+    if (target is not null) return new(room, target.Size, target.Traversal, target.Combat, target.Physical);
     Vector2 size = player is null ? (profileIndex % 2 == 0 ? new(44, 104) : new(52, 110)) :
       new(player.Spec.Width, player.Spec.Height);
     return new(room, size, player is null ? content.Traversal(id, Profile) : player.Traversal, player);
@@ -322,6 +438,7 @@ internal sealed class SandboxSession {
     zoneCamera.Update(Scene.Definition, Actor, Rules.Camera, zoom, snap, tick);
 
   private void ApplyArrival(TravelArrival arrival) {
+    if (Character is not null) movementCache.Remove(sceneId);
     Scene = arrival.Scene;
     sceneId = Scene.Definition.Id;
     entryId = arrival.Entry;
@@ -331,7 +448,8 @@ internal sealed class SandboxSession {
     profileCache[sceneId] = liveProfiles[sceneId] = profileIndex;
     patch = null;
     zoom = null;
-    Rules = content.Effective(sceneId, Profile);
+    Rules = Effective();
+    if (Character is { } run) AttachCharacter(content.CharacterTarget(sceneId, run.Form));
     ActiveSeconds = (Scene.Combat?.TickIndex ?? Scene.Environment?.TickIndex ?? Scene.Physical?.TickIndex ?? 0) * FixedStep.Seconds;
     gameplay.SuppressHeld();
     Track(true);

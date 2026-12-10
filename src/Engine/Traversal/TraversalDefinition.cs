@@ -82,14 +82,14 @@ public sealed class TraversalDefinition {
   }
 
   public TraversalSettings? Resolve(bool player, TraversalPatch? actor = null,
-    TraversalPatch? profile = null, TraversalPatch? placement = null, float height = float.MaxValue) {
+    TraversalPatch? profile = null, TraversalPatch? placement = null, float height = float.MaxValue, TraversalPatch? form = null) {
     var gameRole = player ? game?.Player : game?.Enemies;
     var sceneRole = player ? scene?.Player : scene?.Enemies;
     if (!Available && (gameRole is not null || sceneRole is not null || actor is not null ||
-        profile is not null || placement is not null))
+        profile is not null || form is not null || placement is not null))
       throw new InvalidDataException("Traversal tuning requires game availability.");
     var settings = TraversalSettings.Resolve(("game", gameRole), ("scene", sceneRole),
-      ("actor", actor), ("profile", profile), ("placement", placement));
+      ("actor", actor), ("profile", profile), ("form", form), ("placement", placement));
     if (settings.CrouchHeight >= height || settings.CrouchHurtHeight > height ||
         settings.CrouchHurtHeight > 0 && settings.CrouchHeight == 0)
       throw new InvalidDataException("Traversal crouch dimensions must fit the standing actor.");

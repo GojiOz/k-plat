@@ -32,7 +32,7 @@ internal sealed class CombatView : IDisposable {
     foreach (var (_, texture) in art.Values) UnloadTexture(texture);
   }
 
-  private void DrawActor(CombatActor actor, bool player, bool debug, TraversalView? traversal) {
+  private void DrawActor(CombatActor actor, bool player, bool debug, TraversalView? traversal, bool form = false) {
     int facing = actor.Attack?.Facing ?? (player ? actor.Motor.Facing : actor.Direction);
     int frame = actor.Attack?.Phase switch { "startup" => 1, "active" => 2, _ => 0 };
     string id = actor.Spec.Art;
@@ -46,7 +46,9 @@ internal sealed class CombatView : IDisposable {
     }
     Color tint = actor.Flash > 0 && actor.Flash % 4 >= 2 ? Amber :
       actor.Boss is not null && !actor.Vulnerable ? Color.Gray : Color.White;
-    if (traversal?.DrawExoticPose(actor.Motor, actor.Flash > 0) != true) DrawSprite(id, feet, tint, frame, facing);
+    if (form) {
+      DrawForm(id, actor.Motor, tint, frame, facing);
+    } else if (traversal?.DrawExoticPose(actor.Motor, actor.Flash > 0) != true) DrawSprite(id, feet, tint, frame, facing);
     if (actor.Attack?.Phase == "startup")
       DrawCircleV(feet - new Vector2(0, art[id].Sprite.Height * art[id].Sprite.Scale + 18), 8, Amber);
     if (actor.Boss is not null && actor.Vulnerable)
@@ -115,12 +117,23 @@ internal sealed class CombatView : IDisposable {
     DrawText(bindings + "    F3 scene    F4 profile    F2 fresh run", 35, 1027, 17, Mint);
   }
 
-  private void DrawSprite(string id, Vector2 anchor, Color tint, int frame = 0, int facing = 1) {
+  internal void DrawSprite(string id, Vector2 anchor, Color tint, int frame = 0, int facing = 1) {
     var (s, texture) = art[id];
     float x = facing > 0 ? s.FootX : s.Width - s.FootX;
     DrawTexturePro(texture, new(frame * s.Width, 0, s.Width * facing, s.Height),
       new(anchor.X - x * s.Scale, anchor.Y - s.FootY * s.Scale, s.Width * s.Scale, s.Height * s.Scale),
       Vector2.Zero, 0, tint);
+  }
+
+  internal void DrawForm(string id, Motor motor, Color tint, int frame = 0, int facing = 1) {
+    var (s, texture) = art[id];
+    float x = facing > 0 ? s.FootX : s.Width - s.FootX;
+    Vector2 normal = motor.SupportNormal;
+    float rotation = normal.X != 0 ? (normal.X > 0 ? 90 : -90) : normal.Y > 0 || motor.GravitySign < 0 ? 180 : 0;
+    Vector2 anchor = rotation == 0 ? motor.Feet : motor.LocalPoint(Vector2.Zero);
+    DrawTexturePro(texture, new(frame * s.Width, 0, s.Width * facing, s.Height),
+      new(anchor.X, anchor.Y, s.Width * s.Scale, s.Height * s.Scale),
+      new(x * s.Scale, s.FootY * s.Scale), rotation, tint);
   }
 
   public static void DrawStatus(CombatScene combat) {
@@ -155,7 +168,7 @@ internal sealed class CombatView : IDisposable {
       if (session.Debug) DrawCircleV(spawn.Definition.Feet, 5, Amber);
     }
     if (combat.Player.Attack is not null || combat.Player.Charge > 0 || session.Debug)
-      DrawActor(combat.Player, true, session.Debug, traversal);
+      DrawActor(combat.Player, true, session.Debug, traversal, session.Character is not null);
     foreach (var projectile in combat.Projectiles) {
       DrawSprite(projectile.Spec.Art, projectile.Position, Color.White);
       if (!session.Debug) continue;

@@ -1,0 +1,202 @@
+namespace KPlat.Engine;
+
+public sealed class CharacterRun {
+  private readonly Dictionary<string, FormPolicy> forms;
+  private readonly HashSet<string> unlocked;
+  private readonly HashSet<(string Scene, string Placement)> claimed = [];
+  private string? startupForm;
+  private int startup;
+  private string? returnReason;
+  private bool flightContinuing;
+  public string Id { get; }
+  public string BaseForm { get; }
+  public string Form { get; private set; }
+  public string Selected { get; private set; }
+  public AbilityResources Resources { get; }
+  public int Remaining { get; private set; }
+  public int Cooldown { get; private set; }
+  public int Effect { get; private set; }
+  public string? Denied { get; private set; }
+  public bool PendingReturn => returnReason is not null;
+  public bool Available { get; set; } = true;
+  public bool AbilitiesEnabled { get; set; } = true;
+  public bool RetainOnDeath { get; }
+  public int? InitialFiniteAmmo { get; }
+  private HashSet<string> restrictedForms = [];
+  private HashSet<string> restrictedAbilities = [];
+  public IEnumerable<string> FormStatus => forms.Keys.Select(f => $"{f} " + (!unlocked.Contains(f) ? "locked" :
+    restrictedForms.Contains(f) || !Available && f != BaseForm ? "owned / restricted" : "owned / available"));
+  public IEnumerable<string> AbilityStatus(bool all) {
+    var form = forms[Form];
+    var ids = all ? Resources.AbilityIds : (form.Actions?.Values.AsEnumerable() ?? [])
+      .Concat(form.Activation is { } activation ? [activation] : []).Distinct(StringComparer.Ordinal);
+    foreach (var id in ids)
+      yield return Resources.Status(id) + (Resources.Owned(id)
+        ? AbilitiesEnabled && !restrictedAbilities.Contains(id) ? "   owned / available" : "   owned / restricted"
+        : "   locked");
+  }
+  public string TransitionStatus => PendingReturn ? $"Returning: {returnReason}" :
+    startupForm is null ? $"Duration {Remaining} / cooldown {Cooldown}" : $"Starting {startupForm} in {startup} ticks";
+
+  public CharacterRun(string id, string baseForm, string startingForm, IEnumerable<FormPolicy> forms,
+    IEnumerable<string> unlocked, AbilityResources resources, bool retainOnDeath = false, int? initialFiniteAmmo = null) {
+    Id = id;
+    BaseForm = baseForm;
+    Form = Selected = startingForm;
+    RetainOnDeath = retainOnDeath;
+    InitialFiniteAmmo = initialFiniteAmmo;
+    Resources = resources;
+    this.forms = forms.ToDictionary(f => f.Id, f => f with {
+      From = f.From?.ToArray(), Actions = f.Actions is null ? null : new(f.Actions)
+    }, StringComparer.Ordinal);
+    this.unlocked = new(unlocked, StringComparer.Ordinal) { baseForm };
+    Remaining = this.forms[startingForm].Duration;
+  }
+
+  public void Advance(bool supported) {
+    if (AbilitiesEnabled) Resources.Tick(supported);
+    if (Effect > 0) Effect--;
+    if (Cooldown > 0) Cooldown--;
+    if (startup > 0) startup--;
+    if (Remaining > 0 && --Remaining == 0) ForceReturn("time expired");
+  }
+
+  public void CancelInput() {
+    startupForm = null;
+    startup = 0;
+    flightContinuing = false;
+  }
+
+  internal bool CanContinue(AbilityAction action) => !PendingReturn &&
+    (forms[Form].Actions?.TryGetValue(action, out var id) != true ||
+      AbilitiesEnabled && !restrictedAbilities.Contains(id!) && Resources.Owned(id!));
+
+  internal bool CanUse(AbilityAction action, bool probe = false, bool continuing = false) {
+    if (PendingReturn) return false;
+    if (forms[Form].Actions?.TryGetValue(action, out string? id) != true) return true;
+    if (!AbilitiesEnabled || restrictedAbilities.Contains(id!)) return Reject($"Ability '{id}' is restricted here.");
+    bool used = Resources.TryUse(id!, action, continuing && flightContinuing, probe);
+    if (action == AbilityAction.Flight && !probe) {
+      flightContinuing = used;
+      if (!used && continuing && forms[Form].RevertOnDepletion) ForceReturn("flight depleted");
+    }
+    return used;
+  }
+
+  internal void Checkpoint() {
+    if (AbilitiesEnabled) Resources.Checkpoint();
+  }
+
+  public void Death() {
+    Resources.Death();
+    CancelInput();
+    if (!RetainOnDeath || PendingReturn) Form = BaseForm;
+    if (Form == BaseForm) Remaining = 0;
+    returnReason = null;
+    Effect = 0;
+  }
+
+  public bool ChangeUnlock(UnlockChange change, string? scene = null, string? placement = null) {
+    if (!Available || !Enum.IsDefined(change.Kind) || change.Kind == UnlockKind.Ability && !AbilitiesEnabled) return false;
+    if (change.Kind == UnlockKind.Form && (!forms.ContainsKey(change.Id) || change.Id == BaseForm) ||
+        change.Kind == UnlockKind.Ability && !Resources.Contains(change.Id)) return false;
+    if (scene is not null && placement is not null && !claimed.Add((scene, placement))) return false;
+    if (change.Kind == UnlockKind.Ability) Resources.SetOwned(change.Id, change.Grant);
+    else if (change.Grant) unlocked.Add(change.Id);
+    else {
+      unlocked.Remove(change.Id);
+      if (change.Id == Form) ForceReturn("form revoked");
+    }
+    return true;
+  }
+
+  internal bool Damage(bool oneHitOrLethal) {
+    CancelInput();
+    string policy = forms[Form].Damage;
+    if (Form == BaseForm || PendingReturn || policy == "normal") return false;
+    ForceReturn("form lost on damage");
+    return policy == "absorb" && !oneHitOrLethal;
+  }
+
+  private void ForceReturn(string reason) {
+    if (Form == BaseForm) return;
+    returnReason = reason;
+    CancelInput();
+  }
+
+  internal bool HasBinding(AbilityAction action) => forms[Form].Actions?.ContainsKey(action) == true;
+
+  public bool IsUnlocked(string form) => unlocked.Contains(form);
+
+  public bool IsClaimed(string scene, string marker) => claimed.Contains((scene, marker));
+
+  public void Restrict(IEnumerable<string> forms, IEnumerable<string> abilities) {
+    restrictedForms = new(forms, StringComparer.Ordinal);
+    restrictedAbilities = new(abilities, StringComparer.Ordinal);
+    if (restrictedForms.Contains(Form)) ForceReturn("form restricted");
+  }
+
+  public void SelectNext() {
+    string[] order = forms.Keys.ToArray();
+    Selected = order[(Array.IndexOf(order, Selected) + 1) % order.Length];
+  }
+
+  public Motor TickForm(SceneInstance scene, Motor motor, Actions pressed, Func<string, FormTarget?> resolve) {
+    if (!Available && Form != BaseForm) ForceReturn("forms disabled");
+    if (!Available && !PendingReturn) return motor;
+    if (pressed.HasFlag(Actions.NextForm)) SelectNext();
+    bool forced = PendingReturn;
+    string? requested = forced ? BaseForm : startupForm;
+    if (!forced && pressed.HasFlag(Actions.Transform)) {
+      if (startupForm is not null) {
+        CancelInput();
+        return motor;
+      }
+      requested = Selected == Form ? BaseForm : Selected;
+    }
+    if (requested is null || requested == Form || startup > 0) return motor;
+    FormPolicy destination = forms[requested];
+    if (!forced && (Cooldown > 0 || !unlocked.Contains(requested) || restrictedForms.Contains(requested) ||
+        destination.From is { } from && !from.Contains(Form) ||
+        requested == BaseForm && !forms[Form].ManualReturn)) {
+      CancelInput();
+      Reject("Locked form, disallowed transition or cooldown.");
+      return motor;
+    }
+    var target = resolve(requested);
+    string reason = "Destination form is unavailable.";
+    if (target is null || (scene.Combat is null) != (target.Combat is null) ||
+        target.Combat is { } combat && target.Size != new System.Numerics.Vector2(combat.Spec.Width, combat.Spec.Height) ||
+        !scene.CanChangeForm(motor, target.Size, forced, out reason)) {
+      CancelInput();
+      Reject(reason);
+      return motor;
+    }
+    if (!forced && destination.Activation is { } ability &&
+        (!AbilitiesEnabled || restrictedAbilities.Contains(ability) || !Resources.TryUse(ability, AbilityAction.Transform, probe: true))) {
+      CancelInput();
+      Reject(!AbilitiesEnabled || restrictedAbilities.Contains(ability) ? $"Ability '{ability}' is restricted here." : Resources.Denied!);
+      return motor;
+    }
+    if (!forced && startupForm is null && destination.Startup > 0) {
+      startupForm = requested;
+      startup = destination.Startup;
+      return motor;
+    }
+    if (!forced && destination.Activation is { } purchase) Resources.TryUse(purchase, AbilityAction.Transform);
+    var replacement = scene.ChangeForm(motor, target, destination);
+    Form = requested;
+    CancelInput();
+    returnReason = null;
+    Denied = null;
+    Cooldown = Math.Max(Cooldown, destination.Cooldown + 1);
+    Remaining = destination.Duration;
+    Effect = destination.Effect;
+    return replacement;
+  }
+
+  private bool Reject(string reason) {
+    Denied = reason;
+    return false;
+  }
+}

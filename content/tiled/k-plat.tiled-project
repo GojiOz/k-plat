@@ -465,6 +465,28 @@
         "object"
       ],
       "members": []
+    },
+    {
+      "id": 21,
+      "name": "Unlock",
+      "type": "class",
+      "color": "#ffe8ac62",
+      "drawFill": true,
+      "useAs": [
+        "object"
+      ],
+      "members": [
+        {
+          "name": "kind",
+          "type": "string",
+          "value": ""
+        },
+        {
+          "name": "target",
+          "type": "string",
+          "value": ""
+        }
+      ]
     }
   ]
 }

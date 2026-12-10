@@ -8,6 +8,8 @@ internal sealed class DesktopInput {
   private readonly Dictionary<Actions, GamepadButton[]> buttons;
   private readonly Dictionary<Actions, (GamepadAxis Axis, int Direction)[]> axes;
   private readonly InputDefinition definition;
+  private readonly Dictionary<Actions, GamepadButton[]> chords;
+  private readonly HashSet<GamepadButton> chordConsumed = [];
   // Reserved vocabulary for later milestones. No runtime bindings or effects.
   public const string Reserved = "WeaponSwitch";
 
@@ -17,6 +19,10 @@ internal sealed class DesktopInput {
       throw new InvalidDataException($"{path}: thresholds must be in [0.05, 0.95].");
     keys = Map(definition.Keyboard, Parse<KeyboardKey>, path);
     buttons = Map(definition.Buttons, Parse<GamepadButton>, path);
+    chords = Map(definition.Chords ?? [], Parse<GamepadButton>, path);
+    if (chords.Values.Any(c => c.Length < 2 || c.Distinct().Count() != c.Length) ||
+        chords.Values.GroupBy(c => string.Join(",", c.Order())).Any(g => g.Count() > 1))
+      throw new InvalidDataException($"{path}: chords require distinct buttons and unique combinations.");
     axes = Map(definition.Axes, value => {
       if (value.Length < 2 || value[^1] is not ('+' or '-'))
         throw new InvalidDataException($"{path}: expected a signed axis, e.g. LeftX+.");
@@ -44,6 +50,13 @@ internal sealed class DesktopInput {
       })).Concat(axes.GetValueOrDefault(action, []).Select(axis =>
         axis.Axis is GamepadAxis.LeftTrigger or GamepadAxis.RightTrigger ? axis.Axis.ToString() :
         axis.Axis.ToString() + (axis.Direction < 0 ? "-" : "+")));
+    if (chords.TryGetValue(action, out var chord))
+      names = names.Append(string.Join("+", chord.Select(button => button switch {
+        GamepadButton.MiddleLeft => "Back",
+        GamepadButton.LeftFaceLeft => "D-pad left",
+        GamepadButton.LeftFaceRight => "D-pad right",
+        _ => button.ToString()
+      })));
     string binding = string.Join("/", names);
     return $"{action} [{(binding.Length > 0 ? binding : "unbound")}]";
   }));
@@ -75,10 +88,22 @@ internal sealed class DesktopInput {
       if (bindings.Any(key => Raylib.IsKeyDown(key))) held |= action;
       if (bindings.Any(queued.Contains)) taps |= action;
     }
-    if (!Raylib.IsGamepadAvailable(0)) return (held, taps);
+    if (!Raylib.IsGamepadAvailable(0)) {
+      chordConsumed.Clear();
+      return (held, taps);
+    }
+    bool Down(GamepadButton button) => Raylib.IsGamepadButtonDown(0, button);
+    chordConsumed.RemoveWhere(button => !Down(button));
+    foreach (var (action, chord) in chords) {
+      if (!Down(chord[0])) continue;
+      if (chord.Skip(1).Any(button => !Down(button) && !Raylib.IsGamepadButtonPressed(0, button))) continue;
+      if (chord.All(Down)) held |= action;
+      if (chord.Any(button => Raylib.IsGamepadButtonPressed(0, button))) taps |= action;
+      chordConsumed.UnionWith(chord);
+    }
     foreach (var (action, bindings) in buttons) {
-      if (bindings.Any(button => Raylib.IsGamepadButtonDown(0, button))) held |= action;
-      if (bindings.Any(button => Raylib.IsGamepadButtonPressed(0, button))) taps |= action;
+      if (bindings.Any(button => !chordConsumed.Contains(button) && Down(button))) held |= action;
+      if (bindings.Any(button => !chordConsumed.Contains(button) && Raylib.IsGamepadButtonPressed(0, button))) taps |= action;
     }
     foreach (var (action, bindings) in axes) {
       foreach (var (axis, direction) in bindings) {

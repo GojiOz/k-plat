@@ -16,6 +16,8 @@ public sealed class CombatScene {
   public long Score { get; private set; }
   public int Deaths { get; private set; }
   public bool RespawnPending { get; private set; }
+  public Func<CombatSpawn>? CharacterRespawn { get; set; }
+  internal bool CanChangeForm => Player.Alive && Player.Hitstun == 0 && !GameOver && !RespawnPending;
   public bool GameOver => Rules.Lives > 0 && Lives == 0;
   public bool GoalOpen => Spawns.Where(s => s.Definition.Spec.Phases is not null).All(s => s.Defeated);
   public bool Won { get; private set; }
@@ -56,6 +58,11 @@ public sealed class CombatScene {
   internal ControlledState Capture(ControlledState? prior) => new(Player.Hp,
     Player.Ammo ?? Player.StoredAmmo ?? prior?.Ammo,
     Rules.Lives == 0 ? prior?.Lives ?? 0 : Lives, Score, Deaths, Player.Iframes);
+
+  public void SeedCharacterAmmo(CharacterRun run) {
+    Player.StoredAmmo = run.InitialFiniteAmmo;
+    if (Player.Ammo.HasValue) Player.Ammo = Player.StoredAmmo ?? 0;
+  }
 
   internal void UseControlled(ControlledState state) {
     Player.Hp = Math.Min(Player.MaxHp, state.Hp);
@@ -108,7 +115,8 @@ public sealed class CombatScene {
   private bool Damage(CombatActor target, float power, string type, Vector2 impulse, int stop, bool lethal = false) {
     float scale = target.Spec.Resistance?.GetValueOrDefault(type, 1) ?? 1;
     if (!target.Alive || !target.Vulnerable || target.Iframes > 0 || scale <= 0 || !lethal && power <= 0) return false;
-    target.Hp = lethal || target.Policy.Damage == "oneHit" ? 0 : Math.Max(0, target.Hp - power * scale);
+    bool absorbed = target.Motor.Character?.Damage(lethal || target.Policy.Damage == "oneHit") == true;
+    if (!absorbed) target.Hp = lethal || target.Policy.Damage == "oneHit" ? 0 : Math.Max(0, target.Hp - power * scale);
     target.Iframes = target.Policy.Iframes == 0 ? 0 : target.Policy.Iframes + 1;
     target.Charge = 0;
     target.Motor.Locomotion?.CancelMotion();
@@ -119,7 +127,7 @@ public sealed class CombatScene {
       target.Hitstun = 8;
     }
     Freeze = Math.Max(Freeze, stop);
-    if (!target.Alive) target.Attack = null;
+    if (!target.Alive || target.Motor.Character?.PendingReturn == true) target.Attack = null;
     if (target == Player && (target.Spawn.Physical ?? scene.Physical?.Definition.Player)?.Values.DropOnDamage == true)
       scene.Physical?.Drop(target.Motor);
     return true;
@@ -140,7 +148,8 @@ public sealed class CombatScene {
     if (Rules.Death == "checkpoint" && Checkpoint is not null)
       foreach (SpawnState spawn in Spawns)
         if (spawn.Defeated && spawn.Definition.Policy.Respawn == "checkpoint") spawn.Pending = true;
-    ReplacePlayer(Player.Spawn);
+    Player.Motor.Character?.Death();
+    ReplacePlayer(CharacterRespawn?.Invoke() ?? Player.Spawn);
   }
 
   private void EnemyInput(CombatActor actor) {
@@ -271,7 +280,7 @@ public sealed class CombatScene {
     actor.Motor.Tick(scene, scene.Physical?.Tune(actor.Motor, tuning) ?? tuning, held, pressed, released);
     if (actor.Motor.Locomotion is { SlamLanding: { } landed } locomotion)
       scene.Environment?.Slam(actor.Motor, landed, locomotion.Settings.SlamDamage);
-    if (actor.Motor.Locomotion?.AllowsAttack == false) {
+    if (actor.Motor.Character?.PendingReturn == true || actor.Motor.Locomotion?.AllowsAttack == false) {
       actor.Charge = 0;
       actor.Attack = null;
       return;
@@ -296,7 +305,9 @@ public sealed class CombatScene {
       if (!down && actor.Charge > 0) FireCharge();
 
       void FireCharge() {
-        Start(actor, actor.Charge >= actor.Spec.ChargeTicks ? actor.Spec.Charged : actor.Spec.Shot, facing, held);
+        bool charged = actor.Charge >= actor.Spec.ChargeTicks;
+        Start(actor, charged ? actor.Spec.Charged : actor.Spec.Shot, facing, held,
+          charged ? AbilityAction.ChargedShot : AbilityAction.Shot);
         actor.Charge = 0;
       }
     }
@@ -330,6 +341,8 @@ public sealed class CombatScene {
   }
 
   private void ReplacePlayer(CombatSpawn definition) {
+    if (Player.Motor.Character is not null && scene.Arrival is Vector2 actualEntry)
+      definition = definition with { Feet = actualEntry };
     Vector2 feet = Rules.Death == "checkpoint" && Checkpoint is { } checkpoint
       ? new(checkpoint.X, checkpoint.Y) : definition.Feet;
     Vector2 size = new(definition.Spec.Width, definition.Spec.Height);
@@ -344,12 +357,15 @@ public sealed class CombatScene {
         break;
       }
     }
-    if (scene.Arrival.HasValue && !Fits(feet)) {
+    if ((scene.Arrival.HasValue || Player.Motor.Character is not null) && !Fits(feet)) {
       RespawnPending = true;
       return;
     }
     RespawnPending = false;
+    var character = Player.Motor.Character;
+    if (character is not null && scene.Arrival is Vector2 arrival) definition = definition with { Feet = arrival };
     Player = new(scene, definition, feet) { Iframes = Rules.SpawnIframes == 0 ? 0 : Rules.SpawnIframes + 1 };
+    Player.Motor.Character = character;
     if (scene.Arrival.HasValue) scene.ConfigureArrival(Player.Motor, scene.ArrivalFacing);
 
     bool Fits(Vector2 position) => (scene.Arrival.HasValue ? scene.SafeArrival(position, size) : scene.Safe(position, size)) &&
@@ -391,11 +407,13 @@ public sealed class CombatScene {
   private bool TopRide(CombatActor actor) => scene.Physical?.Target(actor.Motor) is { } target &&
     Player.Motor.Support?.Id == target.Id;
 
-  private void Start(CombatActor actor, string? id, int facing, Actions held) {
+  private void Start(CombatActor actor, string? id, int facing, Actions held, AbilityAction? requestedAction = null) {
     if (id is null || actor.Attack is not null || actor.Cooldown > 0 || actor.Hitstun > 0) return;
     MoveSpec move = catalog.Moves[id];
     if ((move.Restriction == "ground" && !actor.Motor.Grounded) ||
         (move.Restriction == "air" && actor.Motor.Grounded) || actor.Ammo < move.AmmoCost) return;
+    var action = requestedAction ?? (move.Projectile is null ? AbilityAction.Melee : AbilityAction.Shot);
+    if (!actor.Motor.UseAbility(action)) return;
     actor.Ammo -= move.AmmoCost;
     int y = 0, x = facing;
     if (move.Projectile is string projectile && catalog.Projectiles[projectile].Aim == "eightWay") {
@@ -404,6 +422,24 @@ public sealed class CombatScene {
         x = (held.HasFlag(Actions.Right) ? 1 : 0) - (held.HasFlag(Actions.Left) ? 1 : 0);
     }
     actor.Attack = new(id, move, Vector2.Normalize(new Vector2(x, y)), facing);
+  }
+
+  internal Motor ChangeForm(CombatSpawn definition, int iframes) {
+    CombatActor old = Player;
+    if (scene.Arrival is Vector2 arrival) definition = definition with { Feet = arrival };
+    var resources = Capture(null);
+    Player = new(scene, definition, old.Motor.Feet) {
+      Hp = Math.Min(old.Hp, definition.Policy.Damage == "oneHit" ? 1 : definition.Policy.Hp),
+      StoredAmmo = resources.Ammo,
+      Iframes = Math.Max(old.Iframes, iframes == 0 ? 0 : iframes + 1),
+      Cooldown = old.Attack is { } attack
+        ? Math.Max(old.Cooldown, attack.Spec.Startup + attack.Spec.Active + attack.Spec.Recovery - attack.Age + attack.Spec.Cooldown + 1)
+        : old.Cooldown,
+      Hitstun = old.Hitstun,
+      Flash = old.Flash
+    };
+    if (Player.Ammo.HasValue) Player.Ammo = resources.Ammo ?? 0;
+    return Player.Motor;
   }
 
   public bool SwitchPlayer(CombatSpawn definition) {
@@ -437,12 +473,12 @@ public sealed class CombatScene {
     if (Freeze > 0) {
       Freeze--;
       Player.Motor.Locomotion?.CancelInput();
-      if (released.HasFlag(Actions.Secondary) || !held.HasFlag(Actions.Secondary)) Player.Charge = 0;
+      Player.Charge = 0;
       return;
     }
     if (RespawnPending) {
       scene.TickVacant(Player.Spawn.Feet, Player.Motor.Size);
-      ReplacePlayer(Player.Spawn);
+      ReplacePlayer(CharacterRespawn?.Invoke() ?? Player.Spawn);
       return;
     }
     TickIndex++;
@@ -452,6 +488,7 @@ public sealed class CombatScene {
     foreach (CombatActor actor in actors) {
       actor.PreviousHurtbox = actor.Hurtbox;
       if (scene.Physical?.Excluded(actor.Motor) == true) continue;
+      actor.Motor.LocalResources?.Tick(actor.Motor.Grounded);
       actor.Iframes = Math.Max(0, actor.Iframes - 1);
       actor.Flash = Math.Max(0, actor.Flash - 1);
       actor.Cooldown = Math.Max(0, actor.Cooldown - 1);
@@ -468,6 +505,7 @@ public sealed class CombatScene {
       Player.Spec.Team, reserve);
     if (environment is not null) physical?.AddBodies(bodies);
     environment?.Begin(bodies.ToArray(), reserve);
+    pressed = scene.PendingFormInteraction(Player.Motor, pressed);
     if (Player.Hitstun == 0) pressed = scene.CarryContext(Player.Motor, pressed);
     pressed = physical?.Input(Player.Motor, held, pressed, Player.Hitstun > 0) ??
       (pressed.HasFlag(Actions.Context) ? pressed | Actions.Interact : pressed);
@@ -558,8 +596,10 @@ public sealed class CombatScene {
   private void UpdateTriggers() {
     if (Rules.Checkpoints)
       foreach (CheckpointSpec checkpoint in course.Checkpoints ?? [])
-        if (Player.Motor.Collider.Overlaps(checkpoint.Area) && scene.Safe(new(checkpoint.X, checkpoint.Y), Player.Motor.Size))
+        if (Player.Motor.Collider.Overlaps(checkpoint.Area) && scene.Safe(new(checkpoint.X, checkpoint.Y), Player.Motor.Size)) {
+          if (Checkpoint != checkpoint) Player.Motor.Character?.Checkpoint();
           Checkpoint = checkpoint;
+        }
     foreach (PickupSpec pickup in course.Pickups ?? []) {
       bool heals = pickup.Hp > 0 && Player.Hp < Player.MaxHp;
       bool reloads = pickup.Ammo > 0 && Player.Ammo is < 9999;

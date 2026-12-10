@@ -66,6 +66,13 @@ public sealed class Locomotion(TraversalSettings settings) {
     FlightRemaining = Settings.FlightTicks;
   }
 
+  internal void InheritFormLimits(Locomotion? old, bool grounded) {
+    Cooldown = old?.Cooldown ?? 0;
+    FlightCooldown = old?.FlightCooldown ?? 0;
+    usedRegionRefill = !grounded;
+    Exotic.InheritFormLimits(old?.Exotic, grounded);
+  }
+
   internal void RefillAfterBounce() {
     if (Settings.RefillOnBounce) Refill();
   }
@@ -231,20 +238,22 @@ public sealed class Locomotion(TraversalSettings settings) {
     }
 
     if (Mode is ("dash" or "slide") && (jump || remaining == 0)) Mode = "normal";
+    bool startingDash = false;
     if (Mode is not ("dash" or "slide") && !jump && !restricted && pressed.HasFlag(Actions.Dash) && Cooldown == 0 &&
         (!motor.IsCrouched || motor.Grounded && down && s.Slide) &&
-        (motor.Grounded ? s.GroundDash : Dashes > 0)) {
-      if (!motor.Grounded) Dashes--;
+        (motor.Grounded ? s.GroundDash : Dashes > 0) &&
+        motor.UseAbility(AbilityAction.Dash, probe: true)) {
+      startingDash = true;
       bool slide = motor.Grounded && down && s.Slide;
       Mode = slide ? "slide" : "dash";
       remaining = slide ? s.SlideTicks : s.DashTicks;
-      Cooldown = s.DashCooldown;
       dashDirection = DashDirection(motor, s, x, y, slide);
       motor.Velocity = dashDirection * s.DashSpeed;
     }
     if (Mode is "dash" or "slide") {
       bool slide = Mode == "slide";
       bool wasGrounded = motor.Grounded;
+      Vector2 before = motor.Feet;
       remaining--;
       if (!slide && s.DashSteer && (x != 0 || y != 0))
         dashDirection = DashDirection(motor, s, x, y, false);
@@ -254,6 +263,12 @@ public sealed class Locomotion(TraversalSettings settings) {
       Move(motor, scene, velocity + new Vector2(motor.Wind * Dt, 0), slide);
       bool blocked = motor.WallNormal != Vector2.Zero || motor.CeilingNormal != Vector2.Zero ||
         velocity.Y > 0 && motor.Grounded && !wasGrounded && !slide || velocity.X != 0 && motor.Velocity.X == 0;
+      if (startingDash && (motor.Character is null && motor.LocalResources is null ||
+          Vector2.Dot(motor.Feet - before, dashDirection) > 0.01f)) {
+        if (!wasGrounded && !motor.Grounded) Dashes--;
+        Cooldown = s.DashCooldown;
+        motor.UseAbility(AbilityAction.Dash);
+      }
       if (blocked) {
         Mode = "normal";
         Rejected = "Dash obstruction";
@@ -261,6 +276,7 @@ public sealed class Locomotion(TraversalSettings settings) {
       return true;
     }
 
+    bool wasFlying = Mode == "flight";
     Mode = "normal";
     if (SteeringLock > 0) {
       Mode = "wallJump";
@@ -303,19 +319,20 @@ public sealed class Locomotion(TraversalSettings settings) {
     }
 
     if (!jump && !motor.Grounded && !restricted && specialHeld && !motor.IsCrouched) {
-      if (s.Flight && FlightCooldown == 0 && (s.UnlimitedFlight || FlightRemaining > 0) && (x != 0 || y != 0)) {
+      if (s.Flight && FlightCooldown == 0 && (s.UnlimitedFlight || FlightRemaining > 0) && (x != 0 || y != 0) &&
+          motor.UseAbility(AbilityAction.Flight, continuing: wasFlying)) {
         Mode = "flight";
         if (!s.UnlimitedFlight && --FlightRemaining == 0) FlightCooldown = s.FlightCooldown;
         Vector2 target = Vector2.Normalize(new(x, y)) * s.FlightSpeed;
         return Move(motor, scene, new(Toward(motor.Velocity.X, target.X, s.FlightAcceleration * Dt),
           Toward(motor.Velocity.Y, target.Y, s.FlightAcceleration * Dt)));
       }
-      if (s.Hover && HoverRemaining > 0) {
+      if (motor.Character?.PendingReturn != true && s.Hover && HoverRemaining > 0) {
         Mode = "hover";
         HoverRemaining--;
         return Move(motor, scene, new(Toward(motor.Velocity.X, x * tuning.WalkSpeed, tuning.Acceleration * Dt), 0));
       }
-      if (s.Glide && motor.Velocity.Y >= 0) {
+      if (motor.Character?.PendingReturn != true && s.Glide && motor.Velocity.Y >= 0) {
         Mode = "glide";
         return Move(motor, scene, new(Toward(motor.Velocity.X, x * tuning.RunSpeed,
           tuning.Acceleration * s.GlideControl * Dt) + motor.Wind * Dt,
