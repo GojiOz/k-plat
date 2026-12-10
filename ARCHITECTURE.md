@@ -61,6 +61,18 @@ The same active fixed step controls new timers and budgets. Physical input resol
 
 ## Milestone 4A scene sources
 
-The manifest declares scene IDs and their F3 order. Legacy scene builders and the Tiled adapter supply the same engine bounds, shapes, placements and optional typed rule definitions. Engine scene construction and safety checks run for both sources. Named entry feet, exit areas with destination IDs, and camera-zone areas are source-neutral markers carried on the scene definition. Travel and camera-zone activation remain Milestone 4B work.
+The manifest declares scene IDs and their F3 order. Legacy scene builders and the Tiled adapter supply the same engine bounds, shapes, placements and optional typed rule definitions. Engine scene construction and safety checks run for both sources. Named entry feet, exit areas with destination IDs, and camera-zone areas are source-neutral markers carried on the scene definition. Milestone 4B activates these markers through the same engine definitions.
 
 The Tiled adapter in Sandbox content resolves references under the content root, checks PNG headers, resolves atlas and GID metadata, and translates authored objects into existing engine records. Paths and reward references are normalized before the existing catalogs and placement validators resolve behavior. The adapter also emits ordered presentation layers, independent of engine collision and of raylib. The desktop draws normalized atlas regions with nearest sampling, culls against the parallax-adjusted viewport, and owns the texture cache. F1 overlays physical geometry independently of authored layer visibility.
+
+## Milestone 4B connected scenes
+
+The engine's `SceneTravel` coordinates authored requests after the active tick. The scene definitions supply typed marker metadata. The desktop supplies eligible scene/profile factories and the retained scene cache. Native and imported definitions use the same travel and camera evaluation. `SceneInstance` supplies live clearance, interaction consumption, named arrival metadata and occupancy. The run coordinator records resources, successful arrivals and placement provenance independently of rebuildable scene state.
+
+The request selects a single exit using priority and ordinal ID. Probe the destination and its standing profile collider, then the held attachment, before committing key consumption, departure and arrival. Transfer retains the original physical target and motor, qualified by origin scene and placement. A new player motor clears transient relationships and action state. Departure clears projectiles and republishes occupancy without the player. Arrival republishes occupancy with the new player. The desktop suppresses buffered controls and discards the rest of a render frame's accumulator after commit. Pause and focus prevent simulation ticks. A completed death or frozen combat tick cannot issue travel.
+
+F3 uses manifest order and the debug cache path. It preserves ordinary lab state and does not trigger authored renewal or reset-on-reentry. When stepping between connected rooms it carries the run resource pool. F2 clears the caches and ledger. F4 retains the established clearance check and keeps the authored arrival target.
+
+`ZoneCamera` resolves the actor center against ordered marker rectangles. A separate rectangle can constrain the viewport. Forced scroll advances only during active fixed ticks. Desktop tracking provides the same world viewport to enemy renewal and the rendering transform, including parallax. Live zoom is a desktop override over the active zone.
+
+See [CONTENT_REFERENCE.md](CONTENT_REFERENCE.md) for the resource conversion and scene lifecycle, and [TILED_REFERENCE.md](TILED_REFERENCE.md) for the marker schema.

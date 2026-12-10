@@ -211,6 +211,14 @@ public sealed class ExoticMotion(TraversalSettings settings) {
     GravitySign = settings.GravityStartsUp ? -1 : 1;
   }
 
+  internal void InitializeZone(Motor motor, SceneInstance scene) {
+    if (!settings.GravityZones || scene.Definition.Traversal is not { } traversal) return;
+    Zone = traversal.GravityZones.FirstOrDefault(z => z.Area.Overlaps(new(motor.Center.X, motor.Center.Y, 0, 0)));
+    if (Zone is null) return;
+    returnSign = GravitySign;
+    Flip(motor, scene, Zone.Up ? -1 : 1, false);
+  }
+
   private void ReleaseFace(string reason) {
     Face = null;
     Normal = Vector2.Zero;

@@ -95,11 +95,11 @@ Combat policy resolves engine → game role → scene role → actor archetype `
 | `damage` | `numericHp`, `oneHit` | numericHp | A successfully applied positive hit kills a one-hit actor. |
 | `hp` | number 1–10000 | 5 | Maximum numeric HP. One-hit mode always uses 1 HP. |
 | `iframes` | integer 0–3600 | player 48, enemy 6 | Subsequent protected ticks after taking positive damage. Zero allows another hit in the same tick. |
-| `respawn` | `never`, `timed`, `camera`, `checkpoint` | never | Enemy renewal mode. |
+| `respawn` | `never`, `timed`, `camera`, `checkpoint`, `reentry` | never | Enemy renewal mode. |
 | `delay` | integer 0–36000 | 480 | Timed renewal delay. Zero permits renewal at the defeat tick's end. |
 | `margin` | number 0–2048 | 128 | Camera hysteresis in world units. Camera spawn waits until its authored collider leaves the expanded viewport, then intersects the actual viewport again. |
 
-For example, `"combat":{"enemies":{"damage":"oneHit","respawn":"timed","delay":360}}` in a scene's `rules` sets arcade defaults. A placement can specify `"rules":{"respawn":"never","delay":0}`. Only the active renewal mode uses its timing or margin. `checkpoint` renewal is armed by a death that returns the player to an active checkpoint. All renewal retries wait for authored geometry clearance and player collider clearance. Defeated `never` placements stay defeated through death and F3 trips. F2 clears the combat cache. Timers advance during active play, including each death tick, and survive ordinary death. Pause, hit-stop and inactive scenes freeze them. Scene-re-entry and conditional renewal modes are unsupported and rejected.
+For example, `"combat":{"enemies":{"damage":"oneHit","respawn":"timed","delay":360}}` in a scene's `rules` sets arcade defaults. A placement can specify `"rules":{"respawn":"never","delay":0}`. Only the active renewal mode uses its timing or margin. `checkpoint` renewal is armed by a death that returns the player to an active checkpoint. All renewal retries wait for authored geometry clearance and player collider clearance. Defeated `never` placements stay defeated through death and F3 trips. F2 clears the combat cache. Timers advance during active play, including each death tick, and survive ordinary death. Pause, hit-stop and inactive scenes freeze them. Scene-reentry renewal uses authored travel. Conditional renewal is unsupported and rejected.
 
 ## Catalog and placements
 
@@ -458,3 +458,32 @@ Recharge uses actual ground or ceiling support for the active gravity. A wall to
 The map supplies bounds, static collision and named entries. The usual scene patch owns rules and catalog references remain in the game manifest. A Tiled scene may mix map placements and JSON sidecars by category. Combat, environment, physical props, traversal regions, and exotic points/zones are each exclusive within their own category. IDs are unique across the imported scene, including map and sidecar placements. Empty enabled systems may use empty definitions in Tiled scenes. The game availability gates still apply.
 
 Facility-specific placement patch files use the same strict JSON as sidecars. An Actor patch wraps optional `rules`, `movement`, `physical` and `traversal` objects. Environment and Prop patches contain the fields of their existing placement `rules` object directly. A Tiled Environment object may set `enabled`, which takes precedence over its patch's `enabled`. Ordinary scene, archetype and placement precedence still preserves explicit false and zero.
+
+## Milestone 4B travel rules
+
+The game and scene rules accept an optional `travel` object. Omitted fields inherit.
+
+| Field | Scope | Type and default | Effect |
+| --- | --- | --- | --- |
+| `available` | Game | Boolean, false | Enables the game-wide travel capability. |
+| `enabled` | Game or scene | Boolean, false | Activates authored exits and requires travel availability. An active exit links to another enabled scene. |
+| `lifecycle` | Game or scene | `retain` (default), `resetOnReentry` | Selects the destination policy on authored arrivals. |
+| `allowCombatProfiles` | Game or scene | Boolean, false | Permits combat-only profiles in a movement room when their other requirements are satisfied. |
+
+Exit policies and camera zone settings apply to their marker only. See [TILED_REFERENCE.md](TILED_REFERENCE.md) for exact names, defaults and types. F1 shows the effective travel lifecycle and exit rejection. Normal travel uses the selected profile if eligible in both scenes. Incompatible profiles reject with no fallback. Existing labs with travel disabled keep their F3 navigation.
+
+A successful arrival creates a fresh motor with the destination's collider, orientation, zone, and optional facing. Standing clearance uses the live terrain, platforms, props, active or potential hazard areas, and enemies. Attachments have an additional clearance check. Velocity clears by default. Optional velocity preservation requires matching gravity and one fixed tick of clearance. A scene keeps its local checkpoint until it rebuilds. When the combat death policy uses checkpoints, respawn tries the active safe checkpoint then the named arrival. Other connected deaths use the arrival directly. Blocked positions retry without consuming another life. Movement-only pit deaths use the last named arrival. Cross-scene checkpoint return is deferred.
+
+HP carries in absolute units, clamped to the destination maximum, including a maximum of 1 in one-hit rules. Returning to a higher maximum does not heal. Finite ammo carries up to the normal 9999 runtime cap. Unlimited ammo is active only while the current weapon grants it and retains the last finite pool. A finite profile with no such pool starts at zero on travel from another combat scene. A first combat entry starts with authored resources. Finite lives carry up to the destination's configured count and are dormant in unlimited scenes. An existing run with no finite life pool rejects arrival into a finite-lives scene. Score and death counts carry. Combat state is dormant in movement rooms, including active invulnerability time. F2 deliberately clears the run state and the active scene starts fresh. Ordinary death retains the existing refill policy at the respawn.
+
+| State | Retain | Reset on authored reentry |
+| --- | --- | --- |
+| Enemies | Active lifetime, HP, and renewal counters stay frozen. Defeated `reentry` spawns arm on return and retry clearance. | Rebuild renewable enemies, preserve permanent defeats and per-placement score provenance. |
+| Props | Keep present and absent targets, including recovery timers. | Rebuild ordinary local props. Travelled props retain their exact state and origin ownership. |
+| Platforms, traps, destructible and reward blocks | Keep phase, position, damage, deadlines and unclaimed drops. | Rebuild renewable geometry and deadlines. Claimed rewards stay spent. Unclaimed drops can be earned again. |
+| Gates, plates and switches | Keep unlocked gates and switch state. Occupancy is resampled when the player enters or leaves. | Preserve keyed unlocks and rebuild renewable signal states. |
+| Keys and combat pickups | Keep collected placement IDs, key counts and spent pickups. | Preserve the same collection provenance and key counts. |
+| Checkpoints, goal and clocks | Keep the local checkpoint, goal and elapsed ticks. Freeze every inactive clock. | Rebuild the local checkpoint, goal and clocks. |
+| Controlled character | Resource state follows the run. Clear support, drop-through state, attachments, attacks, charge and source projectiles. | Apply the same arrival policy. |
+
+`transferable` is an optional Boolean on a prop placement, default false. Travel transfers the same prop object, lifetime, HP and origin placement. The destination needs an enabled physical subsystem, compatible catalog entry and a carry-capable profile. A transferred prop stays in its current scene until moved again. An absent recovery-enabled prop returns to its origin when that scene is active and the authored feet clear. The origin suppresses its ordinary copy while the prop is away, even across a reset. A prop destroyed without recovery stays absent. Living enemies can be dropped by a drop door. Enemy transfer and conditional renewal are deferred.

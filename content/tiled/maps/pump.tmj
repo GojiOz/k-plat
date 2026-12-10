@@ -1,0 +1,447 @@
+{
+  "type": "map",
+  "version": "1.10",
+  "tiledversion": "1.11.2",
+  "orientation": "orthogonal",
+  "renderorder": "right-down",
+  "infinite": false,
+  "tilewidth": 64,
+  "tileheight": 64,
+  "width": 40,
+  "height": 14,
+  "parallaxoriginx": 0,
+  "parallaxoriginy": 360,
+  "nextlayerid": 5,
+  "nextobjectid": 11,
+  "layers": [
+    {
+      "id": 1,
+      "name": "Pump conduits",
+      "type": "imagelayer",
+      "visible": true,
+      "opacity": 1,
+      "x": 0,
+      "y": 0,
+      "image": "../art/pump-conduits.png",
+      "offsetx": -180,
+      "offsety": 0,
+      "repeatx": true,
+      "repeaty": false,
+      "parallaxx": 0.37,
+      "parallaxy": 0.22,
+      "properties": [
+        {
+          "name": "renderBand",
+          "type": "string",
+          "value": "behind"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Pump floor",
+      "type": "tilelayer",
+      "visible": true,
+      "opacity": 1,
+      "x": 0,
+      "y": 0,
+      "width": 40,
+      "height": 14,
+      "data": [
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 10, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0, 10, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        2, 1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 1, 0, 0, 2, 1, 1, 1,
+        7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 0, 0, 7, 7, 7, 7,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+      ],
+      "properties": [
+        {
+          "name": "role",
+          "type": "string",
+          "value": "visual"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "name": "Hidden collision grid",
+      "type": "tilelayer",
+      "visible": false,
+      "opacity": 1,
+      "x": 0,
+      "y": 0,
+      "width": 40,
+      "height": 14,
+      "data": [
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        2, 1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 1, 0, 0, 2, 1, 1, 1,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+      ],
+      "properties": [
+        {
+          "name": "role",
+          "type": "string",
+          "value": "collision"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "name": "Gameplay markers",
+      "type": "objectgroup",
+      "visible": true,
+      "opacity": 1,
+      "x": 0,
+      "y": 0,
+      "draworder": "topdown",
+      "objects": [
+        {
+          "id": 1,
+          "name": "pump-arrival",
+          "type": "Entry",
+          "x": 160,
+          "y": 640,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "point": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "pump-arrival"
+            },
+            {
+              "name": "entry",
+              "type": "string",
+              "value": "start"
+            },
+            {
+              "name": "default",
+              "type": "bool",
+              "value": true
+            },
+            {
+              "name": "facing",
+              "type": "int",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "name": "inspection-entry",
+          "type": "Entry",
+          "x": 2288,
+          "y": 640,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "point": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "inspection-entry"
+            },
+            {
+              "name": "entry",
+              "type": "string",
+              "value": "inspection"
+            },
+            {
+              "name": "facing",
+              "type": "int",
+              "value": -1
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "name": "pump-return",
+          "type": "Exit",
+          "x": 75,
+          "y": 512,
+          "width": 130,
+          "height": 128,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "pump-return"
+            },
+            {
+              "name": "scene",
+              "type": "string",
+              "value": "tiled-gallery"
+            },
+            {
+              "name": "entry",
+              "type": "string",
+              "value": "pump-dock"
+            },
+            {
+              "name": "activation",
+              "type": "string",
+              "value": "interact"
+            },
+            {
+              "name": "held",
+              "type": "string",
+              "value": "transfer"
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "name": "inspection-return",
+          "type": "Exit",
+          "x": 2312,
+          "y": 512,
+          "width": 148,
+          "height": 128,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "inspection-return"
+            },
+            {
+              "name": "scene",
+              "type": "string",
+              "value": "tiled-gallery"
+            },
+            {
+              "name": "entry",
+              "type": "string",
+              "value": "pump-dock"
+            },
+            {
+              "name": "activation",
+              "type": "string",
+              "value": "interact"
+            },
+            {
+              "name": "held",
+              "type": "string",
+              "value": "drop"
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "name": "pump-scroll",
+          "type": "CameraZone",
+          "x": 500,
+          "y": 144,
+          "width": 1490,
+          "height": 496,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "pump-scroll"
+            },
+            {
+              "name": "mode",
+              "type": "string",
+              "value": "forced"
+            },
+            {
+              "name": "priority",
+              "type": "int",
+              "value": 5
+            },
+            {
+              "name": "zoom",
+              "type": "float",
+              "value": 1.45
+            },
+            {
+              "name": "directionX",
+              "type": "int",
+              "value": 1
+            },
+            {
+              "name": "speed",
+              "type": "int",
+              "value": 240
+            },
+            {
+              "name": "bounds",
+              "type": "string",
+              "value": "pump-scroll-bounds"
+            }
+          ]
+        },
+        {
+          "id": 6,
+          "name": "pump-scroll-bounds",
+          "type": "CameraBounds",
+          "x": 0,
+          "y": 0,
+          "width": 2560,
+          "height": 896,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "pump-scroll-bounds"
+            }
+          ]
+        },
+        {
+          "id": 7,
+          "name": "quiet-lock",
+          "type": "CameraZone",
+          "x": 1070,
+          "y": 420,
+          "width": 300,
+          "height": 220,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "quiet-lock"
+            },
+            {
+              "name": "mode",
+              "type": "string",
+              "value": "fixed"
+            },
+            {
+              "name": "priority",
+              "type": "int",
+              "value": 10
+            },
+            {
+              "name": "zoom",
+              "type": "float",
+              "value": 1.65
+            },
+            {
+              "name": "bounds",
+              "type": "string",
+              "value": "quiet-bounds"
+            }
+          ]
+        },
+        {
+          "id": 8,
+          "name": "quiet-bounds",
+          "type": "CameraBounds",
+          "x": 870,
+          "y": 0,
+          "width": 704,
+          "height": 896,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "quiet-bounds"
+            }
+          ]
+        },
+        {
+          "id": 9,
+          "name": "inspection-crate",
+          "type": "Prop",
+          "x": 632,
+          "y": 640,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "point": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "inspection-crate"
+            },
+            {
+              "name": "catalog",
+              "type": "string",
+              "value": "crate"
+            }
+          ]
+        },
+        {
+          "id": 10,
+          "name": "pump-guard",
+          "type": "Actor",
+          "x": 1640,
+          "y": 640,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "point": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "pump-guard"
+            },
+            {
+              "name": "catalog",
+              "type": "string",
+              "value": "physical-target"
+            }
+          ]
+        }
+      ],
+      "properties": [
+        {
+          "name": "role",
+          "type": "string",
+          "value": "gameplay"
+        }
+      ]
+    }
+  ],
+  "tilesets": [
+    {
+      "firstgid": 1,
+      "source": "../tilesets/structure.tsj"
+    },
+    {
+      "firstgid": 9,
+      "source": "../tilesets/signals.tsj"
+    }
+  ]
+}

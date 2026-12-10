@@ -3,6 +3,10 @@
   "rules": {
     "combat": {
       "enabled": false
+    },
+    "travel": {
+      "allowCombatProfiles": true,
+      "enabled": true
     }
   }
 }

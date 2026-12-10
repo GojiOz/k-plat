@@ -7,6 +7,8 @@ public sealed class PhysicalDefinition {
   public string Source { get; }
   public PhysicalSettings Player { get; }
   public IReadOnlyList<PhysicalProp> Props { get; }
+  private readonly IReadOnlyDictionary<string, PhysicalSpec> catalog;
+  private readonly bool combat;
   private readonly PhysicalRulesPatch? game;
   private readonly PhysicalRulesPatch? scene;
 
@@ -14,6 +16,8 @@ public sealed class PhysicalDefinition {
     IReadOnlyDictionary<string, PhysicalSpec> catalog, IEnumerable<PhysicalPlacement> placements,
     bool combat, PhysicalPolicy? playerPlacement = null) {
     this.game = game;
+    this.catalog = catalog;
+    this.combat = combat;
     this.scene = scene;
     CombatValidation.Require(scene?.Available is null, "physical.available is game-only.");
     CombatValidation.Require(game?.Available == true || scene?.Enabled != true && game?.Enabled != true,
@@ -59,6 +63,10 @@ public sealed class PhysicalDefinition {
   public PhysicalSettings Actor(bool player, PhysicalPolicy? archetype, PhysicalPolicy? placement) =>
     PhysicalSettings.Resolve(player ? game?.Player : game?.Actors, player ? scene?.Player : scene?.Actors,
       archetype, placement);
+
+  internal bool Accepts(PhysicalProp prop) =>
+    catalog.TryGetValue(prop.Placement.Prop, out var spec) && spec == prop.Spec &&
+    (combat || prop.Settings.Values.ThrowDamage == 0 && spec.FallDamage == 0);
 
   internal void ValidateGeometry(SceneDefinition definition) {
     var initial = new List<Box>();

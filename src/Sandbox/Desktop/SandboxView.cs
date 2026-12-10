@@ -118,6 +118,11 @@ internal sealed class SandboxView : IDisposable {
       environmentView.DrawPhysicalOverlay(activePhysical, session.Rules.ShowHud, session.Debug,
         session.Actor.Locomotion is not null && session.Debug ? 275 : 135);
     traversalView?.DrawOverlay(session);
+    if (session.Debug && (session.Scene.TravelEnabled || session.Scene.Definition.Markers?.Zones?.Count > 0))
+      DrawTravelDiagnostics(session);
+    if (!session.Paused && session.Rules.ShowHud && session.ExitPrompt is { } door)
+      DrawText(session.ExitError ?? (door.Activation == "interact" ? $"Interact   {door.Id}" : door.Id),
+        700, 900, 23, Mint);
     if (session.Paused) {
       DrawRectangle(774, 466, 372, 112, Sky);
       DrawText("PAUSED", 873, 491, 42, Amber);
@@ -167,7 +172,7 @@ internal sealed class SandboxView : IDisposable {
     DrawText($"HUD {session.Rules.ShowHud} [{sources["showHud"]}]", 34, 143, 19, Ink);
     for (int i = 0; i < tuning.Length; i++) {
       var (name, value) = tuning[i];
-      string source = name == "zoom" ? session.ZoomSource : sources[name];
+      string source = session.CameraSource(name);
       string line = $"{name}  {value.ToString("0.###", CultureInfo.InvariantCulture)}  [{source}]";
       DrawText(line, 34, 173 + i * 21, 18, session.Selected == name ? Amber : Ink);
     }
@@ -206,6 +211,18 @@ internal sealed class SandboxView : IDisposable {
         float height = Math.Min(texture.Height, bounds.Bottom - y);
         DrawTexturePro(texture, new(0, 0, width, height), new(x, y, width, height), Vector2.Zero, 0, Color.White);
       }
+  }
+
+  private static void DrawTravelDiagnostics(SandboxSession session) {
+    const int X = 515;
+    const int Y = 752;
+    DrawRectangle(X, Y, 1370, 128, new Color(13, 24, 32, 245));
+    DrawText(session.TravelDebug, X + 15, Y + 11, 18, Mint);
+    DrawText(session.TravelStateDebug, X + 15, Y + 36, 17, Ink);
+    DrawText(session.CameraDebug, X + 15, Y + 60, 17, Ink);
+    var viewport = session.Viewport;
+    DrawText($"Viewport {viewport.X:F1}, {viewport.Y:F1}  {viewport.Width:F1} × {viewport.Height:F1}",
+      X + 15, Y + 84, 17, Ink);
   }
 
   private static void DrawWorldDebug(SandboxSession session) {

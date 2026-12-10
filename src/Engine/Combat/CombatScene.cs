@@ -15,6 +15,7 @@ public sealed class CombatScene {
   public int Freeze { get; private set; }
   public long Score { get; private set; }
   public int Deaths { get; private set; }
+  public bool RespawnPending { get; private set; }
   public bool GameOver => Rules.Lives > 0 && Lives == 0;
   public bool GoalOpen => Spawns.Where(s => s.Definition.Spec.Phases is not null).All(s => s.Defeated);
   public bool Won { get; private set; }
@@ -40,6 +41,50 @@ public sealed class CombatScene {
         return new SpawnState(s, new(scene, s, s.Feet));
       }).ToArray());
     foreach (var spawn in Spawns) scene.Physical?.AddActor(spawn.Actor!);
+  }
+
+  internal Motor Arrive(CombatSpawn spawn, ControlledState? state, int priorDeaths) {
+    projectiles.Clear();
+    Player = new(scene, spawn, spawn.Feet);
+    if (state is not null) UseControlled(state);
+    else Deaths = priorDeaths;
+    Freeze = 0;
+    RespawnPending = false;
+    return Player.Motor;
+  }
+
+  internal ControlledState Capture(ControlledState? prior) => new(Player.Hp,
+    Player.Ammo ?? Player.StoredAmmo ?? prior?.Ammo,
+    Rules.Lives == 0 ? prior?.Lives ?? 0 : Lives, Score, Deaths, Player.Iframes);
+
+  internal void UseControlled(ControlledState state) {
+    Player.Hp = Math.Min(Player.MaxHp, state.Hp);
+    if (Player.Ammo.HasValue) Player.Ammo = Math.Min(9999, state.Ammo ?? 0);
+    Player.StoredAmmo = state.Ammo;
+    Player.Iframes = state.Iframes;
+    Lives = Rules.Lives == 0 ? 0 : Math.Min(Rules.Lives, state.Lives);
+    Score = state.Score;
+    Deaths = state.Deaths;
+  }
+
+  internal void Depart() {
+    CancelInput();
+    projectiles.Clear();
+  }
+
+  internal void EnterAgain() {
+    foreach (SpawnState spawn in Spawns)
+      if (spawn.Defeated && spawn.Definition.Policy.Respawn == "reentry") spawn.Pending = true;
+  }
+
+  internal void Restore(HashSet<string> pickups, HashSet<string> rewarded, HashSet<string> defeated) {
+    collected.UnionWith(pickups);
+    foreach (var spawn in Spawns) {
+      spawn.Rewarded |= rewarded.Contains(spawn.Definition.Id);
+      if (!defeated.Contains(spawn.Definition.Id) || spawn.Actor is not { } actor) continue;
+      scene.Physical?.RemoveActor(actor);
+      spawn.Actor = null;
+    }
   }
 
   private static void ApplyHitstunGravity(Motor motor, Tuning tuning) {
@@ -277,7 +322,7 @@ public sealed class CombatScene {
       }
       spawn.NewlyDefeated = false;
       if (!spawn.Pending || body.Overlaps(Player.Motor.Collider) ||
-          !scene.Safe(definition.Feet, size) || scene.Physical?.CanPlace(body) == false) continue;
+          !scene.SafeArrival(definition.Feet, size)) continue;
       spawn.Actor = new(scene, definition, definition.Feet);
       scene.Physical?.AddActor(spawn.Actor);
       spawn.Pending = spawn.CameraExited = false;
@@ -289,7 +334,7 @@ public sealed class CombatScene {
       ? new(checkpoint.X, checkpoint.Y) : definition.Feet;
     Vector2 size = new(definition.Spec.Width, definition.Spec.Height);
     if (!Fits(feet)) feet = definition.Feet;
-    if (!Fits(feet) && scene.Physical is not null) {
+    if (!Fits(feet) && scene.Arrival is null && scene.Physical is not null) {
       // Move the respawn horizontally along the authored entry floor until it clears displaced bodies.
       for (int i = 1; i <= 64; i++) {
         float offset = ((i + 1) / 2) * (i % 2 == 1 ? 16 : -16);
@@ -299,9 +344,15 @@ public sealed class CombatScene {
         break;
       }
     }
+    if (scene.Arrival.HasValue && !Fits(feet)) {
+      RespawnPending = true;
+      return;
+    }
+    RespawnPending = false;
     Player = new(scene, definition, feet) { Iframes = Rules.SpawnIframes == 0 ? 0 : Rules.SpawnIframes + 1 };
+    if (scene.Arrival.HasValue) scene.ConfigureArrival(Player.Motor, scene.ArrivalFacing);
 
-    bool Fits(Vector2 position) => scene.Safe(position, size) &&
+    bool Fits(Vector2 position) => (scene.Arrival.HasValue ? scene.SafeArrival(position, size) : scene.Safe(position, size)) &&
       scene.Physical?.CanPlace(new(position.X - size.X / 2, position.Y - size.Y, size.X, size.Y)) != false;
   }
 
@@ -357,6 +408,7 @@ public sealed class CombatScene {
 
   public bool SwitchPlayer(CombatSpawn definition) {
     if (GameOver) return false;
+    if (scene.Arrival is Vector2 arrival) definition = definition with { Feet = arrival };
     CombatActor old = Player;
     Vector2 size = new(definition.Spec.Width, definition.Spec.Height);
     Vector2 feet = old.Motor.Feet;
@@ -380,11 +432,17 @@ public sealed class CombatScene {
   }
 
   public void Tick(Tuning tuning, Actions held, Actions pressed, Func<Box> updateView, Actions released = Actions.None) {
+    scene.TravelInteract = false;
     if (GameOver) return;
     if (Freeze > 0) {
       Freeze--;
       Player.Motor.Locomotion?.CancelInput();
       if (released.HasFlag(Actions.Secondary) || !held.HasFlag(Actions.Secondary)) Player.Charge = 0;
+      return;
+    }
+    if (RespawnPending) {
+      scene.TickVacant(Player.Spawn.Feet, Player.Motor.Size);
+      ReplacePlayer(Player.Spawn);
       return;
     }
     TickIndex++;
@@ -410,6 +468,7 @@ public sealed class CombatScene {
       Player.Spec.Team, reserve);
     if (environment is not null) physical?.AddBodies(bodies);
     environment?.Begin(bodies.ToArray(), reserve);
+    if (Player.Hitstun == 0) pressed = scene.CarryContext(Player.Motor, pressed);
     pressed = physical?.Input(Player.Motor, held, pressed, Player.Hitstun > 0) ??
       (pressed.HasFlag(Actions.Context) ? pressed | Actions.Interact : pressed);
     foreach (CombatActor actor in enemies.Where(Rides))
@@ -444,6 +503,7 @@ public sealed class CombatScene {
     }
     foreach (CombatProjectile projectile in projectiles) MoveProjectile(projectile, hittable);
     projectiles.RemoveAll(p => p.Remaining <= 0);
+    scene.TravelInteract = Player.Hitstun == 0 && pressed.HasFlag(Actions.Interact);
     if (environment is not null) {
       foreach (var body in bodies) {
         if (!Alive(body.Motor)) continue;
@@ -466,7 +526,7 @@ public sealed class CombatScene {
           Player.Hp = Math.Min(Player.MaxHp, Player.Hp + spec.RewardHp);
           if (Player.Ammo is int ammo) Player.Ammo = Math.Min(9999, ammo + spec.RewardAmmo);
         }
-      environment.Finish(Player.Motor, Player.Hitstun > 0 ? Actions.None : pressed, Alive);
+      scene.TravelInteract = environment.Finish(Player.Motor, Player.Hitstun > 0 ? Actions.None : pressed, Alive);
     }
 
     bool Active(CombatActor actor) => physical?.Target(actor.Motor) is not { Held: true } and not { Settling: true };

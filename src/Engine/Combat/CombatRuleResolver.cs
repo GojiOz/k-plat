@@ -32,7 +32,7 @@ public static class CombatRuleResolver {
     return new(Mode("damage", "numericHp", p => p.Damage, "numericHp", "oneHit"),
       Pick<float>("hp", 5, p => p.Hp, n => n is >= 1 and <= 10000),
       Pick<int>("iframes", player ? 48 : 6, p => p.Iframes, n => n is >= 0 and <= 3600),
-      Mode("respawn", "never", p => p.Respawn, "never", "timed", "camera", "checkpoint"),
+      Mode("respawn", "never", p => p.Respawn, "never", "timed", "camera", "checkpoint", "reentry"),
       Pick<int>("delay", 480, p => p.Delay, n => n is >= 0 and <= 36000),
       Pick<float>("margin", 128, p => p.Margin, n => n is >= 0 and <= 2048), sources);
   }
