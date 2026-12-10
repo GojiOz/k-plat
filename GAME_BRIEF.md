@@ -1,0 +1,22 @@
+# K-Plat game brief
+
+## Purpose
+Single-player 2D platformer framework inspired by the gameplay vocabulary of retro Mega Man, Super Mario Bros. 2 and 3, and Super Mario World. Original games and assets, not a licensed adaptation. Support classic arcade, run-and-gun, action adventure, Metroidvania and platforming RPGs without forcing all mechanics into every game. Independent sub-games across genres, reusable content and capabilities. No multiplayer.
+
+## Presentation
+1920x1080 virtual target, uniform letterbox fit, nearest-neighbor textures, F11 fullscreen. World tiles 64x64 world units; at default 1:1 camera zoom one world unit is one virtual pixel. Typical humanoid placeholder art 128 px high (two tiles), not a required collider, canvas or entity size. Configurable sprite scale, variable frame sizes, foot anchors, attachment points and left/right mirroring. Camera zoom independent of art dimensions and world grid. Horizontal and vertical scroll, dead zones, bounded room camera, locks and forced scrolling; layered tile/image backgrounds and foregrounds, parallax. Game rules choose visible HUD and menus.
+
+## Movement and environment
+Per-character acceleration/deceleration, momentum, walk/run, air control, variable-height jump, coyote time, jump buffer, fall/terminal velocity; double/multiple jumps, slide/dash, wall slide/jump, ledge grab/mantle, crawling, wall/ceiling crawling, charge jump, ground slam, glide/hover/flight, swimming, climbing, grappling/swinging and gravity reversal. Optional capabilities and ability costs/cooldowns/charges/unlocks. Solids, slopes, one-way platforms, moving platforms, elevators, conveyors, ladders/ropes/vines, water, wind/currents/ice/gravity zones, springs, launchers, crumbling/destructible/regenerating geometry, push/pull objects, spikes/crushers/lava/timed traps, keys/switches/pressure plates, reward blocks, doors/pipes/teleporters. Swept or otherwise robust collision, independent movement and combat bounds.
+
+## Combat and actors
+Melee chains and air attacks, projectiles, aiming/charge/ammo, switchable weapons, stomps/bounces/spin attacks, carry/lift/pull/throw objects and enemies, standing/riding on eligible actors, damage/contact/knockback/iframes, destructible scenery, resistances/weaknesses, boss phases and vulnerable components. Data-driven AI and reusable behaviors; readable telegraphs. Optional numeric HP, hearts, damage-lost forms, or one-hit rules independently for player/enemy. Optional lives, checkpoints, restart or hub-return, explicit reset/respawn policy. Ability resources and prerequisites. Multiple characters, selectable fixed protagonist or between/mid-stage switching; recruitable party and AI companions. Forms, creature mounts and controllable vehicles are distinct composable systems. Intrinsic and carried/equipped weapons, optional equipment, inventory, XP/levels and learnable moves.
+
+## World and narrative
+Stage select, branching node/world maps with secret exits, interconnected scenes/hubs and backtracking. Shared scene runtime, entrances/exits, checkpoints, events, scene rules and persistent/renewable actors/objects. Optional NPCs, dialogue with portraits and choices, shops, quests, scripted sequences, flags and conditional gates. Independent versioned save slots per game. Optional procedural stages assembled from authored segments, using traversal compatibility, gates and resolved persistent layouts. Game configurations own defaults and feature availability; scene/entity overrides do not require duplicating defaults.
+
+## Input
+Action-based remappable input; WASD/arrows and D-pad/stick movement/aim; K/Space or bottom face jump; J/left face primary; I/top face secondary; L/right face grab/carry/throw; Shift/right trigger run/dash; U/left trigger special; Tab/Start pause; F1 debug, F2 sandbox reset, F11 fullscreen. Controller by physical position; context-aware menu/dialogue navigation and input edge consumption. Distinct abstract actions for run vs dash, interaction, weapon/character switch etc.; future bindings/context to be defined when implemented. Pause freezes game simulation.
+
+## Development
+Playable milestones, original placeholders, code-built test data first, future Tiled adapter. Debug geometry, state, collision and camera; external tuning, validation and eventually sprite/content browser, live reload, isolated workbench and frame stepping. All content paths and supported fields documented.
