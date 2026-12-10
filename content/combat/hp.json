@@ -1,0 +1,9 @@
+{
+  "rules": {
+    "combat": {
+      "enemies": { "respawn": "timed", "delay": 480 },
+      "lives": 0
+    }
+  },
+  "combatCourse": "placements.json"
+}

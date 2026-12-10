@@ -4,6 +4,15 @@ namespace KPlat.Engine;
 
 public sealed class SceneInstance(SceneDefinition definition) {
   public SceneDefinition Definition { get; } = definition;
+  public CombatScene? Combat { get; private set; }
+
+  public CombatScene EnableCombat(CombatCatalog catalog, CombatRules rules,
+    IEnumerable<CombatSpawn> spawns, CombatSpawn player) {
+    if (!rules.Enabled || Definition.Combat is null || Combat is not null)
+      throw new InvalidOperationException("Combat requires an enabled course and a new scene instance.");
+    Combat = new(this, catalog, rules, spawns, player);
+    return Combat;
+  }
 
   private bool BlocksRise(Box body, float floor) =>
     Definition.Geometry.Any(shape => shape.Surface == Surface.Solid &&
@@ -118,8 +127,10 @@ public sealed class SceneInstance(SceneDefinition definition) {
       actor.IgnoredPlatform = null;
   }
 
-  public Motor Spawn(Vector2 size) {
-    Motor actor = new(Definition.Entry, size);
+  public Motor Spawn(Vector2 size) => Spawn(size, Definition.Entry);
+
+  public Motor Spawn(Vector2 size, Vector2 feet) {
+    Motor actor = new(feet, size);
     MoveVertical(actor, 0, 0);
     return actor;
   }

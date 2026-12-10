@@ -1,0 +1,165 @@
+using System.Numerics;
+using KPlat.Engine;
+using Raylib_cs;
+using static Raylib_cs.Raylib;
+
+namespace KPlat.Sandbox;
+
+internal sealed class CombatView : IDisposable {
+  private static readonly Color Ink = new(213, 229, 211, 255);
+  private static readonly Color Mint = new(151, 218, 183, 255);
+  private static readonly Color Amber = new(248, 181, 109, 255);
+  private static readonly Color Panel = new(13, 24, 32, 240);
+  private readonly Dictionary<string, (CombatSprite Sprite, Texture2D Texture)> art = new();
+  private readonly string bindings;
+
+  public CombatView(string root, Dictionary<string, CombatSprite> sprites, DesktopInput input) {
+    bindings = input.Help(Actions.Primary, Actions.Secondary, Actions.Special);
+    try {
+      foreach (var (id, sprite) in sprites) {
+        Texture2D texture = LoadTexture(Path.Combine(root, id + ".png"));
+        if (texture.Id == 0) throw new InvalidDataException($"Could not decode combat artwork {id}.");
+        art.Add(id, (sprite, texture));
+        SetTextureFilter(texture, TextureFilter.Point);
+      }
+    } catch {
+      Dispose();
+      throw;
+    }
+  }
+
+  public void Dispose() {
+    foreach (var (_, texture) in art.Values) UnloadTexture(texture);
+  }
+
+  private void DrawActor(CombatActor actor, bool player, bool debug) {
+    int facing = actor.Attack?.Facing ?? (player ? actor.Motor.Facing : actor.Direction);
+    int frame = actor.Attack?.Phase switch { "startup" => 1, "active" => 2, _ => 0 };
+    string id = actor.Spec.Art;
+    if (!actor.Alive) return;
+    Vector2 feet = actor.Motor.Feet;
+    if (actor.Attack?.Spec.Projectile is not null || player && actor.Charge > 0) {
+      id = actor.Spec.ShotArt ?? id;
+      if (player && actor.Charge > 0) frame = 1;
+    } else if (actor.Hitbox is not null) {
+      id = actor.Spec.MeleeArt ?? id;
+    }
+    Color tint = actor.Flash > 0 && actor.Flash % 4 >= 2 ? Amber :
+      actor.Boss is not null && !actor.Vulnerable ? Color.Gray : Color.White;
+    DrawSprite(id, feet, tint, frame, facing);
+    if (actor.Attack?.Phase == "startup")
+      DrawCircleV(feet - new Vector2(0, art[id].Sprite.Height * art[id].Sprite.Scale + 18), 8, Amber);
+    if (actor.Boss is not null && actor.Vulnerable)
+      DrawCircleLines((int)feet.X, (int)(feet.Y - 78), 47, Mint);
+    if (debug) {
+      DrawRectangleLinesEx(Rect(actor.Motor.Collider), 2, Color.Blue);
+      DrawRectangleLinesEx(Rect(actor.Hurtbox), 2, Mint);
+      if (actor.Hitbox is Box hit) DrawRectangleLinesEx(Rect(hit), 3, frame == 2 ? Color.Red : Amber);
+      DrawCircleV(feet + new Vector2(actor.Spec.MuzzleX * facing, actor.Spec.MuzzleY), 4, Amber);
+      DrawText($"{actor.Spawn.Id} HP {actor.Hp:0.##} IF {actor.Iframes}", (int)feet.X - 55, (int)actor.Hurtbox.Y - 57, 17, Mint);
+      DrawText($"{actor.Attack?.Id ?? "-"} {actor.Attack?.Phase ?? "-"} CD {actor.Cooldown}  aggro {actor.Aggro}",
+        (int)feet.X - 55, (int)actor.Hurtbox.Y - 37, 16, Amber);
+    }
+  }
+
+  public static void DrawDebug(CombatScene combat) {
+    DrawRectangle(515, 18, 975, Math.Min(1020, 192 + combat.Spawns.Count * 25), Panel);
+    DrawText($"Tick {combat.TickIndex}  Hit-stop {combat.Freeze}  Checkpoint {combat.Checkpoint?.Id ?? "-"}",
+      530, 31, 20, Mint);
+    var p = combat.Player;
+    DrawText($"Player {p.Policy.Damage} [{p.Policy.Sources["damage"]}]  HP {p.Hp:0.##}/{p.MaxHp}  IF {p.Iframes}  Charge {p.Charge}  IF setting {p.Policy.Iframes} [{p.Policy.Sources["iframes"]}]",
+      530, 60, 18, Ink);
+    DrawText($"Combat {Source("enabled")}  Lives {combat.Rules.Lives} {Source("lives")}  Death {combat.Rules.Death} {Source("death")}",
+      530, 87, 17, Ink);
+    DrawText($"Checkpoint enabled {combat.Rules.Checkpoints} {Source("checkpoints")}",
+      530, 112, 17, Ink);
+    DrawText($"HUD health {Flag("healthHud", combat.Rules.HealthHud)}  lives {Flag("livesHud", combat.Rules.LivesHud)}  charge {Flag("chargeHud", combat.Rules.ChargeHud)}",
+      530, 137, 16, Ink);
+    DrawText($"HUD ammo {Flag("ammoHud", combat.Rules.AmmoHud)}  score {Flag("scoreHud", combat.Rules.ScoreHud)}  boss {Flag("bossHud", combat.Rules.BossHud)}",
+      530, 159, 16, Ink);
+    int y = 187;
+    foreach (var spawn in combat.Spawns.Take(33)) {
+      var policy = spawn.Definition.Policy;
+      string status = !spawn.Defeated ? "alive" : spawn.Pending ? "waiting for safe spawn" :
+        spawn.CameraExited ? "outside margin" : spawn.Remaining > 0 ? $"{spawn.Remaining} ticks" : "defeated";
+      string setting = policy.Respawn switch {
+        "timed" => $"  delay {policy.Delay} [{policy.Sources["delay"]}]",
+        "camera" => $"  margin {policy.Margin} [{policy.Sources["margin"]}]",
+        _ => ""
+      };
+      DrawText($"{spawn.Definition.Id}  {policy.Damage} [{policy.Sources["damage"]}]  {policy.Respawn} [{policy.Sources["respawn"]}]  {status}{setting}",
+        530, y, 17, spawn.Defeated ? Amber : Ink);
+      y += 25;
+    }
+
+    string Source(string field) => $"[{combat.Rules.Sources[field]}]";
+    string Flag(string field, bool value) => $"{value} {Source(field)}";
+  }
+
+  public void DrawHud(SandboxSession session, CombatScene combat) {
+    var rules = combat.Rules;
+    List<string> stats = [];
+    if (rules.HealthHud) stats.Add($"HP {combat.Player.Hp:0.##}/{combat.Player.MaxHp}");
+    if (rules.LivesHud) stats.Add(rules.Lives == 0 ? "Lives unlimited" : $"Lives {combat.Lives}");
+    if (rules.ChargeHud && combat.Player.Spec.Charged is not null)
+      stats.Add($"Charge {100 * combat.Player.Charge / combat.Player.Spec.ChargeTicks}%");
+    if (rules.AmmoHud && combat.Player.Spec.Shot is not null)
+      stats.Add(combat.Player.Ammo is int ammo ? $"Ammo {ammo}" : "Ammo unlimited");
+    if (rules.ScoreHud) stats.Add($"Score {combat.Score}");
+    var boss = combat.Spawns.Select(s => s.Actor).FirstOrDefault(a => a?.Boss is not null);
+    if (rules.BossHud && boss is not null && boss.Aggro)
+      stats.Add($"Boss {boss.Hp:0.##}/{boss.MaxHp}   Phase {boss.PhaseIndex + 1}   {(boss.Vulnerable ? "OPEN" : "SHIELDED")}");
+    DrawRectangle(18, 952, 1884, 109, Panel);
+    DrawText($"{session.Scene.Definition.Id} / {session.Profile.Name}", 35, 965, 21, Mint);
+    DrawText(string.Join("     ", stats), 35, 995, 22, Ink);
+    DrawText(bindings + "    F3 scene    F4 profile    F2 fresh run", 35, 1027, 17, Mint);
+  }
+
+  private void DrawSprite(string id, Vector2 anchor, Color tint, int frame = 0, int facing = 1) {
+    var (s, texture) = art[id];
+    float x = facing > 0 ? s.FootX : s.Width - s.FootX;
+    DrawTexturePro(texture, new(frame * s.Width, 0, s.Width * facing, s.Height),
+      new(anchor.X - x * s.Scale, anchor.Y - s.FootY * s.Scale, s.Width * s.Scale, s.Height * s.Scale),
+      Vector2.Zero, 0, tint);
+  }
+
+  public static void DrawStatus(CombatScene combat) {
+    if (!combat.GameOver && !combat.Won) return;
+    DrawRectangle(695, 440, 530, 134, Panel);
+    DrawText(combat.GameOver ? "GAME OVER" : "COURSE CLEARED", 753, 460, 42, Amber);
+    DrawText("F2 starts a fresh sandbox run", 753, 522, 22, Ink);
+  }
+
+  public void DrawWorld(SandboxSession session, CombatScene combat) {
+    var course = session.Scene.Definition.Combat!;
+    foreach (var sign in CombatLayout.Signs) DrawText(sign.Text, sign.X, sign.Y, 21, Ink);
+    foreach (var point in course.Checkpoints ?? []) {
+      bool active = combat.Checkpoint?.Id == point.Id;
+      DrawSprite("checkpoint", new(point.Area.X + point.Area.Width / 2, point.Area.Bottom), active ? Mint : Color.Gray);
+      if (session.Debug) DrawRectangleLinesEx(Rect(point.Area), 2, Mint);
+    }
+    foreach (var pickup in course.Pickups ?? [])
+      if (!combat.Collected.Contains(pickup.Id))
+        DrawSprite("pickup", new(pickup.Area.X + pickup.Area.Width / 2, pickup.Area.Y + pickup.Area.Height / 2), Color.White);
+    if (course.Goal is Box goal) {
+      DrawRectangleLinesEx(Rect(goal), 4, combat.GoalOpen ? Mint : Amber);
+      DrawText(combat.GoalOpen ? "OPEN" : "LOCKED", (int)goal.X, (int)goal.Y - 30, 21, Ink);
+    }
+    foreach (var spawn in combat.Spawns) {
+      if (spawn.Actor is { } actor) DrawActor(actor, false, session.Debug);
+      if (session.Debug) DrawCircleV(spawn.Definition.Feet, 5, Amber);
+    }
+    if (combat.Player.Attack is not null || combat.Player.Charge > 0 || session.Debug)
+      DrawActor(combat.Player, true, session.Debug);
+    foreach (var projectile in combat.Projectiles) {
+      DrawSprite(projectile.Spec.Art, projectile.Position, Color.White);
+      if (!session.Debug) continue;
+      DrawRectangleLinesEx(Rect(projectile.Bounds), 2, Amber);
+      DrawLineV(projectile.Previous, projectile.Position, Mint);
+    }
+    foreach (var effect in combat.Effects) DrawSprite(effect.Death ? "death" : "hit", effect.Position,
+      Fade(Color.White, Math.Clamp((effect.Expires - combat.TickIndex) / 16f, 0, 1)));
+  }
+
+  private static Rectangle Rect(Box box) => new(box.X, box.Y, box.Width, box.Height);
+}

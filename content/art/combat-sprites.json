@@ -1,0 +1,100 @@
+{
+  "blade": {
+    "width": 144,
+    "height": 128,
+    "footX": 72,
+    "footY": 128,
+    "frames": 3
+  },
+  "gunner": {
+    "width": 144,
+    "height": 128,
+    "footX": 72,
+    "footY": 128,
+    "frames": 3
+  },
+  "walker": {
+    "width": 76,
+    "height": 64,
+    "footX": 38,
+    "footY": 64,
+    "frames": 3
+  },
+  "pursuer": {
+    "width": 84,
+    "height": 104,
+    "footX": 42,
+    "footY": 104,
+    "frames": 3
+  },
+  "turret": {
+    "width": 88,
+    "height": 84,
+    "footX": 44,
+    "footY": 84,
+    "frames": 3
+  },
+  "flier": {
+    "width": 96,
+    "height": 58,
+    "footX": 48,
+    "footY": 58,
+    "frames": 3
+  },
+  "core": {
+    "width": 164,
+    "height": 160,
+    "footX": 82,
+    "footY": 160,
+    "frames": 3
+  },
+  "bolt": {
+    "width": 24,
+    "height": 24,
+    "footX": 12,
+    "footY": 12,
+    "frames": 1
+  },
+  "pulse": {
+    "width": 32,
+    "height": 32,
+    "footX": 16,
+    "footY": 16,
+    "frames": 1
+  },
+  "enemy-bolt": {
+    "width": 24,
+    "height": 24,
+    "footX": 12,
+    "footY": 12,
+    "frames": 1
+  },
+  "hit": {
+    "width": 48,
+    "height": 48,
+    "footX": 24,
+    "footY": 24,
+    "frames": 1
+  },
+  "death": {
+    "width": 64,
+    "height": 64,
+    "footX": 32,
+    "footY": 32,
+    "frames": 1
+  },
+  "checkpoint": {
+    "width": 64,
+    "height": 96,
+    "footX": 32,
+    "footY": 96,
+    "frames": 1
+  },
+  "pickup": {
+    "width": 44,
+    "height": 44,
+    "footX": 22,
+    "footY": 22,
+    "frames": 1
+  }
+}

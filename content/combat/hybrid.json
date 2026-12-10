@@ -1,0 +1,5 @@
+{
+  "id": "hybrid", "name": "Hybrid",
+  "movement": {},
+  "actor": "sandbox:hybrid", "combatOnly": true
+}

@@ -20,3 +20,9 @@ WorldSession owns active game, player/party, scene cache, story and progression.
 
 ## Tooling
 Initial test scenes code-built using runtime definitions, external tuning JSON, original placeholder PNGs. Sandbox can launch/reset independently, no user art or maps. Debug state, current resolved rule and its source as applicable. Later isolated development mode, content validation/browser, sprite previews, safe reload, step/freeze, test spawn and test scenes using actual runtime. Do not promise features before their commissioned milestone.
+
+## Milestone 2 runtime
+
+The optional combat course attaches to the same scene definition and scene instance used by movement. Placement IDs identify authored spawns. Each lifetime has its own motor and combat state, and each attack has its own target registry. Projectile sweeps use relative motion against hurtboxes and the scene's static solid geometry. Within each active tick, movement precedes stomp/contact, actions, projectiles, defeat bookkeeping, triggers and renewal. Actor order is ordinal by placement ID, with the controlled actor first. Desktop code supplies the actual camera viewport for renewal and owns textures, input and pause.
+
+The sandbox keeps one in-memory combat instance per combat variant during a run. F3 freezes inactive instances by switching which instance the fixed-step clock advances. F2 clears the cache. Named scene travel and persistence remain planned.

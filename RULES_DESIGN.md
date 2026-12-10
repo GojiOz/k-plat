@@ -28,3 +28,7 @@ Respawn modes: never/permanent, timed, camera exit/re-entry (with hysteresis), s
 
 ## Milestone 1 subset
 Implement loading and validation of a game manifest and general rules, at least HUD debug-independent visibility and scene overrides for supported fields, plus testable typed resolution of applicable actor policy fields used for actual movement/test actors (e.g. movement tuning). Do not pretend combat, death or renewal are operational yet. Keep example run-and-gun policy as future design until the mechanics land; later extend the typed model without duplicating defaults across scenes.
+
+## Milestone 2 subset
+
+The shipped schema adds a typed `combat` patch under game and scene rules, and typed actor patches at archetype and placement scope. See [CONTENT_REFERENCE.md](CONTENT_REFERENCE.md) for exact keys, defaults, precedence, clock and reset semantics. The arcade scene uses one-hit defaults with numeric boss and permanent placement exceptions. The HP scene uses the same catalog and placements with numeric defaults. Camera, timed, checkpoint and permanent renewal are implemented. Scene-re-entry renewal and conditional renewal remain deferred.

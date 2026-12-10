@@ -19,8 +19,9 @@ internal sealed class SandboxView : IDisposable {
   private readonly Texture2D ramp;
   private readonly SpriteSpec sprite;
   private readonly string[] help;
+  private readonly CombatView? combatView;
 
-  public SandboxView(string art, DesktopInput input) {
+  public SandboxView(string art, DesktopInput input, Dictionary<string, CombatSprite>? combatSprites) {
     sprite = ContentJson.Read<SpriteSpec>(Path.Combine(art, "sprite.json"));
     if (sprite.Width is < 1 or > 1024 || sprite.Height is < 1 or > 1024 ||
         sprite.FootX < 0 || sprite.FootX > sprite.Width || sprite.FootY < 0 || sprite.FootY > sprite.Height ||
@@ -37,9 +38,11 @@ internal sealed class SandboxView : IDisposable {
     ramp = LoadArt(art, "slope.png", 64, 64);
     target = LoadRenderTexture(TrackingCamera.Width, TrackingCamera.Height);
     SetTextureFilter(target.Texture, TextureFilter.Point);
+    if (combatSprites is not null) combatView = new(art, combatSprites, input);
   }
 
   public void Dispose() {
+    combatView?.Dispose();
     UnloadRenderTexture(target);
     UnloadTexture(actorArt);
     UnloadTexture(tile);
@@ -62,12 +65,23 @@ internal sealed class SandboxView : IDisposable {
     BeginMode2D(camera);
     DrawGrid(center - half, center + half);
     foreach (Shape shape in session.Scene.Definition.Geometry) DrawShape(shape);
-    foreach (var sign in Course.Signs) DrawText(sign.Text, sign.X, sign.Y, 23, Ink);
-    DrawActor(session);
+    var combat = session.Scene.Combat;
+    if (combat is null)
+      foreach (var sign in Course.Signs) DrawText(sign.Text, sign.X, sign.Y, 23, Ink);
+    if (combat is null || combat.Player.Alive && !session.Debug && combat.Player.Attack is null && combat.Player.Charge == 0)
+      DrawActor(session);
+    if (combat is not null) combatView!.DrawWorld(session, combat);
     if (session.Debug) DrawWorldDebug(session);
     EndMode2D();
-    if (session.Rules.ShowHud) DrawHud(session);
-    if (session.Debug) DrawDiagnostics(session);
+    if (session.Rules.ShowHud) {
+      if (combat is null) DrawHud(session);
+      else combatView!.DrawHud(session, combat);
+    }
+    if (session.Debug) {
+      DrawDiagnostics(session);
+      if (combat is not null) CombatView.DrawDebug(combat);
+    }
+    if (combat is not null) CombatView.DrawStatus(combat);
     if (session.Paused) {
       DrawRectangle(774, 466, 372, 112, Sky);
       DrawText("PAUSED", 873, 491, 42, Amber);
@@ -92,7 +106,7 @@ internal sealed class SandboxView : IDisposable {
     float anchor = actor.Facing < 0 ? sprite.Width - sprite.FootX : sprite.FootX;
     DrawTexturePro(actorArt, new(frame * sprite.Width, 0, sprite.Width * actor.Facing, sprite.Height),
       new(actor.Feet.X - anchor * sprite.Scale, actor.Feet.Y - sprite.FootY * sprite.Scale,
-        sprite.Width * sprite.Scale, sprite.Height * sprite.Scale), Vector2.Zero, 0, Color.White);
+        sprite.Width * sprite.Scale, sprite.Height * sprite.Scale), Vector2.Zero, 0, session.Scene.Combat?.Player.Flash > 0 ? Amber : Color.White);
   }
 
   private static void DrawDiagnostics(SandboxSession session) {

@@ -9,13 +9,19 @@ internal sealed class SandboxContent {
   public IReadOnlyDictionary<string, ScenePatch> Scenes { get; }
   public string InputPath { get; }
   public string ArtPath { get; }
+  public CombatCatalog? Catalog { get; }
+  public Dictionary<string, CombatSprite>? CombatSprites { get; }
+  public IReadOnlyDictionary<string, SceneDefinition> Definitions { get; }
+  public IReadOnlyDictionary<string, CombatRules> CombatRules { get; }
+  public IReadOnlyDictionary<string, CombatSpawn[]> Enemies { get; }
 
   public SandboxContent(string path) {
     Manifest = ContentJson.Read<Manifest>(path);
     if (Manifest.Id != "k-plat:sandbox" || Manifest.Scenes is null || Manifest.Profiles is not { Length: >= 2 } ||
         string.IsNullOrEmpty(Manifest.Entry) || !Manifest.Scenes.ContainsKey(Manifest.Entry))
       throw new InvalidDataException($"{path}: expected the sandbox ID, valid entry and at least two profiles.");
-    if (!Manifest.Scenes.Keys.ToHashSet().SetEquals(Course.Ids))
+    if (!Manifest.Scenes.Keys.All(Course.Ids.Contains) ||
+        !Manifest.Scenes.ContainsKey("course") || !Manifest.Scenes.ContainsKey("practice"))
       throw new InvalidDataException($"{path}: scenes must match the sandbox course IDs.");
 
     string rulesPath = Resolve(path, Manifest.Rules);
@@ -29,6 +35,68 @@ internal sealed class SandboxContent {
     Scenes = Manifest.Scenes.ToDictionary(pair => pair.Key,
       pair => ContentJson.Read<ScenePatch>(Resolve(path, pair.Value)));
 
+    Catalog = Manifest.Combat is string file
+      ? ContentJson.Read<CombatCatalog>(Resolve(path, file)) : null;
+    if (Catalog is not null) {
+      CombatValidation.Catalog(Catalog);
+      CombatSprites = CombatArtwork.Read(ArtPath, Catalog);
+    }
+    var definitions = new Dictionary<string, SceneDefinition>();
+    var rules = new Dictionary<string, CombatRules>();
+    var enemies = new Dictionary<string, CombatSpawn[]>();
+    Definitions = definitions;
+    CombatRules = rules;
+    Enemies = enemies;
+    CombatValidation.Require(Profiles.Count(p => !p.CombatOnly) >= 2 &&
+      (Rules.Combat?.Enabled != true || Profiles.Any(p => !p.CombatOnly && p.Actor is not null)),
+      "At least two movement profiles are required. Enabled combat needs a player actor profile.");
+    foreach (Profile profile in Profiles) {
+      RuleResolver.ValidateMovementPatch(profile.Movement);
+      if (profile.Actor is not string actorId) {
+        CombatValidation.Require(!profile.CombatOnly, $"{profile.Id}: combat-only profile requires an actor.");
+        continue;
+      }
+      CombatValidation.Require(Catalog?.Actors.ContainsKey(actorId) == true, $"{profile.Id}: unknown actor '{actorId}'.");
+      ActorSpec player = Catalog!.Actors[actorId];
+      CombatValidation.Require(player.Team == "player" && player.Phases is null,
+        $"{profile.Id}: player actor needs player team and cannot have boss phases.");
+      CombatRuleResolver.Actor(true, player.Rules, null);
+    }
+
+    foreach (var (id, patch) in Scenes) {
+      string scenePath = Resolve(path, Manifest.Scenes[id]);
+      CombatRules combatRules = CombatRuleResolver.Scene(Rules.Combat, patch.Rules?.Combat);
+      rules.Add(id, combatRules);
+      CombatRuleResolver.Actor(true, patch.Player, null);
+      CombatCourse? course = patch.CombatCourse is string coursePath
+        ? ContentJson.Read<CombatCourse>(Resolve(scenePath, coursePath)) : null;
+      SceneDefinition definition = Course.Build(id, course);
+      definitions.Add(id, definition);
+      CombatValidation.Require(course is null || definition.Combat is not null && Catalog is not null,
+        $"{id}: combat course requires a combat layout and catalog.");
+      CombatValidation.Require(!combatRules.Enabled || course is not null, $"{id}: enabled combat requires course data.");
+      if (course is null) continue;
+      CombatValidation.Course(definition, Catalog!);
+      enemies.Add(id, course.Actors.Select(placement => {
+        ActorSpec actor = Catalog!.Actors[placement.Actor];
+        var policy = CombatRuleResolver.Actor(false, Rules.Combat?.Enemies, patch.Rules?.Combat?.Enemies,
+          actor.Rules, placement.Rules);
+        CombatValidation.Require(actor.Phases is null || policy.Damage == "numericHp" && policy.Respawn == "never",
+          $"{placement.Id}: bosses require numericHp and never renewal.");
+        CombatValidation.Require(actor.Phases is null || actor.Team != "player", $"{placement.Id}: boss must oppose player.");
+        return new CombatSpawn(placement.Id, new(placement.X, placement.Y), actor, policy,
+          RuleResolver.Resolve(Rules, patch.Rules ?? new(), actor.Movement ?? new(), placement.Movement ?? new()).Movement);
+      }).ToArray());
+      foreach (Profile profile in Profiles.Where(p => p.Actor is not null)) {
+        CombatSpawn player = Player(id, profile);
+        System.Numerics.Vector2 size = new(player.Spec.Width, player.Spec.Height);
+        CombatValidation.Require(CombatValidation.Safe(definition, definition.Entry, size), $"{id}: unsafe player entry.");
+        foreach (CheckpointSpec point in course.Checkpoints ?? [])
+          CombatValidation.Require(CombatValidation.Safe(definition, new(point.X, point.Y), size),
+            $"{point.Id}: unsafe checkpoint for {profile.Id}.");
+      }
+    }
+
     foreach (var scene in Scenes)
       foreach (var profile in Profiles)
         try {
@@ -40,7 +108,18 @@ internal sealed class SandboxContent {
 
   public ResolvedRules Effective(string scene, Profile profile, TuningPatch? session = null) {
     ScenePatch patch = Scenes[scene];
-    return RuleResolver.Resolve(Rules, patch.Rules ?? new(), profile.Movement, patch.Placement ?? new(), session);
+    TuningPatch movement = profile.Movement;
+    if (CombatRules[scene].Enabled && profile.Actor is string actor)
+      movement = TuningPatch.Merge(Catalog!.Actors[actor].Movement, movement);
+    return RuleResolver.Resolve(Rules, patch.Rules ?? new(), movement, patch.Placement ?? new(), session);
+  }
+
+  public CombatSpawn Player(string scene, Profile profile) {
+    var patch = Scenes[scene];
+    ActorSpec actor = Catalog!.Actors[profile.Actor!];
+    var policy = CombatRuleResolver.Actor(true, Rules.Combat?.Player, patch.Rules?.Combat?.Player,
+      actor.Rules, patch.Player);
+    return new("player", Definitions[scene].Entry, actor, policy, Effective(scene, profile).Movement);
   }
 
   private static string Resolve(string owner, string path) {

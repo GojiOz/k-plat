@@ -9,7 +9,7 @@ internal sealed class DesktopInput {
   private readonly Dictionary<Actions, (GamepadAxis Axis, int Direction)[]> axes;
   private readonly InputDefinition definition;
   // Reserved vocabulary for later milestones. No runtime bindings or effects.
-  public const string Reserved = "Primary, Secondary, Grab, Special, Dash, Interact, WeaponSwitch";
+  public const string Reserved = "Grab, Dash, Interact, WeaponSwitch";
 
   public DesktopInput(string path) {
     definition = ContentJson.Read<InputDefinition>(path);
@@ -27,6 +27,8 @@ internal sealed class DesktopInput {
   public string Help(params Actions[] actions) => string.Join("    ", actions.Select(action => {
     var names = keys.GetValueOrDefault(action, []).Select(key => key.ToString())
       .Concat(buttons.GetValueOrDefault(action, []).Select(button => button switch {
+        GamepadButton.RightFaceLeft => "Left face",
+        GamepadButton.RightFaceUp => "Top face",
         GamepadButton.RightFaceDown => "Bottom face",
         GamepadButton.MiddleRight => "Start",
         GamepadButton.LeftFaceDown => "D-pad down",

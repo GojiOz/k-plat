@@ -1,3 +1,4 @@
+using System.Numerics;
 using KPlat.Engine;
 using Raylib_cs;
 using static Raylib_cs.Raylib;
@@ -8,7 +9,13 @@ internal sealed class SandboxSession {
   public bool Paused { get; private set; }
   public bool Debug { get; private set; }
   public SceneInstance Scene { get; private set; } = null!;
-  public Motor Actor { get; private set; } = null!;
+  public Motor Actor => Scene.Combat?.Player.Motor ?? movementActor!;
+  public Box Viewport {
+    get {
+      Vector2 half = new(TrackingCamera.Width / (2 * CameraSettings.Zoom), TrackingCamera.Height / (2 * CameraSettings.Zoom));
+      return new(Camera.Center.X - half.X, Camera.Center.Y - half.Y, 2 * half.X, 2 * half.Y);
+    }
+  }
   public Profile Profile => content.Profiles[profileIndex];
   public ResolvedRules Rules { get; private set; } = null!;
   public TrackingCamera Camera { get; } = new();
@@ -19,6 +26,9 @@ internal sealed class SandboxSession {
   private static readonly string[] TuningFields =
     ["acceleration", "deceleration", "walkSpeed", "runSpeed", "gravity", "jumpSpeed", "airControl", "zoom"];
   private readonly SandboxContent content;
+  private readonly Dictionary<string, SceneInstance> combatCache = new();
+  private readonly string[] sceneIds;
+  private Motor? movementActor;
   private readonly FixedStep clock = new();
   private readonly ActionBuffer gameplay = new();
   private readonly ActionBuffer commands = new();
@@ -31,12 +41,15 @@ internal sealed class SandboxSession {
 
   public SandboxSession(SandboxContent content) {
     this.content = content;
+    sceneIds = Course.Ids.Where(content.Scenes.ContainsKey).ToArray();
     sceneId = content.Manifest.Entry;
+    SelectProfile(false);
     Restart();
   }
 
   public void Advance(double elapsed, Actions held, Actions taps) {
-    const Actions gameplayActions = Actions.Left | Actions.Right | Actions.Up | Actions.Down | Actions.Jump | Actions.Run;
+    const Actions gameplayActions = Actions.Left | Actions.Right | Actions.Up | Actions.Down | Actions.Jump | Actions.Run |
+      Actions.Primary | Actions.Secondary | Actions.Special;
     gameplay.Sample(held & gameplayActions, taps & gameplayActions);
     commands.Sample(held & ~gameplayActions, taps & ~gameplayActions);
     Actions pressed = commands.Consume().Pressed;
@@ -44,6 +57,7 @@ internal sealed class SandboxSession {
     if (hasFocus != focused) {
       focused = hasFocus;
       gameplay.SuppressHeld();
+      Scene.Combat?.CancelInput();
       commands.SuppressHeld();
       clock.Reset();
       return;
@@ -58,22 +72,26 @@ internal sealed class SandboxSession {
 
     if (pressed.HasFlag(Actions.Pause)) {
       Paused = !Paused;
+      Scene.Combat?.CancelInput();
       clock.Reset();
       gameplay.SuppressHeld();
       return;
     }
 
     if (pressed.HasFlag(Actions.Scene)) {
-      sceneId = Course.Ids[(Array.IndexOf(Course.Ids.ToArray(), sceneId) + 1) % Course.Ids.Count];
+      Scene.Combat?.CancelInput();
+      sceneId = sceneIds[(Array.IndexOf(sceneIds, sceneId) + 1) % sceneIds.Length];
+      SelectProfile(false);
       patch = null;
       zoom = null;
     }
     if (pressed.HasFlag(Actions.Profile)) {
-      profileIndex = (profileIndex + 1) % content.Profiles.Length;
+      Scene.Combat?.CancelInput();
+      SelectProfile(true);
       patch = null;
     }
     if ((pressed & (Actions.Scene | Actions.Profile | Actions.Reset)) != 0) {
-      Restart();
+      Restart(pressed.HasFlag(Actions.Reset));
       return;
     }
     if (Debug) EditTuning();
@@ -84,14 +102,28 @@ internal sealed class SandboxSession {
     bool respawn = false;
     clock.Advance(elapsed, () => {
       if (respawn) return;
-      var snapshot = gameplay.Consume();
+      var snapshot = gameplay.ConsumeEdges();
+      if (Scene.Combat is { } combat) {
+        int before = combat.Deaths;
+        int previousTick = combat.TickIndex;
+        combat.Tick(Rules.Movement, snapshot.Held, snapshot.Pressed, () => {
+          Track(combat.Deaths != before);
+          return Viewport;
+        }, snapshot.Released);
+        if (combat.TickIndex != previousTick) ActiveSeconds += FixedStep.Seconds;
+        if (combat.Deaths != before) {
+          respawn = true;
+          gameplay.SuppressHeld();
+        }
+        return;
+      }
       Actor.Tick(Scene, Rules.Movement, snapshot.Held, snapshot.Pressed);
       ActiveSeconds += FixedStep.Seconds;
       respawn = Actor.Feet.Y > Scene.Definition.Bounds.Bottom;
-      Camera.Update(Scene.Definition.Bounds, Actor.Feet - new System.Numerics.Vector2(0, 64),
-        Actor.Velocity.X, CameraSettings);
+      Track(false);
     });
-    if (respawn) Restart();
+    if (respawn && Scene.Combat is null) Restart();
+    else if (respawn) clock.Reset();
   }
 
   private void EditTuning() {
@@ -120,17 +152,41 @@ internal sealed class SandboxSession {
     }
 
     Rules = content.Effective(sceneId, Profile, patch);
-    Camera.Update(Scene.Definition.Bounds, Actor.Feet - new System.Numerics.Vector2(0, 64),
-      Actor.Velocity.X, CameraSettings);
+    Track(false);
   }
 
-  private void Restart() {
+  private void Restart(bool fresh = false) {
     Rules = content.Effective(sceneId, Profile, patch);
-    Scene = new(Course.Build(sceneId));
-    Actor = Scene.Spawn(profileIndex % 2 == 0 ? new(44, 104) : new(52, 110));
-    ActiveSeconds = 0;
+    if (fresh) combatCache.Clear();
+    if (content.CombatRules[sceneId].Enabled) {
+      var player = content.Player(sceneId, Profile);
+      if (!combatCache.TryGetValue(sceneId, out SceneInstance? cached)) {
+        Scene = new(content.Definitions[sceneId]);
+        Scene.EnableCombat(content.Catalog!, content.CombatRules[sceneId], content.Enemies[sceneId], player);
+        combatCache.Add(sceneId, Scene);
+      } else {
+        Scene = cached;
+        var combat = Scene.Combat!;
+        if (combat.Player.Spec != player.Spec) combat.SwitchPlayer(player);
+      }
+    } else {
+      Scene = new(content.Definitions[sceneId]);
+      movementActor = Scene.Spawn(profileIndex % 2 == 0 ? new(44, 104) : new(52, 110));
+    }
+    ActiveSeconds = Scene.Combat?.TickIndex * FixedStep.Seconds ?? 0;
     gameplay.SuppressHeld();
     clock.Reset();
-    Camera.Update(Scene.Definition.Bounds, Actor.Feet - new System.Numerics.Vector2(0, 64), 0, CameraSettings, true);
+    Track(true);
+  }
+
+  private void SelectProfile(bool advance) {
+    if (advance) profileIndex = (profileIndex + 1) % content.Profiles.Length;
+    while (content.CombatRules[sceneId].Enabled ? Profile.Actor is null : Profile.CombatOnly)
+      profileIndex = (profileIndex + 1) % content.Profiles.Length;
+  }
+
+  private void Track(bool snap) {
+    Camera.Update(Scene.Definition.Bounds, Actor.Feet - new Vector2(0, 64),
+      snap ? 0 : Actor.Velocity.X, CameraSettings, snap);
   }
 }

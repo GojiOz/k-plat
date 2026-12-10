@@ -2,4 +2,4 @@ using KPlat.Engine;
 
 namespace KPlat.Sandbox;
 
-internal sealed record ScenePatch(SceneRules? Rules, TuningPatch? Placement);
+internal sealed record ScenePatch(SceneRules? Rules, TuningPatch? Placement, string? CombatCourse = null, ActorPolicy? Player = null);

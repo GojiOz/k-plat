@@ -1,0 +1,20 @@
+{
+  "actors": [
+    { "id": "patrol-timed", "actor": "sandbox:walker", "x": 850, "y": 900 },
+    { "id": "pursuer-reset", "actor": "sandbox:pursuer", "x": 1160, "y": 900, "rules": { "respawn": "checkpoint" } },
+    { "id": "turret-shielded", "actor": "sandbox:turret", "x": 1710, "y": 900 },
+    { "id": "walker-camera", "actor": "sandbox:walker", "x": 2890, "y": 900, "rules": { "respawn": "camera" } },
+    { "id": "air-target", "actor": "sandbox:flier", "x": 3250, "y": 690 },
+    { "id": "permanent", "actor": "sandbox:pursuer", "x": 3890, "y": 900,
+      "rules": { "respawn": "never", "delay": 0, "iframes": 0 } },
+    { "id": "arena-core", "actor": "sandbox:core", "x": 4890, "y": 900 }
+  ],
+  "checkpoints": [
+    { "id": "pit-checkpoint", "area": { "x": 2140, "y": 804, "width": 68, "height": 96 }, "x": 2174, "y": 900 },
+    { "id": "arena-checkpoint", "area": { "x": 4240, "y": 804, "width": 68, "height": 96 }, "x": 4274, "y": 900 }
+  ],
+  "pickups": [
+    { "id": "supply", "area": { "x": 2690, "y": 854, "width": 44, "height": 44 }, "hp": 3, "ammo": 8 }
+  ],
+  "goal": { "x": 5470, "y": 780, "width": 100, "height": 120 }
+}
