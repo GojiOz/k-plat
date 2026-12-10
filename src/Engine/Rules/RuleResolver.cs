@@ -49,4 +49,10 @@ public static class RuleResolver {
         Pick("lookAhead", 0, 0.75f, camera.LookAhead, game.Camera?.LookAhead, scene.Camera?.LookAhead)),
       movement, new System.Collections.ObjectModel.ReadOnlyDictionary<string, string>(sources));
   }
+
+  public static void ValidateMovementPatch(TuningPatch patch) {
+    // Resolve against permissive companion speeds so a partial patch can inherit either field.
+    Resolve(new(), new(), patch,
+      new(WalkSpeed: patch.WalkSpeed is null ? 0 : null, RunSpeed: patch.RunSpeed is null ? 2400 : null));
+  }
 }

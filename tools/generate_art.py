@@ -58,6 +58,81 @@ def tiles():
     save(slope, "slope.png")
 
 
+def combat():
+    frames = {
+        "blade": (144, 128, "#e98142"), "gunner": (144, 128, "#48a9bf"),
+        "walker": (76, 64, "#91b762"), "pursuer": (84, 104, "#be674c"),
+        "turret": (88, 84, "#9c889d"), "flier": (96, 58, "#b680c6"),
+        "core": (164, 160, "#b35262"),
+    }
+    ink = "#182933"
+    glow = "#ffdc87"
+    for name, (w, h, color) in frames.items():
+        sheet = Image.new("RGBA", (w * 3, h))
+        x = w // 2
+        for phase in range(3):
+            frame = Image.new("RGBA", (w, h))
+            d = ImageDraw.Draw(frame)
+            if name in {"blade", "gunner"}:
+                d.line([(x - 12, 81), (x - 16, 117), (x - 26, 123)], ink, 15)
+                d.line([(x + 5, 81), (x + 12, 117), (x + 23, 123)], "#346271", 15)
+                d.rounded_rectangle((x - 23, 30, x + 21, 90), 12, color, ink, 4)
+                d.rounded_rectangle((x - 23, 1, x + 20, 39), 10, color, ink, 4)
+                d.rectangle((x - 5, 12, x + 22, 25), fill=ink)
+                d.line((x + 1, 16, x + 18, 16), "#b9eee1", 3)
+                hand = [(x + 18, 69), (x + 21, 46), (x + 40, 59)][phase]
+                d.line([(x + 4, 47), (x + 11, 61), hand], ink, 12)
+                if name == "blade":
+                    tip = [(x + 31, 99), (x - 2, 13), (w - 2, 33)][phase]
+                    d.line([hand, tip], "#ffe5aa" if phase else "#91c2b9", 7)
+                else:
+                    hx, hy = hand
+                    d.rounded_rectangle((hx - 5, hy - 9, hx + 23, hy + 4), 3, ink)
+                    d.line((hx + 5, hy - 6, hx + 19, hy - 6), glow if phase else color, 4)
+            else:
+                d.rounded_rectangle((x - w // 4, h // 3, x + w // 4, h - 3), 10, ink)
+                d.polygon([(x - w // 3, h * 2 // 3), (x - w // 4, h // 3), (x, 3),
+                           (x + w // 4, h // 3), (x + w // 3, h * 2 // 3)], color)
+                if name == "flier":
+                    d.polygon([(2, h // 3), (x, h // 2), (w - 3, h // 4), (x, h - 9)], color)
+                if name in {"turret", "core"}:
+                    d.rectangle((x + 4, h // 2, w - 3, h // 2 + 10), fill=ink)
+                radius = 16 if name == "core" else 8
+                d.ellipse((x - radius, h // 2 - radius, x + radius, h // 2 + radius),
+                          fill=glow if phase else "#c0e6dd", outline=ink, width=3)
+                d.line((x + 3, h // 2 - 2, x + radius // 2, h // 2 - 2), "#ffffff", 2)
+                if phase == 2:
+                    d.line((w - 20, h // 2, w - 2, h // 2 - 9), glow, 4)
+            sheet.paste(frame, (phase * w, 0))
+        save(sheet, f"{name}.png")
+
+    for name, size, color in [
+        ("bolt", (24, 24), "#92ecda"), ("pulse", (32, 32), "#83d4fc"),
+        ("enemy-bolt", (24, 24), "#ff805e"), ("hit", (48, 48), "#fff1a8"),
+        ("death", (64, 64), "#ff9a68"), ("checkpoint", (64, 96), "#a4efd2"),
+        ("pickup", (44, 44), "#e6f0bd"),
+    ]:
+        w, h = size
+        frame = Image.new("RGBA", size)
+        d = ImageDraw.Draw(frame)
+        x, y = w // 2, h // 2
+        if name == "checkpoint":
+            d.rectangle((x - 4, 15, x + 3, h - 1), fill="#496b75")
+            d.polygon([(x, 2), (w - 4, 13), (x, 37)], color, outline=ink, width=2)
+            d.rectangle((x - 13, h - 8, x + 13, h - 1), fill=ink)
+        elif name == "pickup":
+            d.rounded_rectangle((2, 4, w - 3, h - 4), 8, color, ink, 3)
+            d.rectangle((x - 3, 11, x + 3, h - 12), fill="#3c826f")
+            d.rectangle((11, y - 3, w - 12, y + 3), fill="#3c826f")
+        elif name in {"hit", "death"}:
+            d.polygon([(x, 1), (x + 5, y - 6), (w - 2, y), (x + 5, y + 6),
+                       (x, h - 2), (x - 5, y + 6), (2, y), (x - 5, y - 6)], color)
+        else:
+            d.ellipse((2, 2, w - 3, h - 3), color, ink, 2)
+            d.ellipse((x - 4, y - 4, x + 4, y + 4), "#fff7df")
+        save(frame, f"{name}.png")
+
+
 def save(image, filename):
     path = ROOT / filename
     try:
@@ -74,3 +149,4 @@ if __name__ == "__main__":
     ROOT.mkdir(parents=True, exist_ok=True)
     actor()
     tiles()
+    combat()

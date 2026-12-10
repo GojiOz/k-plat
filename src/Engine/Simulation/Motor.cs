@@ -23,6 +23,13 @@ public sealed class Motor(Vector2 entry, Vector2 size) {
 
   private static float Countdown(float value, float dt) => value <= dt + 0.000001f ? 0 : value - dt;
 
+  internal void Impulse(Vector2 velocity) {
+    Velocity = velocity;
+    Support = null;
+    CoyoteRemaining = BufferRemaining = holdRemaining = 0;
+    holdingJump = false;
+  }
+
   public void Tick(SceneInstance scene, Tuning tuning, Actions held, Actions pressed) {
     const float dt = (float)FixedStep.Seconds;
     bool freshJump = pressed.HasFlag(Actions.Jump);

@@ -1,0 +1,381 @@
+using System.Numerics;
+
+namespace KPlat.Engine;
+
+public sealed class CombatScene {
+  public CombatRules Rules { get; }
+  public CombatActor Player { get; private set; }
+  public IReadOnlyList<SpawnState> Spawns { get; }
+  public IReadOnlyList<CombatProjectile> Projectiles => projectiles;
+  public IReadOnlyList<CombatEffect> Effects => effects;
+  public IReadOnlySet<string> Collected => collected;
+  public CheckpointSpec? Checkpoint { get; private set; }
+  public int Lives { get; private set; }
+  public int TickIndex { get; private set; }
+  public int Freeze { get; private set; }
+  public long Score { get; private set; }
+  public int Deaths { get; private set; }
+  public bool GameOver => Rules.Lives > 0 && Lives == 0;
+  public bool GoalOpen => Spawns.Where(s => s.Definition.Spec.Phases is not null).All(s => s.Defeated);
+  public bool Won { get; private set; }
+  private readonly SceneInstance scene;
+  private readonly CombatCatalog catalog;
+  private readonly CombatCourse course;
+  private readonly List<CombatProjectile> projectiles = [];
+  private readonly List<CombatEffect> effects = [];
+  private readonly HashSet<string> collected = new(StringComparer.Ordinal);
+  private const float Dt = (float)FixedStep.Seconds;
+
+  internal CombatScene(SceneInstance scene, CombatCatalog catalog, CombatRules rules,
+    IEnumerable<CombatSpawn> spawns, CombatSpawn player) {
+    this.scene = scene;
+    this.catalog = catalog;
+    course = scene.Definition.Combat!;
+    Rules = rules;
+    Lives = rules.Lives;
+    Player = new(scene, player, player.Feet);
+    Spawns = Array.AsReadOnly(spawns.OrderBy(s => s.Id, StringComparer.Ordinal)
+      .Select(s => new SpawnState(s, new(scene, s, s.Feet))).ToArray());
+  }
+
+  private static bool CanTarget(string owner, string team, string targets, CombatActor actor) =>
+    actor.Alive && owner != actor.Spawn.Id &&
+    (targets == "all" || (targets == "allies") == (team == actor.Spec.Team));
+
+  public void CancelInput() {
+    Player.Charge = 0;
+    if (Player.Attack is { } attack) attack.ChainQueued = false;
+  }
+
+  private bool Damage(CombatActor target, float power, string type, Vector2 impulse, int stop) {
+    float scale = target.Spec.Resistance?.GetValueOrDefault(type, 1) ?? 1;
+    if (!target.Alive || !target.Vulnerable || target.Iframes > 0 || power * scale <= 0) return false;
+    target.Hp = target.Policy.Damage == "oneHit" ? 0 : Math.Max(0, target.Hp - power * scale);
+    target.Iframes = target.Policy.Iframes == 0 ? 0 : target.Policy.Iframes + 1;
+    target.Charge = 0;
+    target.Flash = 10;
+    effects.Add(new(target.Motor.Feet - new Vector2(0, target.Spec.Height / 2), !target.Alive, TickIndex + 20));
+    if (impulse != Vector2.Zero) {
+      target.Motor.Impulse(impulse);
+      target.Hitstun = 8;
+    }
+    Freeze = Math.Max(Freeze, stop);
+    if (!target.Alive) target.Attack = null;
+    return true;
+  }
+
+  private bool DamageMove(CombatActor target, MoveSpec move, int facing) =>
+    Damage(target, move.Damage, move.DamageType, new(facing * move.KnockX, -move.KnockY), move.HitStop);
+
+  private void Die() {
+    Deaths++;
+    if (Rules.Lives > 0) Lives--;
+    projectiles.Clear();
+    Freeze = 0;
+    CancelInput();
+    if (GameOver) return;
+    if (Rules.Death == "checkpoint" && Checkpoint is not null)
+      foreach (SpawnState spawn in Spawns)
+        if (spawn.Defeated && spawn.Definition.Policy.Respawn == "checkpoint") spawn.Pending = true;
+    ReplacePlayer(Player.Spawn);
+  }
+
+  private void EnemyInput(CombatActor actor) {
+    if (actor.Boss is not null) {
+      float fraction = actor.Hp / actor.MaxHp;
+      int phase = fraction <= actor.Spec.Phases![1].Threshold ? 1 : 0;
+      if (phase != actor.PhaseIndex) {
+        actor.PhaseIndex = phase;
+        actor.PhaseAge = 0;
+        actor.Attack = null;
+        actor.Cooldown = 0;
+      }
+    }
+
+    ActorSpec spec = actor.Spec;
+    string behavior = actor.Boss?.Behavior ?? spec.Behavior;
+    Vector2 offset = Player.Motor.Feet - actor.Motor.Feet;
+    float distance = offset.Length();
+    actor.Aggro = distance <= (actor.Aggro ? spec.Deaggro : spec.Sight);
+    int toward = offset.X < 0 ? -1 : 1;
+    if (actor.Aggro && behavior != "patrol" && actor.Attack is null) actor.Direction = toward;
+    if (actor.Aggro && distance <= spec.Range && Player.Alive)
+      Start(actor, actor.Boss?.Attack ?? spec.Attack, actor.Direction, Actions.None);
+    if (actor.Hitstun > 0) {
+      if (behavior != "airborne") actor.Motor.Velocity = actor.Motor.Velocity with {
+        Y = Math.Min(actor.Spawn.Movement.FallSpeed, actor.Motor.Velocity.Y + actor.Spawn.Movement.Gravity * Dt)
+      };
+      scene.Move(actor.Motor, Dt);
+      return;
+    }
+    if (behavior == "airborne") {
+      Vector2 target = actor.Spawn.Feet + new Vector2(
+        MathF.Sin(TickIndex / 42f), MathF.Sin(TickIndex / 21f) * 0.35f) * spec.Roam;
+      actor.Motor.Velocity = Vector2.Clamp((target - actor.Motor.Feet) * 4, new(-1200), new(1200));
+      scene.Move(actor.Motor, Dt);
+      return;
+    }
+    bool walking = actor.Attack is null && (behavior == "patrol" || behavior == "pursue" && actor.Aggro);
+    if (walking) {
+      if (behavior == "patrol" && (Math.Abs(actor.Motor.Feet.X - actor.Spawn.Feet.X) >= spec.Roam &&
+          (actor.Motor.Feet.X - actor.Spawn.Feet.X) * actor.Direction > 0 ||
+          spec.TurnAtWall && actor.Motor.WallNormal.X * actor.Direction < 0)) actor.Direction *= -1;
+      if (spec.TurnAtLedge && actor.Motor.Grounded && !GroundAhead(actor)) {
+        if (behavior == "patrol") actor.Direction *= -1;
+        walking = behavior == "patrol" && GroundAhead(actor);
+      }
+    }
+    actor.Motor.Tick(scene, actor.Spawn.Movement,
+      walking ? actor.Direction < 0 ? Actions.Left : Actions.Right : Actions.None, Actions.None);
+  }
+
+  private bool GroundAhead(CombatActor actor) {
+    float x = actor.Motor.Feet.X + actor.Direction * (actor.Motor.Size.X / 2 + 12);
+    return scene.Definition.Geometry.Any(s => x >= s.Bounds.X && x <= s.Bounds.Right &&
+      Math.Abs(s.Floor(x) - actor.Motor.Feet.Y) <= 18);
+  }
+
+  private void MoveAttack(CombatActor actor, CombatActor[] actors) {
+    if (actor.Attack is not { } attack) return;
+    if (attack.Phase == "active") {
+      if (actor.Hitbox is Box hit) {
+        foreach (CombatActor target in actors)
+          if (CanTarget(actor.Spawn.Id, actor.Spec.Team, attack.Spec.Targets, target) && hit.Overlaps(target.Hurtbox) &&
+              (attack.Spec.Repeat || !attack.Hits.Contains(target.Spawn.Id)) &&
+              DamageMove(target, attack.Spec, attack.Facing)) attack.Hits.Add(target.Spawn.Id);
+      } else if (attack.Age == attack.Spec.Startup && attack.Spec.Projectile is string id) {
+        ProjectileSpec spec = catalog.Projectiles[id];
+        Vector2 mount = actor.Motor.Feet + new Vector2(actor.Spec.MuzzleX * attack.Facing, actor.Spec.MuzzleY);
+        Vector2 origin = mount;
+        if (spec.Terrain) {
+          Vector2 center = new(actor.Motor.Feet.X, actor.Motor.Feet.Y - actor.Motor.Size.Y / 2);
+          float wall = WallTime(center, mount - center, spec.Radius);
+          if (float.IsFinite(wall)) origin = center + (mount - center) * wall;
+        }
+        projectiles.Add(new(actor.Spawn.Id, actor.Spec.Team, origin, attack.Aim * spec.Speed, spec, attack.Spec));
+      }
+    }
+  }
+
+  private void MoveProjectile(CombatProjectile p, CombatActor[] actors) {
+    Vector2 delta = p.Velocity * Dt;
+    float wall = p.Spec.Terrain ? WallTime(p.Position, delta, p.Spec.Radius) : float.PositiveInfinity;
+    p.Previous = p.Position;
+    var hits = actors.Where(a => CanTarget(p.Owner, p.Team, p.Move.Targets, a) && !p.Hits.Contains(a.Spawn.Id))
+      .Select(a => (Actor: a, Time: ProjectileSweep.Time(p.Position,
+        delta - new Vector2(a.Hurtbox.X - a.PreviousHurtbox.X, a.Hurtbox.Y - a.PreviousHurtbox.Y),
+        a.PreviousHurtbox, p.Spec.Radius)))
+      .Where(h => h.Time <= 1 && h.Time < wall)
+      .OrderBy(h => h.Time).ThenBy(h => h.Actor.Spawn.Id, StringComparer.Ordinal);
+    foreach (var hit in hits) {
+      DamageMove(hit.Actor, p.Move, p.Velocity.X < 0 ? -1 : 1);
+      p.Hits.Add(hit.Actor.Spawn.Id);
+      if (!p.Spec.Pierce) {
+        p.Position += delta * hit.Time;
+        p.Remaining = 0;
+        return;
+      }
+    }
+    p.Position += delta * Math.Min(1, wall);
+    p.Remaining = float.IsFinite(wall) ? 0 : p.Remaining - 1;
+  }
+
+  private void PlayerInput(Tuning tuning, Actions held, Actions pressed, Actions released) {
+    CombatActor actor = Player;
+    if (actor.Hitstun > 0) {
+      actor.Motor.Velocity = actor.Motor.Velocity with {
+        Y = Math.Min(tuning.FallSpeed, actor.Motor.Velocity.Y + tuning.Gravity * Dt)
+      };
+      scene.Move(actor.Motor, Dt);
+      actor.Charge = 0;
+      return;
+    }
+    actor.Motor.Tick(scene, tuning, held, pressed);
+    int facing = actor.Motor.Facing;
+    if (pressed.HasFlag(Actions.Primary)) {
+      if (actor.Attack is { Phase: "recovery", Spec.Chain: not null } attack)
+        attack.ChainQueued = true;
+      else
+        Start(actor, actor.Motor.Grounded ? actor.Spec.Melee : actor.Spec.AirMelee ?? actor.Spec.Melee,
+          facing, held);
+    }
+    bool secondary = pressed.HasFlag(Actions.Secondary);
+    if (actor.Spec.Charged is null) {
+      if (secondary) Start(actor, actor.Spec.Shot, facing, held);
+    } else {
+      bool down = held.HasFlag(Actions.Secondary);
+      bool release = released.HasFlag(Actions.Secondary);
+      if (release && actor.Charge > 0) FireCharge();
+      if (secondary || actor.Charge > 0 && down)
+        actor.Charge = Math.Min(actor.Spec.ChargeTicks, actor.Charge + 1);
+      if (!down && actor.Charge > 0) FireCharge();
+
+      void FireCharge() {
+        Start(actor, actor.Charge >= actor.Spec.ChargeTicks ? actor.Spec.Charged : actor.Spec.Shot, facing, held);
+        actor.Charge = 0;
+      }
+    }
+    if (pressed.HasFlag(Actions.Special)) Start(actor, actor.Spec.Shot, facing, held);
+  }
+
+  private void Renew(Box view) {
+    foreach (SpawnState spawn in Spawns) {
+      if (!spawn.Defeated) continue;
+      CombatSpawn definition = spawn.Definition;
+      ResolvedActorPolicy policy = definition.Policy;
+      Vector2 size = new(definition.Spec.Width, definition.Spec.Height);
+      Box body = new(definition.Feet.X - size.X / 2, definition.Feet.Y - size.Y, size.X, size.Y);
+      if (policy.Respawn == "timed" && !spawn.NewlyDefeated) {
+        spawn.Remaining = Math.Max(0, spawn.Remaining - 1);
+        spawn.Pending |= spawn.Remaining == 0;
+      }
+      if (policy.Respawn == "camera") {
+        float m = policy.Margin;
+        Box outer = new(view.X - m, view.Y - m, view.Width + 2 * m, view.Height + 2 * m);
+        if (!outer.Overlaps(body)) spawn.CameraExited = true;
+        spawn.Pending = spawn.CameraExited && view.Overlaps(body);
+      }
+      spawn.NewlyDefeated = false;
+      if (!spawn.Pending || body.Overlaps(Player.Motor.Collider) ||
+          !CombatValidation.Safe(scene.Definition, definition.Feet, size)) continue;
+      spawn.Actor = new(scene, definition, definition.Feet);
+      spawn.Pending = spawn.CameraExited = false;
+    }
+  }
+
+  private void ReplacePlayer(CombatSpawn definition) {
+    Vector2 feet = Rules.Death == "checkpoint" && Checkpoint is { } checkpoint
+      ? new(checkpoint.X, checkpoint.Y) : definition.Feet;
+    Player = new(scene, definition, feet) { Iframes = Rules.SpawnIframes == 0 ? 0 : Rules.SpawnIframes + 1 };
+  }
+
+  private void ResolveContact(CombatActor[] enemies) {
+    var previous = Player.PreviousHurtbox;
+    var current = Player.Hurtbox;
+    foreach (CombatActor enemy in enemies) {
+      if (!Player.Alive || !enemy.Alive || Player.Spec.Team == enemy.Spec.Team) continue;
+      Box before = enemy.PreviousHurtbox;
+      Box after = enemy.Hurtbox;
+      float start = previous.Bottom - before.Y;
+      float end = current.Bottom - after.Y;
+      if (Player.Spec.Stomp > 0 && enemy.Spec.Stompable && current.Bottom > previous.Bottom &&
+          start <= 0 && end >= 0 && end > start) {
+        float t = -start / (end - start);
+        float playerX = previous.X + t * (current.X - previous.X);
+        float enemyX = before.X + t * (after.X - before.X);
+        if (playerX < enemyX + after.Width && playerX + current.Width > enemyX &&
+            Damage(enemy, Player.Spec.Stomp, "stomp", Vector2.Zero, 0)) {
+          Player.Motor.Impulse(new(Player.Motor.Velocity.X, -Player.Spec.Bounce));
+          return;
+        }
+      }
+    }
+    foreach (CombatActor enemy in enemies)
+      if (enemy.Alive && Player.Spec.Team != enemy.Spec.Team && current.Overlaps(enemy.Hurtbox))
+        Damage(Player, enemy.Spec.Contact, "contact",
+          new(Player.Motor.Feet.X < enemy.Motor.Feet.X ? -300 : 300, -240), 0);
+  }
+
+  private void Start(CombatActor actor, string? id, int facing, Actions held) {
+    if (id is null || actor.Attack is not null || actor.Cooldown > 0 || actor.Hitstun > 0) return;
+    MoveSpec move = catalog.Moves[id];
+    if ((move.Restriction == "ground" && !actor.Motor.Grounded) ||
+        (move.Restriction == "air" && actor.Motor.Grounded) || actor.Ammo < move.AmmoCost) return;
+    actor.Ammo -= move.AmmoCost;
+    int y = 0, x = facing;
+    if (move.Projectile is string projectile && catalog.Projectiles[projectile].Aim == "eightWay") {
+      y = (held.HasFlag(Actions.Down) ? 1 : 0) - (held.HasFlag(Actions.Up) ? 1 : 0);
+      if (y != 0)
+        x = (held.HasFlag(Actions.Right) ? 1 : 0) - (held.HasFlag(Actions.Left) ? 1 : 0);
+    }
+    actor.Attack = new(id, move, Vector2.Normalize(new Vector2(x, y)), facing);
+  }
+
+  public void SwitchPlayer(CombatSpawn definition) {
+    if (GameOver) return;
+    CombatActor old = Player;
+    Vector2 size = new(definition.Spec.Width, definition.Spec.Height);
+    Vector2 feet = CombatValidation.Safe(scene.Definition, old.Motor.Feet, size)
+      ? old.Motor.Feet : definition.Feet;
+    Player = new(scene, definition, feet) { Iframes = old.Iframes, Flash = old.Flash };
+    Player.Hp = Player.MaxHp * (old.Hp / old.MaxHp);
+    Player.StoredAmmo = old.Ammo ?? old.StoredAmmo;
+    if (Player.Ammo is not null)
+      Player.Ammo = Player.StoredAmmo ?? Player.Ammo;
+    projectiles.RemoveAll(p => p.Owner == definition.Id);
+  }
+
+  public void Tick(Tuning tuning, Actions held, Actions pressed, Func<Box> updateView, Actions released = Actions.None) {
+    if (GameOver) return;
+    if (Freeze > 0) {
+      Freeze--;
+      if (released.HasFlag(Actions.Secondary) || !held.HasFlag(Actions.Secondary)) Player.Charge = 0;
+      return;
+    }
+    TickIndex++;
+    effects.RemoveAll(e => e.Expires <= TickIndex);
+    CombatActor[] enemies = Spawns.Select(s => s.Actor).OfType<CombatActor>().Where(a => a.Alive).ToArray();
+    CombatActor[] actors = [Player, ..enemies];
+    foreach (CombatActor actor in actors) {
+      actor.PreviousHurtbox = actor.Hurtbox;
+      actor.Iframes = Math.Max(0, actor.Iframes - 1);
+      actor.Flash = Math.Max(0, actor.Flash - 1);
+      actor.Cooldown = Math.Max(0, actor.Cooldown - 1);
+    }
+    PlayerInput(tuning, held, pressed, released);
+    foreach (CombatActor actor in enemies) EnemyInput(actor);
+    ResolveContact(enemies);
+    foreach (CombatActor actor in actors) {
+      actor.Hitstun = Math.Max(0, actor.Hitstun - 1);
+      if (!actor.Alive) continue;
+      MoveAttack(actor, actors);
+      if (actor.Attack is { } attack && ++attack.Age >= attack.Spec.Startup + attack.Spec.Active + attack.Spec.Recovery) {
+        actor.Attack = null;
+        if (attack.ChainQueued) Start(actor, attack.Spec.Chain, attack.Facing, held);
+        if (actor.Attack is null) actor.Cooldown = attack.Spec.Cooldown + 1;
+      }
+
+    }
+    foreach (CombatProjectile projectile in projectiles) MoveProjectile(projectile, actors);
+    projectiles.RemoveAll(p => p.Remaining <= 0);
+    foreach (CombatActor actor in enemies)
+      if (actor.Boss is { } phase) actor.PhaseAge = (actor.PhaseAge + 1) % phase.Period;
+    foreach (SpawnState spawn in Spawns) {
+      if (spawn.Actor is not { } actor || actor.Alive && actor.Motor.Feet.Y <= scene.Definition.Bounds.Bottom) continue;
+      spawn.Actor = null;
+      spawn.Remaining = spawn.Definition.Policy.Delay;
+      spawn.NewlyDefeated = true;
+      if (!actor.Alive && !spawn.Rewarded) {
+        Score += actor.Spec.Score;
+        spawn.Rewarded = true;
+      }
+    }
+
+    if (!Player.Alive || Player.Motor.Feet.Y > scene.Definition.Bounds.Bottom) Die();
+    else UpdateTriggers();
+    Box view = updateView();
+    if (!GameOver) Renew(view);
+  }
+
+  private void UpdateTriggers() {
+    if (Rules.Checkpoints)
+      foreach (CheckpointSpec checkpoint in course.Checkpoints ?? [])
+        if (Player.Motor.Collider.Overlaps(checkpoint.Area)) Checkpoint = checkpoint;
+    foreach (PickupSpec pickup in course.Pickups ?? []) {
+      bool heals = pickup.Hp > 0 && Player.Hp < Player.MaxHp;
+      bool reloads = pickup.Ammo > 0 && Player.Ammo is < 9999;
+      if ((!heals && !reloads) || !Player.Motor.Collider.Overlaps(pickup.Area) || !collected.Add(pickup.Id)) continue;
+      Player.Hp = Math.Min(Player.MaxHp, Player.Hp + pickup.Hp);
+      if (Player.Ammo is int ammo) Player.Ammo = Math.Min(9999, ammo + pickup.Ammo);
+    }
+    if (GoalOpen && course.Goal is Box goal && Player.Motor.Collider.Overlaps(goal)) Won = true;
+  }
+
+  private float WallTime(Vector2 start, Vector2 delta, float radius) {
+    float wall = float.PositiveInfinity;
+    foreach (Shape shape in scene.Definition.Geometry)
+      if (shape.Surface == Surface.Solid)
+        wall = Math.Min(wall, ProjectileSweep.Time(start, delta, shape.Bounds, radius));
+    return wall;
+  }
+}

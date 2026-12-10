@@ -1,5 +1,10 @@
 {
   "id": "k-plat:precise",
   "name": "Precise",
-  "movement": { "acceleration": 4200, "deceleration": 6000, "runSpeed": 650 }
+  "movement": {
+    "acceleration": 4200,
+    "deceleration": 6000,
+    "runSpeed": 650
+  },
+  "actor": "sandbox:blade"
 }

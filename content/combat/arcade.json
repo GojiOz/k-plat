@@ -1,0 +1,10 @@
+{
+  "rules": {
+    "combat": {
+      "player": { "damage": "oneHit" },
+      "enemies": { "damage": "oneHit", "respawn": "timed", "delay": 360 },
+      "lives": 3
+    }
+  },
+  "combatCourse": "placements.json"
+}

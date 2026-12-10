@@ -13,7 +13,8 @@ using System.Numerics;
   ("ramp stops at an obstructing ceiling", SlopeCeiling),
   ("camera dead zones, clamp and letterbox", Camera),
   ("rule precedence, explicit false/zero and scope isolation", Rules),
-  ("invalid content and range diagnostics", Invalid)
+  ("invalid content and range diagnostics", Invalid),
+  .. CombatChecks.All
 ];
 int failed = 0;
 foreach (var test in checks) {

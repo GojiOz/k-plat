@@ -3,21 +3,28 @@ namespace KPlat.Engine;
 [Flags]
 public enum Actions {
   None = 0, Left = 1, Right = 2, Up = 4, Down = 8, Jump = 16, Run = 32,
-  Pause = 64, Debug = 128, Reset = 256, Fullscreen = 512, Scene = 1024, Profile = 2048
+  Pause = 64, Debug = 128, Reset = 256, Fullscreen = 512, Scene = 1024, Profile = 2048, Primary = 4096, Secondary = 8192, Special = 16384
 }
 
 public sealed class ActionBuffer {
   private Actions held;
   private Actions pressed;
+  private Actions released;
   private Actions blocked;
 
   public (Actions Held, Actions Pressed) Consume() {
-    var result = (held & ~blocked, pressed);
-    pressed = Actions.None;
+    var result = ConsumeEdges();
+    return (result.Held, result.Pressed);
+  }
+
+  public (Actions Held, Actions Pressed, Actions Released) ConsumeEdges() {
+    var result = (held & ~blocked, pressed, released);
+    pressed = released = Actions.None;
     return result;
   }
 
   public void Sample(Actions down, Actions taps = Actions.None) {
+    released |= held & ~down & ~blocked;
     blocked &= down;
     pressed |= ((down & ~held) | taps) & ~blocked;
     held = down;
@@ -25,6 +32,6 @@ public sealed class ActionBuffer {
 
   public void SuppressHeld() {
     blocked |= held;
-    pressed = Actions.None;
+    pressed = released = Actions.None;
   }
 }

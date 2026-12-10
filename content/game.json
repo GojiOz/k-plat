@@ -4,6 +4,16 @@
   "input": "input.json",
   "art": "art",
   "entry": "course",
-  "scenes": { "course": "course.json", "practice": "practice.json" },
-  "profiles": ["precise.json", "momentum.json"]
+  "scenes": {
+    "course": "course.json",
+    "practice": "practice.json",
+    "combat-hp": "combat/hp.json",
+    "combat-arcade": "combat/arcade.json"
+  },
+  "profiles": [
+    "precise.json",
+    "momentum.json",
+    "combat/hybrid.json"
+  ],
+  "combat": "combat/catalog.json"
 }

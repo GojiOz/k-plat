@@ -1,1 +1,7 @@
-{}
+{
+  "rules": {
+    "combat": {
+      "enabled": false
+    }
+  }
+}

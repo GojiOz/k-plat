@@ -1,5 +1,20 @@
 {
   "showHud": true,
-  "camera": { "lookAhead": 0.15 },
-  "movement": { "gravity": 2200, "buffer": 0.12 }
+  "camera": {
+    "lookAhead": 0.15
+  },
+  "movement": {
+    "gravity": 2200,
+    "buffer": 0.12
+  },
+  "combat": {
+    "enabled": true,
+    "checkpoints": true,
+    "player": {
+      "hp": 6
+    },
+    "enemies": {
+      "hp": 3
+    }
+  }
 }
