@@ -36,3 +36,7 @@ The shipped schema adds a typed `combat` patch under game and scene rules, and t
 ## Milestone 3A subset
 
 The optional environment rules distinguish game-only availability from scene activation. Enabled, damage and reset object policies resolve through game, scene, archetype and placement. See [CONTENT_REFERENCE.md](CONTENT_REFERENCE.md) for the supported fields and clock.
+
+## Milestone 3C.1 subset
+
+Traversal availability is game-only. Default activation and traversal HUD visibility can vary by scene. Typed role and capability patches apply in game, scene, archetype, profile and placement order. A profile can override its actor archetype, and the controlled actor's scene placement can override the profile. The resolved settings remain independent of live motor budgets. [CONTENT_REFERENCE.md](CONTENT_REFERENCE.md) defines the supported fields.

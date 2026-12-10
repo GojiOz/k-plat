@@ -252,6 +252,10 @@ public sealed class PhysicalScene {
     if (!direct && !context) return pressed;
     if (Carried is not null) Release(motor, held);
     else {
+      if (motor.IsCrouched || motor.Locomotion?.Mode is "hang" or "mantle" or "dash" or "slide" or "slam" or
+          "charge" or "flight" or "hover" or "glide" ||
+          motor.Locomotion is { Mode: "climb", Settings.ClimbCarry: false } or { Mode: "swim", Settings.SwimCarry: false })
+        return context ? pressed | Actions.Interact : pressed;
       var target = Candidate(motor, moveDirection == 0 ? motor.Facing : moveDirection, out _);
       if (target is null) return context ? pressed | Actions.Interact : pressed;
       int facing = moveDirection == 0 ? motor.Facing : moveDirection;

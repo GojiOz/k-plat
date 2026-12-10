@@ -1,0 +1,25 @@
+{
+  "id": "locomotion:agile",
+  "name": "Agile",
+  "actor": "sandbox:blade",
+  "movement": {},
+  "combatOnly": true,
+  "traversalOnly": true,
+  "traversal": {
+    "airJumps": 1,
+    "airJumpVariable": true,
+    "groundDash": true,
+    "airDashes": 1,
+    "crouchHeight": 60,
+    "crouchHurtHeight": 62,
+    "slide": true,
+    "wallSlide": true,
+    "wallJump": true,
+    "ledge": true,
+    "ledgeReach": 24,
+    "ledgeHeight": 76,
+    "charge": true,
+    "slam": true,
+    "slamDamage": 4
+  }
+}

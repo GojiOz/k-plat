@@ -16,7 +16,8 @@ using System.Numerics;
   ("invalid content and range diagnostics", Invalid),
   .. CombatChecks.All,
   .. EnvironmentChecks.All,
-  .. PhysicalChecks.All
+  .. PhysicalChecks.All,
+  .. TraversalChecks.All
 ];
 int failed = 0;
 foreach (var test in checks) {

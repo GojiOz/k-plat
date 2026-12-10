@@ -30,6 +30,7 @@ internal sealed class SandboxSession {
   private readonly string[] sceneIds;
   private readonly Dictionary<string, Motor> movementCache = new();
   private readonly Dictionary<string, int> profileCache = new();
+  private readonly Dictionary<string, int> liveProfiles = new();
   private Motor? movementActor;
   private readonly FixedStep clock = new();
   private readonly ActionBuffer gameplay = new();
@@ -51,7 +52,7 @@ internal sealed class SandboxSession {
 
   public void Advance(double elapsed, Actions held, Actions taps) {
     const Actions gameplayActions = Actions.Left | Actions.Right | Actions.Up | Actions.Down | Actions.Jump | Actions.Run |
-      Actions.Primary | Actions.Secondary | Actions.Special | Actions.Interact | Actions.Grab | Actions.Context;
+      Actions.Primary | Actions.Secondary | Actions.Special | Actions.Interact | Actions.Grab | Actions.Context | Actions.Dash | Actions.Traversal;
     gameplay.Sample(held & gameplayActions, taps & gameplayActions);
     commands.Sample(held & ~gameplayActions, taps & ~gameplayActions);
     Actions pressed = commands.Consume().Pressed;
@@ -59,7 +60,7 @@ internal sealed class SandboxSession {
     if (hasFocus != focused) {
       focused = hasFocus;
       gameplay.SuppressHeld();
-      Scene.Combat?.CancelInput();
+      CancelInput();
       commands.SuppressHeld();
       clock.Reset();
       return;
@@ -74,15 +75,15 @@ internal sealed class SandboxSession {
 
     if (pressed.HasFlag(Actions.Pause)) {
       Paused = !Paused;
-      Scene.Combat?.CancelInput();
+      CancelInput();
       clock.Reset();
       gameplay.SuppressHeld();
       return;
     }
 
     if (pressed.HasFlag(Actions.Scene)) {
-      Scene.Combat?.CancelInput();
-      if (Scene.Physical is not null) profileCache[sceneId] = profileIndex;
+      CancelInput();
+      if (Scene.Physical is not null || Scene.Definition.Traversal?.Enabled == true) profileCache[sceneId] = profileIndex;
       sceneId = sceneIds[(Array.IndexOf(sceneIds, sceneId) + 1) % sceneIds.Length];
       if (profileCache.TryGetValue(sceneId, out int savedProfile)) profileIndex = savedProfile;
       SelectProfile(false);
@@ -90,7 +91,7 @@ internal sealed class SandboxSession {
       zoom = null;
     }
     if (pressed.HasFlag(Actions.Profile)) {
-      Scene.Combat?.CancelInput();
+      CancelInput();
       SelectProfile(true);
       patch = null;
     }
@@ -122,22 +123,28 @@ internal sealed class SandboxSession {
         }
         return;
       }
-      Scene.TickMovement(Actor, Rules.Movement, snapshot.Held, snapshot.Pressed);
+      Scene.TickMovement(Actor, Rules.Movement, snapshot.Held, snapshot.Pressed, snapshot.Released);
       ActiveSeconds += FixedStep.Seconds;
       respawn = Actor.Feet.Y > Scene.Definition.Bounds.Bottom;
       Track(false);
     });
-    if (respawn && Scene.Combat is null && Scene.Environment is null && Scene.Physical is null) Restart();
+    if (respawn && Scene.Combat is null && Scene.Environment is null && Scene.Physical is null &&
+        Scene.Definition.Traversal?.Enabled != true) Restart();
     else if (respawn && Scene.Combat is null) {
       Scene.Environment?.RequestReset();
       Scene.Physical?.RequestReset();
-      movementActor = Scene.Spawn(Actor.Size);
+      movementActor = Scene.Spawn(Actor.Size, Scene.Definition.Entry, content.Traversal(sceneId, Profile));
       movementCache[sceneId] = movementActor;
       gameplay.SuppressHeld();
       clock.Reset();
       Track(true);
     }
     else if (respawn) clock.Reset();
+  }
+
+  private void CancelInput() {
+    Actor.Locomotion?.CancelInput();
+    Scene.Combat?.CancelInput();
   }
 
   private void EditTuning() {
@@ -175,6 +182,7 @@ internal sealed class SandboxSession {
       sceneCache.Clear();
       movementCache.Clear();
       profileCache.Clear();
+      liveProfiles.Clear();
     }
     if (content.CombatRules[sceneId].Enabled) {
       var player = content.Player(sceneId, Profile);
@@ -182,28 +190,50 @@ internal sealed class SandboxSession {
         Scene = new(content.Definitions[sceneId]);
         Scene.EnableCombat(content.Catalog!, content.CombatRules[sceneId], content.Enemies[sceneId], player);
         sceneCache.Add(sceneId, Scene);
+        liveProfiles[sceneId] = profileIndex;
       } else {
         Scene = cached;
         var combat = Scene.Combat!;
-        if (combat.Player.Spec != player.Spec && !combat.SwitchPlayer(player)) {
-          profileIndex = Array.FindIndex(content.Profiles, p => p.Actor is not null &&
-            content.Catalog!.Actors[p.Actor] == combat.Player.Spec);
-          Rules = content.Effective(sceneId, Profile, patch);
+        if (liveProfiles[sceneId] != profileIndex) {
+          if ((combat.Player.Spec != player.Spec || Scene.Definition.Traversal?.Enabled == true) &&
+              !combat.SwitchPlayer(player)) {
+            profileIndex = liveProfiles[sceneId];
+            Rules = content.Effective(sceneId, Profile, patch);
+          } else liveProfiles[sceneId] = profileIndex;
         }
       }
     } else {
+      bool traversalEnabled = content.Definitions[sceneId].Traversal?.Enabled == true;
       bool cachedEnvironment = content.Definitions[sceneId].Environment?.Enabled == true ||
-        content.Definitions[sceneId].Physical?.Enabled == true;
+        content.Definitions[sceneId].Physical?.Enabled == true || traversalEnabled;
       Vector2 size = profileIndex % 2 == 0 ? new(44, 104) : new(52, 110);
       if (cachedEnvironment && sceneCache.TryGetValue(sceneId, out SceneInstance? cached)) {
         Scene = cached;
-        if (movementCache.TryGetValue(sceneId, out Motor? previous) && previous.Size != size) Scene.Physical?.Drop(previous);
-        movementActor = movementCache.TryGetValue(sceneId, out Motor? motor) &&
-          motor.Size == size ? motor : Scene.Spawn(size);
+        if (traversalEnabled) {
+          movementActor = movementCache[sceneId];
+          if (liveProfiles[sceneId] != profileIndex) {
+            Vector2 feet = movementActor.Feet;
+            Box body = new(feet.X - size.X / 2, feet.Y - size.Y, size.X, size.Y);
+            if (Scene.Safe(feet, size) && !(Scene.Physical?.Carrier == movementActor &&
+                Scene.Physical.Carried!.Motor.Collider.Overlaps(body))) {
+              Scene.Physical?.Drop(movementActor, size.X);
+              movementActor = Scene.Spawn(size, movementActor.Feet, content.Traversal(sceneId, Profile));
+              liveProfiles[sceneId] = profileIndex;
+            } else {
+              profileIndex = liveProfiles[sceneId];
+              Rules = content.Effective(sceneId, Profile, patch);
+            }
+          }
+        } else {
+          if (movementCache.TryGetValue(sceneId, out Motor? previous) && previous.Size != size) Scene.Physical?.Drop(previous);
+          movementActor = movementCache.TryGetValue(sceneId, out Motor? motor) &&
+            motor.Size == size ? motor : Scene.Spawn(size);
+        }
       } else {
         Scene = new(content.Definitions[sceneId]);
-        movementActor = Scene.Spawn(size);
+        movementActor = Scene.Spawn(size, Scene.Definition.Entry, content.Traversal(sceneId, Profile));
         if (cachedEnvironment) sceneCache.Add(sceneId, Scene);
+        if (traversalEnabled) liveProfiles[sceneId] = profileIndex;
       }
       if (cachedEnvironment) movementCache[sceneId] = movementActor;
     }
@@ -215,7 +245,7 @@ internal sealed class SandboxSession {
 
   private void SelectProfile(bool advance) {
     if (advance) profileIndex = (profileIndex + 1) % content.Profiles.Length;
-    while (content.CombatRules[sceneId].Enabled ? Profile.Actor is null : Profile.CombatOnly)
+    while (!content.Eligible(sceneId, Profile))
       profileIndex = (profileIndex + 1) % content.Profiles.Length;
   }
 

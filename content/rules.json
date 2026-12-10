@@ -26,5 +26,8 @@
   },
   "physical": {
     "available": true
+  },
+  "traversal": {
+    "available": true
   }
 }

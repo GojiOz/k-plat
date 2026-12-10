@@ -57,3 +57,14 @@ Frame order is idle/closed, warning/blocked, active/engaged, recovery/spent/abse
 `physical-courier.png` and `physical-crawler.png` use three 76×64 frames (228×64 strip) anchored at (38, 64). `physical-flier.png` uses three 96×58 frames (288×58 strip) anchored at (48, 58). Their frame order and facing follow the other combat actors. `combat-sprites.json` owns these dimensions and anchors. The physical course also reuses the plate, gate, wall, belt, shuttle and spike environment strips.
 
 Run `python3 tools/generate_art.py` with Pillow to generate missing PNGs. The generator preserves files already present. Replace an individual strip with the same layout, or update combat metadata when changing actor art dimensions. Keep collider and carry offsets in the authored definitions.
+
+## Advanced locomotion
+
+| Path relative to `content/art` | Dimensions | Frame order and anchor |
+| --- | --- | --- |
+| `traversal-poses.png` | 576×128 | Six 96×128 frames. Left to right, crouch/slide/charge, climb/hang/wall, swim, dash/slam, glide/hover, flight. Shared source-pixel foot anchor (48, 128), mirrored when facing left. |
+| `traversal-sprite.json` | Metadata | Shared frame width, height, foot anchor and draw scale. Six horizontal frames required. Collision and attack dimensions are independent. |
+| `traversal-regions.png` | 128×32 | Four 32×32 frames for ladder, rope, vine and water. Each frame stretches across its volume width and repeats vertically, clipped at the bottom. |
+| `environment-slam.png` | 128×32 | Four 32×32 frames for the ordinary environment block renderer. Orange impact marking on each frame. |
+
+The placeholder generator writes these PNGs using the same exclusive-create policy as the earlier art. Replacement poses can use new shared dimensions and anchor values in `traversal-sprite.json`. Replace region and block sheets at the registered dimensions and frame order. Rebuild to copy changed assets next to the executable.

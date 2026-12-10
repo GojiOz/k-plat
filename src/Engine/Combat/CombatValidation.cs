@@ -29,6 +29,7 @@ public static class CombatValidation {
     }
     foreach (var (id, a) in catalog.Actors!) {
       _ = PhysicalSettings.Resolve(null, null, a.Physical);
+      if (a.Traversal is { } traversal) TraversalSettings.Validate(traversal, id);
       Id(id);
       Id(a.Team);
       Id(a.Art);

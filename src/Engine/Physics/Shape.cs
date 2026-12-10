@@ -4,7 +4,7 @@ namespace KPlat.Engine;
 
 public enum Surface { Solid, OneWay, RiseRight, RiseLeft }
 
-public sealed record Shape(string Id, Box Bounds, Surface Surface = Surface.Solid) {
+public sealed record Shape(string Id, Box Bounds, Surface Surface = Surface.Solid, bool Traversable = true) {
   public bool IsSlope => Surface is Surface.RiseRight or Surface.RiseLeft;
   public Vector2 Normal => Surface switch {
     Surface.RiseRight => Vector2.Normalize(new(-1, -1)),

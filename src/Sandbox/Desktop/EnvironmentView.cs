@@ -81,11 +81,11 @@ internal sealed class EnvironmentView : IDisposable {
     }
   }
 
-  public void DrawPhysicalOverlay(PhysicalScene physical, bool hud, bool debug) {
+  public void DrawPhysicalOverlay(PhysicalScene physical, bool hud, bool debug, int promptY = 135) {
     if (hud || debug) {
-      DrawRectangle(520, 135, 880, 64, new Color(13, 24, 32, 235));
-      DrawText(physical.Prompt, 537, 144, 23, Color.White);
-      DrawText(grab, 537, 176, 16, Color.SkyBlue);
+      DrawRectangle(520, promptY, 880, 64, new Color(13, 24, 32, 235));
+      DrawText(physical.Prompt, 537, promptY + 9, 23, Color.White);
+      DrawText(grab, 537, promptY + 41, 16, Color.SkyBlue);
     }
     if (debug) {
       var settings = physical.PlayerSettings;

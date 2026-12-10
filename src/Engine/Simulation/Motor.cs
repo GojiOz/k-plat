@@ -2,11 +2,16 @@ using System.Numerics;
 
 namespace KPlat.Engine;
 
-public sealed class Motor(Vector2 entry, Vector2 size) {
+public sealed class Motor(Vector2 entry, Vector2 size, TraversalSettings? traversal = null) {
   public Vector2 Feet { get; internal set; } = entry;
   public Vector2 Velocity { get; internal set; }
   public Vector2 Size { get; } = size;
-  public Box Collider => new(Feet.X - Size.X / 2, Feet.Y - Size.Y, Size.X, Size.Y);
+  public Locomotion? Locomotion { get; } = traversal is null ? null : new(traversal);
+  internal float StanceHeight { get; set; }
+  public bool IsCrouched => StanceHeight > 0;
+  internal bool CanUseGroundJump => Grounded || CoyoteRemaining > 0;
+  public Box Collider => new(Feet.X - Size.X / 2, Feet.Y - Height, Size.X, Height);
+  private float Height => IsCrouched ? StanceHeight : Size.Y;
   public Shape? Support { get; internal set; }
   public Shape? IgnoredPlatform { get; internal set; }
   public bool Grounded => Support is not null;
@@ -25,9 +30,24 @@ public sealed class Motor(Vector2 entry, Vector2 size) {
   private static float Approach(float current, float target, float step) =>
     current + Math.Clamp(target - current, -step, step);
 
+  internal void ClearJumpBuffer() => BufferRemaining = 0;
+
   private static float Countdown(float value, float dt) => value <= dt + 0.000001f ? 0 : value - dt;
 
+  internal void IgnoreSupport() {
+    IgnoredPlatform = Support;
+    Support = null;
+  }
+
   internal void Impulse(Vector2 velocity) {
+    if (Locomotion is { } locomotion) {
+      locomotion.CancelMotion();
+      lostSupport = false;
+    }
+    SpecialImpulse(velocity);
+  }
+
+  internal void SpecialImpulse(Vector2 velocity) {
     Velocity = velocity;
     Support = null;
     CoyoteRemaining = BufferRemaining = holdRemaining = 0;
@@ -39,7 +59,19 @@ public sealed class Motor(Vector2 entry, Vector2 size) {
     Support = null;
   }
 
-  public void Tick(SceneInstance scene, Tuning tuning, Actions held, Actions pressed) {
+  internal void Look(int direction) => Facing = direction;
+
+  public void Tick(SceneInstance scene, Tuning tuning, Actions held, Actions pressed, Actions released = Actions.None) {
+    if (Locomotion is { } locomotion && scene.Definition.Traversal?.Enabled == true) {
+      if (lostSupport && tuning.Coyote > 0) CoyoteRemaining = tuning.Coyote;
+      (Belt, Traction, Wind) = scene.Environment?.SurfaceFor(this) ?? (0f, 1f, 0f);
+      if (locomotion.Step(this, scene, tuning, held, ref pressed, released)) {
+        CoyoteRemaining = BufferRemaining = 0;
+        lostSupport = false;
+        return;
+      }
+      if (IsCrouched) tuning = tuning with { WalkSpeed = locomotion.Settings.CrawlSpeed, RunSpeed = locomotion.Settings.CrawlSpeed };
+    }
     const float dt = (float)FixedStep.Seconds;
     bool freshJump = pressed.HasFlag(Actions.Jump);
     bool jumpDown = held.HasFlag(Actions.Jump);
@@ -79,5 +111,16 @@ public sealed class Motor(Vector2 entry, Vector2 size) {
     if (!freshJump) BufferRemaining = Countdown(BufferRemaining, dt);
     holdRemaining = Countdown(holdRemaining, dt);
     if (Grounded || CeilingNormal != Vector2.Zero) holdingJump = false;
+  }
+
+  internal void TraversalJump(SceneInstance scene, float speed, Tuning tuning, bool variable, Actions held) {
+    SpecialImpulse(Velocity with { Y = speed });
+    holdingJump = variable;
+    holdRemaining = variable ? tuning.HoldTime : 0;
+    if (variable && !held.HasFlag(Actions.Jump)) {
+      Velocity = Velocity with { Y = Math.Max(Velocity.Y, -tuning.ReleaseSpeed) };
+      holdingJump = false;
+    }
+    scene.Move(this, (float)FixedStep.Seconds);
   }
 }

@@ -6,7 +6,7 @@ try {
   var content = new SandboxContent(Path.Combine(AppContext.BaseDirectory, "content", "game.json"));
   var input = new DesktopInput(content.InputPath);
   if (args is ["--validate-content"]) {
-    Console.WriteLine("Sandbox manifest, rules, profiles, scenes, bindings, combat, environment, physical placements and artwork headers validated.");
+    Console.WriteLine("Sandbox manifest, rules, profiles, scenes, bindings, combat, environment, physical placements, traversal and artwork headers validated.");
     return 0;
   }
 
@@ -18,7 +18,8 @@ try {
     SetWindowMinSize(640, 360);
     SetTargetFPS(120);
     var session = new SandboxSession(content);
-    using var view = new SandboxView(content.ArtPath, input, content.CombatSprites, content.EnvironmentArt.Concat(content.PhysicalArt).Distinct(StringComparer.Ordinal).ToArray());
+    using var view = new SandboxView(content.ArtPath, input, content.CombatSprites, content.EnvironmentArt.Concat(content.PhysicalArt).Distinct(StringComparer.Ordinal).ToArray(),
+      content.Definitions.Values.Any(scene => scene.Traversal?.Enabled == true));
     while (!WindowShouldClose()) {
       var (held, taps) = input.Poll();
       session.Advance(GetFrameTime(), held, taps);

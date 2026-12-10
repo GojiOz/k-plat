@@ -1,0 +1,15 @@
+{
+  "id": "locomotion:aerial",
+  "name": "Aerial",
+  "actor": "sandbox:hybrid",
+  "movement": {},
+  "combatOnly": true,
+  "traversalOnly": true,
+  "traversal": {
+    "airJumps": 1,
+    "glide": true,
+    "hover": true,
+    "flight": true,
+    "flightTicks": 100
+  }
+}
