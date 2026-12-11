@@ -7,6 +7,10 @@ public sealed class Motor(Vector2 entry, Vector2 size, TraversalSettings? traver
   public Vector2 Velocity { get; internal set; }
   public Vector2 Size { get; } = size;
   public Locomotion? Locomotion { get; } = traversal is null ? null : new(traversal);
+  internal CharacterRun? Character { get; set; }
+  internal PhysicalSettings? CharacterPhysical { get; set; }
+  private Dictionary<AbilityAction, string>? localActions;
+  public AbilityResources? LocalResources { get; private set; }
   internal float StanceHeight { get; set; }
   public bool IsCrouched => StanceHeight > 0;
   internal bool CanUseGroundJump => Grounded || CoyoteRemaining > 0;
@@ -36,6 +40,13 @@ public sealed class Motor(Vector2 entry, Vector2 size, TraversalSettings? traver
   private static float Approach(float current, float target, float step) =>
     current + Math.Clamp(target - current, -step, step);
 
+  internal bool AbilityAllowed(AbilityAction action) => Character?.CanContinue(action) ?? true;
+
+  internal void BindAbilities(AbilityLoadout loadout) {
+    LocalResources = loadout.Create();
+    localActions = new(loadout.Actions);
+  }
+
   public bool Beyond(Box bounds) => Feet.Y > bounds.Bottom || GravitySign < 0 && Feet.Y < bounds.Y;
 
   internal void ChangeGravity(Vector2 velocity) {
@@ -58,6 +69,9 @@ public sealed class Motor(Vector2 entry, Vector2 size, TraversalSettings? traver
     if (Support is { Surface: Surface.OneWay } support) drops.Add(scene.Drop(support));
     Support = null;
   }
+
+  internal bool HasAbilityBinding(AbilityAction action) =>
+    Character?.HasBinding(action) == true || localActions?.ContainsKey(action) == true;
 
   internal bool IgnoresPlatform(string id) {
     foreach (var drop in drops)
@@ -103,7 +117,8 @@ public sealed class Motor(Vector2 entry, Vector2 size, TraversalSettings? traver
   }
 
   public void Tick(SceneInstance scene, Tuning tuning, Actions held, Actions pressed, Actions released = Actions.None) {
-    if (Locomotion is { } locomotion && scene.Definition.Traversal?.Enabled == true) {
+    if (Character?.PendingReturn == true) Locomotion?.CancelMotion();
+    if (Character?.PendingReturn != true && Locomotion is { } locomotion && scene.Definition.Traversal?.Enabled == true) {
       locomotion.Exotic.Initialize();
       if (lostSupport && tuning.Coyote > 0) CoyoteRemaining = tuning.Coyote;
       (Belt, Traction, Wind) = scene.Environment?.SurfaceFor(this) ?? (0f, 1f, 0f);
@@ -154,6 +169,12 @@ public sealed class Motor(Vector2 entry, Vector2 size, TraversalSettings? traver
     if (!freshJump) BufferRemaining = Countdown(BufferRemaining, dt);
     holdRemaining = Countdown(holdRemaining, dt);
     if (Grounded || CeilingNormal != Vector2.Zero) holdingJump = false;
+  }
+
+  internal bool UseAbility(AbilityAction action, bool probe = false, bool continuing = false) {
+    if (Character is { } character) return character.CanUse(action, probe, continuing);
+    return localActions?.TryGetValue(action, out string? id) != true ||
+      LocalResources!.TryUse(id!, action, continuing, probe);
   }
 
   internal void TraversalJump(SceneInstance scene, float speed, Tuning tuning, bool variable, Actions held) {

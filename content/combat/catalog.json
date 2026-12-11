@@ -100,6 +100,11 @@
     "slash": { "volume": { "x": 12, "y": -100, "width": 102, "height": 94 },
       "restriction": "ground", "startup": 5, "active": 5, "recovery": 12, "damage": 2,
       "chain": "followup", "hitStop": 3 },
+    "bulwark-breaker": {
+      "volume": { "x": 28, "y": -122, "width": 130, "height": 112 },
+      "restriction": "ground", "startup": 9, "active": 6, "recovery": 21, "damage": 5,
+      "knockX": 220, "hitStop": 5
+    },
     "followup": { "volume": { "x": 8, "y": -104, "width": 125, "height": 100 },
       "startup": 3, "active": 6, "recovery": 18, "damage": 3, "hitStop": 4 },
     "air-slash": { "volume": { "x": 4, "y": -86, "width": 110, "height": 110 },

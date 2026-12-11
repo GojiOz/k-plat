@@ -4,4 +4,5 @@ namespace KPlat.Engine;
 
 public sealed record SceneMarkers(string DefaultEntry, IReadOnlyDictionary<string, Vector2> Entries,
   IReadOnlyList<SceneExit> Exits, IReadOnlyDictionary<string, Box> CameraZones,
-  IReadOnlyDictionary<string, int>? EntryFacing = null, IReadOnlyList<CameraZone>? Zones = null);
+  IReadOnlyDictionary<string, int>? EntryFacing = null, IReadOnlyList<CameraZone>? Zones = null,
+  IReadOnlyList<UnlockMarker>? Unlocks = null);

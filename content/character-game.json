@@ -1,0 +1,29 @@
+{
+  "id": "k-plat:sandbox",
+  "rules": "character-rules.json",
+  "input": "character-input.json",
+  "art": "art",
+  "entry": "forms-concourse",
+  "scenes": {
+    "forms-concourse": "tiled/forms-concourse.json",
+    "forms-foundry": "tiled/forms-foundry.json"
+  },
+  "profiles": [
+    "precise.json",
+    "momentum.json",
+    "combat/hybrid.json",
+    "traversal/agile.json",
+    "traversal/river.json",
+    "traversal/aerial.json",
+    "traversal/all.json",
+    "exotic/grappler.json",
+    "exotic/puller.json",
+    "exotic/gravity.json",
+    "exotic/crawler.json",
+    "exotic/lab.json"
+  ],
+  "combat": "combat/catalog.json",
+  "environment": "environment/catalog.json",
+  "physical": "physical/catalog.json",
+  "characters": "characters.json"
+}

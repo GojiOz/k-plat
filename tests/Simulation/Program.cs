@@ -20,7 +20,8 @@ using System.Numerics;
   .. TraversalChecks.All,
   .. ExoticChecks.All,
   .. TiledChecks.All,
-  .. TravelChecks.All
+  .. TravelChecks.All,
+  .. CharacterChecks.All
 ];
 int failed = 0;
 foreach (var test in checks) {

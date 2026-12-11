@@ -3,10 +3,13 @@ using Raylib_cs;
 using static Raylib_cs.Raylib;
 
 try {
-  var content = new SandboxContent(Path.Combine(AppContext.BaseDirectory, "content", "game.json"));
+  if (args.Any(arg => arg is not ("--validate-content" or "--characters")) || args.Distinct().Count() != args.Length)
+    throw new InvalidDataException("Usage: Sandbox [--characters] [--validate-content]");
+  var content = new SandboxContent(Path.Combine(AppContext.BaseDirectory, "content",
+    args.Contains("--characters") ? "character-game.json" : "game.json"));
   var input = new DesktopInput(content.InputPath);
-  if (args is ["--validate-content"]) {
-    Console.WriteLine("Sandbox manifest, rules, profiles, scenes, bindings, combat, environment, physical placements, traversal, Tiled maps, tilesets, travel graph, camera zones and artwork headers validated.");
+  if (args.Contains("--validate-content")) {
+    Console.WriteLine("Sandbox manifest, rules, profiles, scenes, bindings, combat, environment, physical placements, traversal, Tiled maps, tilesets, travel graph, camera zones, characters, form and ability references, unlock markers and artwork headers validated.");
     return 0;
   }
 

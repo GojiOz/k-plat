@@ -2,7 +2,7 @@ using KPlat.Engine;
 
 namespace KPlat.Sandbox;
 
-internal sealed class SandboxContent {
+internal sealed partial class SandboxContent {
   public Manifest Manifest { get; }
   public SceneRules Rules { get; }
   public Profile[] Profiles { get; }
@@ -10,8 +10,8 @@ internal sealed class SandboxContent {
   public string InputPath { get; }
   public string ArtPath { get; }
   public CombatCatalog? Catalog { get; }
-  public Dictionary<string, CombatSprite>? CombatSprites { get; }
-  public bool HasExoticArt { get; }
+  public Dictionary<string, CombatSprite>? CombatSprites { get; private set; }
+  public bool HasExoticArt { get; private set; }
   public string[] EnvironmentArt { get; }
   public string[] PhysicalArt { get; }
   public IReadOnlyDictionary<string, MapVisuals> MapVisuals { get; }
@@ -21,9 +21,9 @@ internal sealed class SandboxContent {
 
   public SandboxContent(string path) {
     Manifest = ContentJson.Read<Manifest>(path);
-    if (Manifest.Id != "k-plat:sandbox" || Manifest.Scenes is null || Manifest.Profiles is not { Length: >= 2 } ||
+    if (Manifest.Id != "k-plat:sandbox" || Manifest.Scenes is null || (Manifest.Profiles is null || Manifest.Profiles.Length < (Manifest.Characters is null ? 2 : 1)) ||
         string.IsNullOrEmpty(Manifest.Entry) || !Manifest.Scenes.ContainsKey(Manifest.Entry))
-      throw new InvalidDataException($"{path}: expected the sandbox ID, valid entry and at least two profiles.");
+      throw new InvalidDataException($"{path}: expected the sandbox ID, valid entry and required profile list.");
     string rulesPath = Resolve(path, Manifest.Rules);
     Rules = ContentJson.Read<SceneRules>(rulesPath);
     InputPath = Resolve(path, Manifest.Input);
@@ -50,7 +50,7 @@ internal sealed class SandboxContent {
     string root = Path.GetDirectoryName(path)!;
     CombatRules = rules;
     Enemies = enemies;
-    CombatValidation.Require(Profiles.Count(p => !p.CombatOnly) >= 2 &&
+    CombatValidation.Require(Manifest.Characters is not null || Profiles.Count(p => !p.CombatOnly) >= 2 &&
       (Rules.Combat?.Enabled != true || Profiles.Any(p => !p.CombatOnly && p.Actor is not null)),
       "At least two movement profiles are required. Enabled combat needs a player actor profile.");
     foreach (Profile profile in Profiles) {
@@ -146,8 +146,9 @@ internal sealed class SandboxContent {
           $"{id}: combat course requires a combat layout and catalog.");
         CombatValidation.Require(!combatRules.Enabled || course is not null, $"{id}: enabled combat requires course data.");
         if (course is null) {
-          foreach (var size in new System.Numerics.Vector2[] { new(44, 104), new(52, 110) })
-            ValidateEntries(probe, size, id);
+          if (Manifest.Characters is null)
+            foreach (var size in new System.Numerics.Vector2[] { new(44, 104), new(52, 110) })
+              ValidateEntries(probe, size, id);
           continue;
         }
         CombatValidation.Course(definition, Catalog!);
@@ -168,6 +169,7 @@ internal sealed class SandboxContent {
             actorTraversal);
         }).ToArray());
         HasExoticArt |= enemies[id].Any(e => e.Traversal?.UsesExoticTraversal == true);
+        if (Manifest.Characters is not null) continue;
         foreach (Profile profile in Profiles.Where(p => p.Actor is not null)) {
           CombatSpawn player = Player(id, profile);
           HasExoticArt |= player.Traversal?.UsesExoticTraversal == true &&
@@ -183,7 +185,8 @@ internal sealed class SandboxContent {
     }
 
     TravelValidation.Graph(Definitions.Values, Rules.Travel);
-    foreach (var scene in Definitions.Values) {
+    LoadCharacters(path);
+    foreach (var scene in Definitions.Values.Where(_ => Manifest.Characters is null)) {
       foreach (var exit in scene.Markers?.Exits ?? [])
         CombatValidation.Require(Profiles.Any(p => Eligible(scene.Id, p) && Eligible(exit.Scene, p)),
           $"{scene.Id}/{exit.Id}: no mutually eligible profile.");
@@ -223,10 +226,10 @@ internal sealed class SandboxContent {
       EnvironmentArtwork.Validate(ArtPath, ["exotic-markers"]);
     }
     foreach (var (id, definition) in Definitions)
-      CombatValidation.Require(Profiles.Any(p => Eligible(id, p)),
+      CombatValidation.Require(Manifest.Characters is not null || Profiles.Any(p => Eligible(id, p)),
         $"{definition.Id}: no compatible profile.");
 
-    foreach (var scene in Scenes)
+    foreach (var scene in Scenes.Where(_ => Manifest.Characters is null))
       foreach (var profile in Profiles)
         try {
           Effective(scene.Key, profile);

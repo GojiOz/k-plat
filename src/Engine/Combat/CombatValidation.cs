@@ -34,6 +34,8 @@ public static class CombatValidation {
         Require(catalog.Moves.ContainsKey(chain) && m.Recovery > 0, $"{id}: chain requires a known move and recovery.");
     }
     foreach (var (id, a) in catalog.Actors!) {
+      Require(a.Abilities is null || a.Team != "player", $"{id}: controlled abilities belong in the character catalog.");
+      _ = a.Abilities?.Create();
       _ = PhysicalSettings.Resolve(null, null, a.Physical);
       if (a.Traversal is { } traversal) TraversalSettings.Validate(traversal, id);
       Id(id);

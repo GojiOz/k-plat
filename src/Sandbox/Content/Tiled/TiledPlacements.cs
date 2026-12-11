@@ -35,6 +35,7 @@ internal sealed partial class TiledImporter {
     Dictionary<string, int> facings = new(StringComparer.Ordinal);
     List<CameraZone> zones = [];
     List<SceneExit> exits = [];
+    List<UnlockMarker> unlocks = [];
     List<ActorPlacement> actors = [];
     List<CheckpointSpec> checkpoints = [];
     List<PickupSpec> pickups = [];
@@ -66,6 +67,13 @@ internal sealed partial class TiledImporter {
             obj.Text("activation") ?? "overlap", obj.Int("priority"), obj.Int("facing"), obj.Text("signal"),
             obj.Text("key"), obj.Bool("consumeKey", false), obj.Bool("goal", false),
             obj.Text("held") ?? "reject", obj.Bool("preserveVelocity", false)));
+          break;
+        case "Unlock":
+          string kind = obj.Required("kind");
+          string unlock = obj.Required("target");
+          CombatValidation.Id(unlock);
+          obj.Node.Require(kind is "form" or "ability", "unlock kind must be form or ability");
+          unlocks.Add(new(obj.Id, Area(obj), new(kind == "form" ? UnlockKind.Form : UnlockKind.Ability, unlock)));
           break;
         case "CameraZone":
           Box activation = Area(obj);
@@ -154,7 +162,7 @@ internal sealed partial class TiledImporter {
     }
     map.Require(defaultEntry is not null, "one Entry needs boolean default=true");
     SceneMarkers markers = new(defaultEntry!, new System.Collections.ObjectModel.ReadOnlyDictionary<string, Vector2>(entries),
-      exits.AsReadOnly(), new System.Collections.ObjectModel.ReadOnlyDictionary<string, Box>(cameraZones), facings, zones.AsReadOnly());
+      exits.AsReadOnly(), new System.Collections.ObjectModel.ReadOnlyDictionary<string, Box>(cameraZones), facings, zones.AsReadOnly(), unlocks.AsReadOnly());
     SceneDefinition scene = new(id, bounds, geometry, entries[defaultEntry!], markers: markers);
     CombatCourse? combat = actors.Count + checkpoints.Count + pickups.Count > 0 || goal is not null
       ? new(actors.ToArray(), checkpoints.ToArray(), pickups.ToArray(), goal) : null;

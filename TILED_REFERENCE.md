@@ -111,3 +111,13 @@ Unsupported features include infinite/chunked maps, non-orthogonal maps, TMX/TSX
 Activation uses the controlled actor's center. The zone rectangle and constraint rectangle must fit inside map bounds. Tracking reuses the ordinary dead-zone follower, fixed centers the bounds, and forced advances by one fixed active tick with normal viewport clamping. Every mode centers axes smaller than the viewport. Zone changes and scene arrivals snap. Leaving a zone restores scene values. F1 live zoom has priority over the zone and resets on a scene change. Camera policy affects presentation and camera-based enemy renewal. Parallax uses the active transform.
 
 Interaction range is rectangle overlap. A switch or keyed gate consumes Interact before a door, and physical grab resolution handles Context first. While carrying at a drop or transfer door, controller Context becomes Interact. Automatic doors use a leave-to-rearm latch, including reciprocal arrivals and blocked requests. Interact doors require a fresh edge. The lifecycle and carry ledger are described in [CONTENT_REFERENCE.md](CONTENT_REFERENCE.md).
+
+## Character lab and unlock markers
+
+Open `maps/forms-concourse.tmj` or `maps/forms-foundry.tmj` in the same project. The lab manifest is `content/character-game.json`. Room patches own normal combat, traversal, physical and travel policy. Character and form catalogs are shared across the rooms. The Concourse lower door works with ordinary movement and the upper door can be reached with Kite's flight and grapple. The Foundry has an independent return marker.
+
+| Class | Shape | Properties |
+| --- | --- | --- |
+| `Unlock` | Rectangle | Required string `kind` (`form` or `ability`) and string `target` (the matching catalog ID). Use a stable string `id`. |
+
+For the Kite license, place an Unlock rectangle where the player can overlap it. Set `id="kite-license"`, `kind="form"`, and `target="kite"`. Place a second rectangle with `kind="ability"` and `target="winch"` to grant the authored grapple cost binding. The marker grants once for a compatible run and remains claimed across reentry and ordinary death. Existing character ownership and scene availability remain separate. A marker with an unknown ID or disabled subsystem fails content validation. Validate the lab with `dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --characters --validate-content`.

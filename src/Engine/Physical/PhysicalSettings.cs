@@ -57,7 +57,7 @@ public sealed class PhysicalSettings {
     return new(values, sources);
 
     T Read<T>(Func<PhysicalPolicy, T> get, T fallback, string field) {
-      string[] names = ["game", "scene", "archetype", "placement"];
+      string[] names = layers.Length == 5 ? ["game", "scene", "archetype", "form", "placement"] : ["game", "scene", "archetype", "placement"];
       sources[field] = "engine";
       for (int i = 0; i < layers.Length; i++) {
         if (layers[i] is not { } layer || get(layer) is not { } value) continue;

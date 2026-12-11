@@ -1,6 +1,6 @@
 # K-Plat
 
-K-Plat is a native, single-player 2D platformer framework. Milestone 1 ships a playable movement and physics sandbox with a labeled course and a practice variant. Milestone 2 adds a shared combat course with numeric-HP and one-hit arcade rules. Milestone 3A adds a dynamic environment course with external object placements. Milestone 3B adds a physical interaction course with props, carrying, throws, pressure plates and creature riding. Milestone 3C.1 adds a conventional locomotion course with profile-specific traversal. Milestone 3C.2 adds an exotic traversal lab for grappling, swinging, gravity reversal and surface crawling. Milestone 4A adds an editable Tiled introduction and feature gallery, with the same runtime as the eight legacy courses. Milestone 4B connects the Tiled courses and a new Pump Annex through named arrivals, run state and camera zones. All courses use original placeholder art.
+K-Plat is a native, single-player 2D platformer framework. Milestone 1 ships a playable movement and physics sandbox with a labeled course and a practice variant. Milestone 2 adds a shared combat course with numeric-HP and one-hit arcade rules. Milestone 3A adds a dynamic environment course with external object placements. Milestone 3B adds a physical interaction course with props, carrying, throws, pressure plates and creature riding. Milestone 3C.1 adds a conventional locomotion course with profile-specific traversal. Milestone 3C.2 adds an exotic traversal lab for grappling, swinging, gravity reversal and surface crawling. Milestone 4A adds an editable Tiled introduction and feature gallery, with the same runtime as the eight legacy courses. Milestone 4B connects the Tiled courses and a new Pump Annex through named arrivals, run state and camera zones. Milestone 5A adds a separate character lab with a run-start roster, transformations and resource-limited abilities across two connected Tiled rooms. All courses use original placeholder art.
 
 ## Build and run
 
@@ -12,12 +12,14 @@ From the repository root:
 dotnet restore KPlat.slnx
 dotnet build KPlat.slnx --no-restore
 dotnet run --project src/Sandbox/Sandbox.csproj --no-build
+dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --characters
 dotnet run --project tests/Simulation/Simulation.csproj --no-build
 dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --validate-content
+dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --characters --validate-content
 dotnet publish src/Sandbox/Sandbox.csproj -c Release -r win-x64 --self-contained false
 ```
 
-The publish output is `src/Sandbox/bin/Release/net10.0/win-x64/publish/`. Run `Sandbox.exe` from the published files with the .NET 10 runtime installed. The app loads `content/game.json` beside the executable and resolves its references from that file. Keep the executable and its content directory together when copying a build.
+The publish output is `src/Sandbox/bin/Release/net10.0/win-x64/publish/`. Run `Sandbox.exe` from the published files with the .NET 10 runtime installed. The app loads `content/game.json` beside the executable and resolves its references from that file. Run `Sandbox.exe --characters` to load the adjacent `content/character-game.json`. Keep the executable and its content directory together when copying a build.
 
 The executable test harness returns a nonzero code on failure and runs headlessly without loading native raylib. It covers fixed ticks, input edges and suppression, jump timing and air control, thin solids at high speeds, slopes and seams including overhead clearance, one-way surfaces, camera and typed rules, plus combat timing, charge and input cancellation, projectile collision order, stomp priority, damage, boss phases, checkpoints, lives and renewal. Environment checks cover transport, blocked motion, one-way crossing, surfaces, signals, gates, keys, rewards, regeneration, hazards and active-tick clocks. `--validate-content` checks the manifest, all scene/profile combinations, bindings, combat and environment catalogs, physical definitions and placements, and artwork headers without opening a window. Physical checks cover input arbitration, carry clearance, stack and platform transport, prop occupancy, thrown impacts, riding, and lifetime recovery. Traversal checks cover capability resolution, stance clearance, region transitions, movement budgets, slam, moving support, combat and carry. Exotic checks cover grapple selection, tension, reeling, moving anchors, obstruction, inverted support and jumps, zones, surface corners, carry refusal and shared combat. Importer checks cover atlas and layer normalization, all orthogonal transforms, malformed data, manifest selection, and imported placements in the simulation. Content validation checks referenced map, atlas and image headers. The desktop decodes Tiled textures on first draw. Travel checks cover native and imported routing, interaction and key arbitration, live destination clearance, resource retention, scene renewal, transfer and origin recovery, camera zones and reset.
 
@@ -42,6 +44,8 @@ The executable test harness returns a nonzero code on failure and runs headlessl
 | Throw straight down | Down + Shift + L | Down + right trigger + right face button |
 | Drop held entity | Down + L | Down + right face button |
 | Pull a gripped object | Hold L and move away | Hold right face button and move away |
+| Next form / next roster entry (character lab) | B | Back + D-pad Right |
+| Transform / confirm roster entry (character lab) | V | Back + D-pad Left |
 | Pause / resume | Tab | Start |
 | Debug / live tuning | F1 | Unbound |
 | Fresh sandbox run / reset to current entry | F2 | Unbound |
@@ -85,6 +89,30 @@ From the Tideworks Introduction, run right through the automatic gallery exit. P
 The Gallery keeps its machinery and renews its training target on an authored return after defeat. The Annex rebuilds ordinary local props and clocks but its guard stays defeated. Use Hybrid to compare ammo between the Gallery, the Introduction and the Annex. F1 shows arrival, local checkpoint, exit rejection, the held placement's origin, visit count, active zone and world viewport. F2 starts a fresh run in the selected scene.
 
 Open `content/tiled/k-plat.tiled-project` in Tiled to edit the supplied maps. Tiled is optional for build, play and validation. See [TILED_REFERENCE.md](TILED_REFERENCE.md) for the supported JSON subset, authoring examples and the edit/save/restart workflow.
+
+## Character and form lab
+
+Launch with `--characters`. Press B to cycle the roster and V to confirm. On controller hold Back first and press the corresponding D-pad direction. Simulation is paused at the roster. During play B cycles the target and V attempts the change. Press V again during startup to cancel. Selecting the active form and pressing V requests the base form. F2 discards the run and returns to the roster. F3 and F4 are reserved for the original sandbox launch. F1 shows forms, unlocks, resolved rules, resources, cooldowns and rejected changes.
+
+| Character | Capabilities |
+| --- | --- |
+| Dockhand | Fixed-form melee and crate carrying. |
+| Swift | Fast movement, wall jump, an air jump and a charged dash budget. |
+| Relay | Burst dash, melee, finite ammunition and a flux-costed charged shot. |
+| Relay → Bulwark | Larger armored body, high strength, heavier melee and a slam. The form absorbs one eligible hit and reverts. |
+| Relay → Kite | Flight, pull grapple and charged fire. Unlock Kite and its winch at separate markers in the Concourse. Kite expires and can revert on flight depletion. |
+| Relay → Newt | Compact body, swimming and wall/ceiling crawl. Newt expires after five seconds of active simulation. |
+
+The Concourse floor door links to the Foundry for every character. Jump over the Newt test roof to continue on the floor route. Kite can reach the upper gantry door with flight and grapple. The Foundry return door is near its arrival. The Foundry rebuilds its local layout on reentry. Identity, unlock provenance, flux and combat resources follow the run. Costs are charged at activation. Apart from an explicitly authored refill, a change clears transient inputs and keeps absolute HP and the dormant finite ammo pool.
+
+### Character lab playtests
+
+1. Select each character and check portrait, collider and movement. Hold the controller modifier before pressing either direction, then check that releasing the chord does not move the character or trigger combat. Rebind the shortcuts in `character-input.json` if needed.
+2. As Relay, attempt Bulwark under the marked armor roof and compare flux and body in F1. Try again in open ground, midair, while holding the relay crate and immediately after throwing. After throw separation, verify there is still exactly one crate and the form change can proceed when clear.
+3. Switch to Newt outside the narrow return tunnel, move under the roof, and wait for timeout. Walk out to complete the safe return. Swim in the coolant and try attaching to a static wall with Traversal. Compare ordinary jumping over the roof with the compact route below it.
+4. Try Kite before collecting the two overlapping license markers. Collect them, transform in the open, aim Up and tap Grapple near the canopy anchor. Hold Traversal plus a direction to fly. Exhaust flux in open air and check ordinary gravity resumes. Test both Foundry entrances and return with an active form.
+5. In the Foundry, fire a charged shot, try another before cooldown ends, absorb a hit as Bulwark and walk off the pit after activating the checkpoint. Compare HP, ammo and flux before and after changes and a room round trip. Ride the shuttle, walk both directions across the slopes, and drop through the deck at a tile seam.
+6. Pause or change focus during a charged shot, transformation startup and timed form. Check that released controls do not purchase an action when play resumes. Confirm F2 resets the roster, unlocks, resources and placements.
 
 ## Manual playtests
 
@@ -140,6 +168,6 @@ Open `content/tiled/k-plat.tiled-project` in Tiled to edit the supplied maps. Ti
 
 ## Milestone limits
 
-The sandbox uses static and dynamic axis-aligned colliders plus center-foot, walkable 45° slope surfaces. Slopes have no blocking sides or undersides. Butt them against matching floor edges for continuous support. Physical interactions use one carried entity per player, arcade AABBs, and vertical stacks without side-by-side chain pushes. Barrels use linear rolling and friction. Controlled mounts, vehicle control, general inventory, general triangle collision, cross-scene checkpoint return, living enemy transfer, conditional enemy renewal, stage selection, disk saves and broader progression are future work. Combat runs in the active scene regardless of camera visibility. Projectile terrain collision uses solids only. Projectiles pass through one-way ledges and slope surfaces. The combat and environment goals are local course-clear indicators. Crushers stop and retry when blocked. See the content reference for drop-through clearance, reset rules and hazard timing. Wall, ledge and crawl maneuvers use eligible static solid rectangles. Crawl turns at connected inside corners. Grapple uses authored points and one straight rope. Inverted gravity supports ordinary motion and jumping, with conventional specials and physical attachment disabled until normal gravity returns. Water regions are rectangular and use rectangular overlap. All traversal resources are tick budgets with no inventory or unlock system. Controller input uses raylib's first mapped controller. There is no in-game device picker or rebinding menu. Input sampled by the device backend can miss a controller tap that occurs entirely between polls.
+The sandbox uses static and dynamic axis-aligned colliders plus center-foot, walkable 45° slope surfaces. Slopes have no blocking sides or undersides. Butt them against matching floor edges for continuous support. Physical interactions use one carried entity per player, arcade AABBs, and vertical stacks without side-by-side chain pushes. Barrels use linear rolling and friction. Controlled mounts, vehicle control, general inventory, general triangle collision, cross-scene checkpoint return, living enemy transfer, conditional enemy renewal, stage selection, disk saves and broader progression are future work. Combat runs in the active scene regardless of camera visibility. Projectile terrain collision uses solids only. Projectiles pass through one-way ledges and slope surfaces. The combat and environment goals are local course-clear indicators. Crushers stop and retry when blocked. See the content reference for drop-through clearance, reset rules and hazard timing. Wall, ledge and crawl maneuvers use eligible static solid rectangles. Crawl turns at connected inside corners. Grapple uses authored points and one straight rope. Inverted gravity supports ordinary motion and jumping, with conventional specials and physical attachment disabled until normal gravity returns. Water regions are rectangular and use rectangular overlap. Legacy traversal uses its original local tick budgets. The character lab can add run-owned pool costs, cooldowns, charges and unlocks on selected actions. Controller input uses raylib's first mapped controller. There is no in-game device picker or rebinding menu. Input sampled by the device backend can miss a controller tap that occurs entirely between polls.
 
 Design documents include [GAME_BRIEF.md](GAME_BRIEF.md), [ARCHITECTURE.md](ARCHITECTURE.md), [RULES_DESIGN.md](RULES_DESIGN.md), [ROADMAP.md](ROADMAP.md), [MILESTONE_01.md](MILESTONE_01.md) [MILESTONE_02.md](MILESTONE_02.md), and [MILESTONE_03A.md](MILESTONE_03A.md), [MILESTONE_03B.md](MILESTONE_03B.md), [MILESTONE_03C1.md](MILESTONE_03C1.md), and [MILESTONE_03C2.md](MILESTONE_03C2.md).

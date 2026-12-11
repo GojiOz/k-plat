@@ -40,6 +40,7 @@ public sealed class CombatActor {
   internal CombatActor(SceneInstance scene, CombatSpawn spawn, Vector2 feet) {
     Spawn = spawn;
     Motor = scene.Spawn(new(Spec.Width, Spec.Height), feet, spawn.Traversal);
+    if (Spec.Abilities is { } loadout) Motor.BindAbilities(loadout);
     Hp = MaxHp;
     Ammo = Spec.Ammo;
     PreviousHurtbox = Hurtbox;

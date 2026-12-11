@@ -2,9 +2,9 @@ namespace KPlat.Engine;
 
 public static class RuleResolver {
   public static ResolvedRules Resolve(SceneRules game, SceneRules scene, TuningPatch archetype,
-    TuningPatch placement, TuningPatch? session = null) {
+    TuningPatch placement, TuningPatch? session = null, TuningPatch? profile = null, TuningPatch? form = null) {
     Dictionary<string, string> sources = new();
-    string[] names = ["engine", "game", "scene", "archetype", "placement", "session"];
+    string[] names = ["engine", "game", "scene", "archetype", "profile", "form", "placement", "session"];
     var defaults = new Tuning();
     var camera = new CameraSettings();
     float Pick(string name, float min, float max, float fallback, params float?[] patches) {
@@ -22,7 +22,7 @@ public static class RuleResolver {
 
     float Movement(string name, float min, float max, float fallback, Func<TuningPatch, float?> field) =>
       Pick(name, min, max, fallback, field(game.Movement ?? new()), field(scene.Movement ?? new()),
-        field(archetype), field(placement), field(session ?? new()));
+        field(archetype), field(profile ?? new()), field(form ?? new()), field(placement), field(session ?? new()));
 
     var movement = new Tuning(
       Movement("acceleration", 0, 24000, defaults.Acceleration, p => p.Acceleration),
