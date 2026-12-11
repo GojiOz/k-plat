@@ -203,3 +203,7 @@ Both classes accept int `priority` (0), int `requireFacing` (-1, 0 default, 1), 
 ### EventTrigger
 
 Add an unrotated rectangle in a gameplay object layer and set string properties `id` and `sequence`. Optional properties are `activation` (`interact` by default), integer `priority` (0), string `condition` and `repeat` (`placement`). For `arrival` or `checkpoint`, set string `event` to the local entry or checkpoint ID. The same class and defaults are in `k-plat.tiled-project`. Consult [EVENT_REFERENCE.md](EVENT_REFERENCE.md) for scope, priority, bounds and supported notifications.
+
+## Inspecting a map in the workbench
+
+The **Content** tab lists loaded layer roles, visibility, offsets, tiles and referenced atlases. In **Playtest**, enable Geometry and Markers under **Inspect / spawn** to see collision and gameplay objects including hidden layers. Click a world point to inspect the runtime match and its stable ID. Use **Reload** after saving a TMJ or TSJ in the active content root. See [WORKBENCH_REFERENCE.md](WORKBENCH_REFERENCE.md).

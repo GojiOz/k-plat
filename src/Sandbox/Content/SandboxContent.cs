@@ -12,6 +12,9 @@ internal sealed partial class SandboxContent {
   public CombatCatalog? Catalog { get; }
   public Dictionary<string, CombatSprite>? CombatSprites { get; private set; }
   public bool HasExoticArt { get; private set; }
+  public IReadOnlyDictionary<string, EnvironmentSpec> EnvironmentCatalog { get; }
+  public IReadOnlyDictionary<string, PhysicalSpec> PropCatalog { get; }
+  public IReadOnlyDictionary<string, VehicleContent> VehicleDefinitions { get; }
   public string[] EnvironmentArt { get; }
   public string[] PhysicalArt { get; }
   public IReadOnlyDictionary<string, MapVisuals> MapVisuals { get; }
@@ -20,8 +23,10 @@ internal sealed partial class SandboxContent {
   public IReadOnlyDictionary<string, CombatSpawn[]> Enemies { get; }
 
   private readonly string contentRoot;
+  private readonly Dictionary<(string Owner, string File), string>? imageReferences;
 
-  public SandboxContent(string path, string? root = null) {
+  public SandboxContent(string path, string? root = null, bool keepImagePaths = false) {
+    if (keepImagePaths) imageReferences = [];
     path = Path.GetFullPath(path);
     contentRoot = Path.GetFullPath(root ?? Path.GetDirectoryName(path)!);
     path = ContentPath.Resolve(contentRoot, Path.Combine(contentRoot, "index"), Path.GetRelativePath(contentRoot, path));
@@ -81,6 +86,9 @@ internal sealed partial class SandboxContent {
       : new Dictionary<string, PhysicalSpec>();
     PhysicalArt = propCatalog.Values.Select(s => s.Art).Distinct(StringComparer.Ordinal).ToArray();
     var vehicleCatalog = ReadVehicles(path);
+    EnvironmentCatalog = environmentCatalog;
+    PropCatalog = propCatalog;
+    VehicleDefinitions = vehicleCatalog;
     foreach (var (id, patch) in Scenes) {
       try {
         CombatValidation.Id(id);
@@ -284,10 +292,9 @@ internal sealed partial class SandboxContent {
 
   public ResolvedRules Effective(string scene, Profile profile, TuningPatch? session = null) {
     ScenePatch patch = Scenes[scene];
-    TuningPatch movement = profile.Movement;
-    if (CombatRules[scene].Enabled && profile.Actor is string actor)
-      movement = TuningPatch.Merge(Catalog!.Actors[actor].Movement, movement);
-    return RuleResolver.Resolve(Rules, patch.Rules ?? new(), movement, patch.Placement ?? new(), session);
+    var archetype = CombatRules[scene].Enabled && profile.Actor is { } actor ? Catalog!.Actors[actor].Movement : null;
+    return RuleResolver.Resolve(Rules, patch.Rules ?? new(), archetype ?? new(), patch.Placement ?? new(),
+      session, profile: profile.Movement);
   }
 
   public bool Eligible(string scene, Profile profile) =>
@@ -311,7 +318,13 @@ internal sealed partial class SandboxContent {
     Definitions[scene].Traversal?.Resolve(true, actor?.Traversal, profile.Traversal,
       Scenes[scene].TraversalPlayer, actor?.Height ?? 104);
 
-  private string Resolve(string owner, string path) => ContentPath.Resolve(contentRoot, owner, path);
+  private string Resolve(string owner, string path) {
+    if (imageReferences?.GetValueOrDefault((owner, path)) is { } captured) return captured;
+    string resolved = ContentPath.Resolve(contentRoot, owner, path);
+    if (Path.GetExtension(resolved).Equals(".png", StringComparison.OrdinalIgnoreCase))
+      imageReferences?.Add((owner, path), resolved);
+    return resolved;
+  }
 
   private static void Exclusive(object? sidecar, object? imported, string id, string category) =>
     CombatValidation.Require(sidecar is null || imported is null, $"{id}: choose map or sidecar for {category} placements.");

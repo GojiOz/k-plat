@@ -89,17 +89,22 @@ internal sealed class MapView : IDisposable {
   }
 
   private void DrawTile(MapTile tile, Vector2 shift, Color tint) {
-    Texture2D texture = Texture(tile.Path);
+    DrawTile(Texture(tile.Path), tile.Source, tile.Area with { X = tile.Area.X + shift.X, Y = tile.Area.Y + shift.Y },
+      tile.Transform, tint);
+  }
+
+  internal static void DrawTile(Texture2D texture, Box source, Box area, TileTransform transform, Color tint,
+    bool mirror = false) {
     Rlgl.CheckRenderBatchLimit(4);
     Rlgl.SetTexture(texture.Id);
     Rlgl.Begin((int)DrawMode.Quads);
     Rlgl.Color4ub(tint.R, tint.G, tint.B, tint.A);
     Rlgl.Normal3f(0, 0, 1);
     foreach (Vector2 corner in Corners) {
-      Vector2 uv = tile.Transform.SourceAt(corner);
-      Rlgl.TexCoord2f((tile.Source.X + uv.X * tile.Source.Width) / texture.Width,
-        (tile.Source.Y + uv.Y * tile.Source.Height) / texture.Height);
-      Rlgl.Vertex2f(tile.Area.X + shift.X + corner.X * tile.Area.Width, tile.Area.Y + shift.Y + corner.Y * tile.Area.Height);
+      Vector2 uv = transform.SourceAt(mirror ? new(1 - corner.X, corner.Y) : corner);
+      Rlgl.TexCoord2f((source.X + uv.X * source.Width) / texture.Width,
+        (source.Y + uv.Y * source.Height) / texture.Height);
+      Rlgl.Vertex2f(area.X + corner.X * area.Width, area.Y + corner.Y * area.Height);
     }
     Rlgl.End();
     Rlgl.SetTexture(0);
@@ -112,7 +117,7 @@ internal sealed class MapView : IDisposable {
 
   private Texture2D Texture(string path) {
     if (textures.TryGetValue(path, out var texture)) return texture;
-    texture = LoadTexture(path);
+    texture = WorkbenchImages.Load(path);
     if (texture.Id == 0) throw new InvalidDataException($"{path}: could not decode PNG texture.");
     SetTextureFilter(texture, TextureFilter.Point);
     textures.Add(path, texture);

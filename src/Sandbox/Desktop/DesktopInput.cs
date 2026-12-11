@@ -91,6 +91,8 @@ internal sealed class DesktopInput {
     return value;
   }
 
+  public bool Uses(KeyboardKey key) => keys.Values.Any(bindings => bindings.Contains(key));
+
   public (Actions Held, Actions Taps) Poll() {
     Actions held = Actions.None;
     Actions taps = Actions.None;

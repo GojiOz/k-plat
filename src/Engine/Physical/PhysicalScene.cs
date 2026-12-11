@@ -30,6 +30,15 @@ public sealed class PhysicalScene {
     props = definition.Props.Where(p => p.Settings.Values.Enabled == true).Select(p => new PhysicalTarget(p) { Origin = scene.Definition.Id }).ToList();
   }
 
+  public void SpawnChecked(PhysicalPlacement placement, Motor controller) {
+    var prop = Definition.ResolveProp(placement);
+    var feet = new Vector2(placement.X, placement.Y);
+    if (prop.Settings.Values.Enabled != true || Targets.Any(t => t.Id == placement.Id) ||
+        !scene.CanAddBody(feet, new(prop.Spec.Width, prop.Spec.Height), controller))
+      throw new InvalidDataException("This prop is disabled or the spawn is obstructed.");
+    props.Add(new(prop) { Origin = scene.Definition.Id });
+  }
+
   internal void AcceptProp(PhysicalTarget target, Motor carrier, Vector2 anchor, PhysicalSettings? settings) {
     props.Add(target);
     target.Travelled = true;

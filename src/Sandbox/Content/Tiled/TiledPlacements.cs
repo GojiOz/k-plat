@@ -234,7 +234,7 @@ internal sealed partial class TiledImporter {
     CombatCourse? combat = actors.Count + checkpoints.Count + pickups.Count > 0 || goal is not null
       ? new(actors.ToArray(), checkpoints.ToArray(), pickups.ToArray(), goal) : null;
     MapVisuals presentation = new(Path.GetRelativePath(root, path),
-      new(map.At("parallaxoriginx").Number(), map.At("parallaxoriginy").Number()), visuals.AsReadOnly());
+      new(map.At("parallaxoriginx").Number(), map.At("parallaxoriginy").Number()), visuals.AsReadOnly(), Array.AsReadOnly(atlases));
     return new(scene, presentation, combat, environment.Count == 0 ? null : new(environment.ToArray()),
       props.ToArray(), regions.ToArray(), new(grapples.ToArray(), gravity.ToArray()), ids, vehicles.ToArray());
   }

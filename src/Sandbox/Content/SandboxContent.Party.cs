@@ -7,12 +7,14 @@ internal sealed partial class SandboxContent {
   public PartyCatalog? Party { get; private set; }
   public bool PartyEnabled => Party is not null && Rules.Party?.Enabled != false;
 
-  public PartyRun CreateParty(LoadoutClaims claims, Action<SceneInstance, Motor, CharacterRun, FormTarget?> bind, RpgRun? rpg = null) {
+  public PartyRun CreateParty(LoadoutClaims claims, Action<SceneInstance, Motor, CharacterRun, FormTarget?> bind, RpgRun? rpg = null,
+    string? testLeader = null, string? testForm = null) {
     var catalog = Party!;
+    string leader = testLeader ?? catalog.Leader;
     HashSet<(string Scene, string Placement)> unlocks = [];
-    var members = catalog.Members.Select(spec => new PartyMember(spec.Id, CreateCharacter(spec.Character, claims, unlocks, rpg),
-      spec.Controllable, spec.Companion, (catalog.Characters?.GetValueOrDefault(spec.Character) ?? new()).Apply(spec.Policy), !spec.Candidate, spec.ReserveFallback)).ToArray();
-    return new(Array.AsReadOnly(members), members.Single(m => m.Id == catalog.Leader), catalog.Defeat,
+    var members = catalog.Members.Select(spec => new PartyMember(spec.Id, CreateCharacter(spec.Character, claims, unlocks, rpg, spec.Id == leader ? testForm : null),
+      spec.Controllable, spec.Companion, (catalog.Characters?.GetValueOrDefault(spec.Character) ?? new()).Apply(spec.Policy), (!spec.Candidate || spec.Id == testLeader), spec.ReserveFallback)).ToArray();
+    return new(Array.AsReadOnly(members), members.Single(m => m.Id == leader), catalog.Defeat,
       CharacterTarget, PartyPolicy, bind, catalog.MaxSize);
   }
 

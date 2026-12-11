@@ -89,7 +89,7 @@ internal sealed partial class TiledImporter {
     }
     var offset = atlas.At("tileoffset");
     return new(first, count, columns, width, height, margin, spacing,
-      offset.Missing ? Vector2.Zero : new(offset.At("x").Int(), offset.At("y").Int()), image, tiles);
+      offset.Missing ? Vector2.Zero : new(offset.At("x").Int(), offset.At("y").Int()), image, tiles, owner);
   }
 
   private Vector2 CheckedPosition(TiledJson node, Vector2 pos) {
@@ -164,7 +164,7 @@ internal sealed partial class TiledImporter {
           layer.Require(false, $"unsupported layer type '{type}'");
           break;
       }
-      visuals.Add(new(name, layerBand == "front", show, alpha, position, factor, tiles.AsReadOnly(), image));
+      visuals.Add(new(name, layerBand == "front", show, alpha, position, factor, tiles.AsReadOnly(), image, role));
     }
   }
 

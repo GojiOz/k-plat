@@ -240,7 +240,7 @@ internal sealed partial class SandboxSession {
       if (pressed.HasFlag(Actions.Scene) && !pressed.HasFlag(Actions.Reset)) travel.DebugResume(Scene);
       return;
     }
-    if (Debug) EditTuning();
+    if (Debug && !IsWorkbench) EditTuning();
     if (Paused) {
       gameplay.SuppressHeld();
       return;
@@ -259,6 +259,7 @@ internal sealed partial class SandboxSession {
         transitioned = true;
         return;
       }
+      if (IsWorkbench) WorkbenchTicks++;
       autoEvent = null;
       if (Character is { } run && !movementRespawnPending && !Actor.Beyond(Scene.Definition.Bounds) &&
           Scene.Combat is not ({ Freeze: > 0 } or { GameOver: true } or { RespawnPending: true })) {
@@ -386,7 +387,11 @@ internal sealed partial class SandboxSession {
     if (IsKeyPressed(KeyboardKey.PageDown)) selection = (selection + 1) % TuningFields.Length;
     if (IsKeyPressed(KeyboardKey.PageUp)) selection = (selection + TuningFields.Length - 1) % TuningFields.Length;
     int direction = (IsKeyPressed(KeyboardKey.Equal) ? 1 : 0) - (IsKeyPressed(KeyboardKey.Minus) ? 1 : 0);
-    if (IsKeyPressed(KeyboardKey.Backspace)) {
+    AdjustTuning(direction, IsKeyPressed(KeyboardKey.Backspace));
+  }
+
+  private void AdjustTuning(int direction, bool reset) {
+    if (reset) {
       patch = null;
       zoom = null;
     } else if (direction != 0) {
@@ -450,12 +455,12 @@ internal sealed partial class SandboxSession {
     if (run.Rpg is not null && scene.Combat is null) travel.ClampDormantHp(target?.EffectiveHp(run));
   }
 
-  private void CreateIdentities(string id) {
+  private void CreateIdentities(string id, string? testLeader = null, string? testForm = null) {
     var rpg = content.Rpg is { Available: true } catalog ? new RpgRun(catalog) : null;
     RpgOpen = false;
-    solo = content.PartyEnabled ? null : content.CreateCharacter(id, rpg: rpg);
+    solo = content.PartyEnabled ? null : content.CreateCharacter(id, rpg: rpg, testForm: testForm);
     partyClaims = content.PartyEnabled ? new() : null;
-    Party = travel.Party = partyClaims is null ? null : content.CreateParty(partyClaims, BindMember, rpg);
+    Party = travel.Party = partyClaims is null ? null : content.CreateParty(partyClaims, BindMember, rpg, testLeader, testForm);
   }
 
   private void StartCharacter(string id) {

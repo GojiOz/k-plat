@@ -18,23 +18,26 @@ internal sealed class TraversalView : IDisposable {
   public TraversalView(string root, DesktopInput input, bool exotic) {
     this.input = input;
     sprite = ContentJson.Read<SpriteSpec>(Path.Combine(root, "traversal-sprite.json"));
-    regions = SandboxView.LoadArt(root, "traversal-regions.png", 128, 32);
-    poses = SandboxView.LoadArt(root, "traversal-poses.png", sprite.Width * 6, sprite.Height);
     help = input.Help(Actions.Dash, Actions.Traversal);
-    if (exotic) {
-      exoticSprite = ContentJson.Read<SpriteSpec>(Path.Combine(root, "exotic-sprite.json"));
-      exoticPoses = SandboxView.LoadArt(root, "exotic-poses.png", exoticSprite.Width * 4, exoticSprite.Height);
-      markers = SandboxView.LoadArt(root, "exotic-markers.png", 128, 32);
+    try {
+      regions = SandboxView.LoadArt(root, "traversal-regions.png", 128, 32);
+      poses = SandboxView.LoadArt(root, "traversal-poses.png", sprite.Width * 6, sprite.Height);
+      if (exotic) {
+        exoticSprite = ContentJson.Read<SpriteSpec>(Path.Combine(root, "exotic-sprite.json"));
+        exoticPoses = SandboxView.LoadArt(root, "exotic-poses.png", exoticSprite.Width * 4, exoticSprite.Height);
+        markers = SandboxView.LoadArt(root, "exotic-markers.png", 128, 32);
+      }
+    } catch {
+      Dispose();
+      throw;
     }
   }
 
   public void Dispose() {
-    UnloadTexture(regions);
-    UnloadTexture(poses);
-    if (exoticSprite is not null) {
-      UnloadTexture(exoticPoses);
-      UnloadTexture(markers);
-    }
+    if (regions.Id != 0) UnloadTexture(regions);
+    if (poses.Id != 0) UnloadTexture(poses);
+    if (exoticPoses.Id != 0) UnloadTexture(exoticPoses);
+    if (markers.Id != 0) UnloadTexture(markers);
   }
 
   public bool DrawPose(Motor actor, bool flash) {

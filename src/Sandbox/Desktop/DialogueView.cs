@@ -119,7 +119,7 @@ internal sealed class DialogueView : IDisposable {
 
   private Texture2D Texture(string path) {
     if (textures.TryGetValue(path, out var cached)) return cached;
-    var texture = LoadTexture(path);
+    var texture = WorkbenchImages.Load(path);
     if (texture.Id != 0) SetTextureFilter(texture, TextureFilter.Point);
     return textures[path] = texture;
   }

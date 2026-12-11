@@ -8,7 +8,9 @@ public sealed partial class CombatScene {
   public CombatRules Rules { get; }
   public CombatActor Player { get; private set; }
   public CombatActor Controller => scene.Vehicles?.Occupied?.Actor ?? Player;
-  public IReadOnlyList<SpawnState> Spawns { get; }
+  public IReadOnlyList<SpawnState> Spawns => spawnView;
+  private readonly List<SpawnState> spawns;
+  private readonly IReadOnlyList<SpawnState> spawnView;
   public IReadOnlyList<CombatProjectile> Projectiles => projectiles;
   public IReadOnlyList<CombatEffect> Effects => effects;
   public IReadOnlySet<string> Collected => collected;
@@ -40,11 +42,12 @@ public sealed partial class CombatScene {
     Rules = rules;
     Lives = rules.Lives;
     Player = new(scene, player, player.Feet);
-    Spawns = Array.AsReadOnly(spawns.OrderBy(s => s.Id, StringComparer.Ordinal)
+    this.spawns = spawns.OrderBy(s => s.Id, StringComparer.Ordinal)
       .Select(s => {
         CombatValidation.ActorTraversal(s.Id, s.Spec, s.Traversal);
         return new SpawnState(s, new(scene, s, s.Feet));
-      }).ToArray());
+      }).ToList();
+    spawnView = this.spawns.AsReadOnly();
     foreach (var spawn in Spawns) scene.Physical?.AddActor(spawn.Actor!);
   }
 

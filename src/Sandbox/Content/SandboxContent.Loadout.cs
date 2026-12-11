@@ -3,7 +3,7 @@ using KPlat.Engine;
 namespace KPlat.Sandbox;
 
 internal sealed partial class SandboxContent {
-  private LoadoutCatalog? Loadout { get; set; }
+  public LoadoutCatalog? Loadout { get; set; }
 
   public bool LoadoutEnabled(string scene) => Rules.Loadout?.Available == true &&
     (Scenes[scene].Rules?.Loadout?.Enabled ?? Rules.Loadout.Enabled ?? true);

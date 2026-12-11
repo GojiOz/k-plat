@@ -48,19 +48,25 @@ internal sealed class SandboxView : IDisposable {
     weaponHelp = input.Help(Actions.PreviousWeapon, Actions.NextWeapon)
       .Replace("PreviousWeapon", "Previous weapon", StringComparison.Ordinal)
       .Replace("NextWeapon", "Next weapon", StringComparison.Ordinal);
-    if (traversal) traversalView = new(art, input, exotic);
-    actorArt = LoadArt(art, "actor.png", sprite.Width * 7, sprite.Height);
-    tile = LoadArt(art, "solid.png", 64, 64);
-    ledge = LoadArt(art, "one-way.png", 64, 16);
-    ramp = LoadArt(art, "slope.png", 64, 64);
-    target = LoadRenderTexture(TrackingCamera.Width, TrackingCamera.Height);
-    SetTextureFilter(target.Texture, TextureFilter.Point);
-    environmentView = new(art, environmentArt, input);
     memberHelp = input.Help(Actions.PreviousMember, Actions.NextMember);
     orderHelp = input.Help(Actions.PartyOrder);
     rpgHelp = input.Help(Actions.RpgMenu);
     worldHelp = input.Help(Actions.Debug, Actions.Reset, Actions.WorldRetry, Actions.Fullscreen);
-    if (combatSprites is not null) combatView = new(art, combatSprites, input);
+    try {
+      if (traversal) traversalView = new(art, input, exotic);
+      actorArt = LoadArt(art, "actor.png", sprite.Width * 7, sprite.Height);
+      tile = LoadArt(art, "solid.png", 64, 64);
+      ledge = LoadArt(art, "one-way.png", 64, 16);
+      ramp = LoadArt(art, "slope.png", 64, 64);
+      target = LoadRenderTexture(TrackingCamera.Width, TrackingCamera.Height);
+      if (!IsRenderTextureValid(target)) throw new InvalidOperationException("Could not create the gameplay canvas.");
+      SetTextureFilter(target.Texture, TextureFilter.Point);
+      environmentView = new(art, environmentArt, input);
+      if (combatSprites is not null) combatView = new(art, combatSprites, input);
+    } catch {
+      Dispose();
+      throw;
+    }
   }
 
   private readonly DialogueView dialogueView = new();
@@ -72,15 +78,15 @@ internal sealed class SandboxView : IDisposable {
     mapView.Dispose();
     combatView?.Dispose();
     traversalView?.Dispose();
-    environmentView.Dispose();
-    UnloadRenderTexture(target);
-    UnloadTexture(actorArt);
-    UnloadTexture(tile);
-    UnloadTexture(ledge);
-    UnloadTexture(ramp);
+    environmentView?.Dispose();
+    if (target.Id != 0) UnloadRenderTexture(target);
+    if (actorArt.Id != 0) UnloadTexture(actorArt);
+    if (tile.Id != 0) UnloadTexture(tile);
+    if (ledge.Id != 0) UnloadTexture(ledge);
+    if (ramp.Id != 0) UnloadTexture(ramp);
   }
 
-  public void Draw(SandboxSession session) {
+  public void Draw(SandboxSession session, Action? worldOverlay = null, Action? canvasOverlay = null) {
     var settings = session.CameraSettings;
     Vector2 center = session.RenderCamera.Center;
     Vector2 half = new(TrackingCamera.Width / (2 * settings.Zoom), TrackingCamera.Height / (2 * settings.Zoom));
@@ -156,6 +162,7 @@ internal sealed class SandboxView : IDisposable {
       DrawCircle((int)x, (int)y - 97, 20, Color.SkyBlue);
       DrawText(point.Title, (int)x - MeasureText(point.Title, 21) / 2, (int)y - 145, 21, Color.RayWhite);
     }
+    worldOverlay?.Invoke();
     EndMode2D();
     if (session.Event is null && session.ManualPoint is { } pointPrompt && !session.Paused)
       DrawText($"Interact to save at {pointPrompt.Title}", 36, 938, 25, Color.SkyBlue);
@@ -216,6 +223,7 @@ internal sealed class SandboxView : IDisposable {
     }
     dialogueView.Draw(session);
     AdventureView.Draw(session);
+    canvasOverlay?.Invoke();
     EndTextureMode();
 
     Box fit = TrackingCamera.Letterbox(GetScreenWidth(), GetScreenHeight());
@@ -388,7 +396,7 @@ internal sealed class SandboxView : IDisposable {
   private void DrawHud(SandboxSession session) {
     DrawRectangle(18, 952, 1884, 109, new Color(13, 24, 32, 235));
     DrawText($"PLATFORMING SANDBOX   /   {session.Profile.Name}", 35, 965, 21, Mint);
-    for (int i = 0; i < help.Length; i++) DrawText(session.WorldControls && i == 2 ? worldHelp : help[i], 35, 992 + i * 20, 17, Ink);
+    for (int i = 0; i < (session.IsWorkbench ? 2 : help.Length); i++) DrawText(session.WorldControls && i == 2 ? worldHelp : help[i], 35, 992 + i * 20, 17, Ink);
   }
 
   private void DrawShape(Shape shape) {
@@ -449,9 +457,11 @@ internal sealed class SandboxView : IDisposable {
 
   internal static Texture2D LoadArt(string root, string name, int width, int height) {
     string path = Path.Combine(root, name);
-    Texture2D texture = LoadTexture(path);
-    if (texture.Id == 0 || texture.Width != width || texture.Height != height)
+    Texture2D texture = WorkbenchImages.Load(path);
+    if (texture.Id == 0 || texture.Width != width || texture.Height != height) {
+      if (texture.Id != 0) UnloadTexture(texture);
       throw new InvalidDataException($"{path}: expected a readable {width}x{height} image.");
+    }
     SetTextureFilter(texture, TextureFilter.Point);
     return texture;
   }

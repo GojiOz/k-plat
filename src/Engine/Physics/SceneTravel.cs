@@ -334,12 +334,22 @@ public sealed partial class SceneTravel(TravelRules? game = null) {
     room.TravelInteract = false;
     State = resources;
     latched.Remove(source);
+    PrimeArrival(room, transfer?.Motor ?? arriving);
+    return new(room, arriving, entryName);
+  }
+
+  public void RegisterInitialArrival(SceneInstance room, Motor actor) {
+    if (!Enabled(room.Definition)) return;
+    visits.TryAdd(room.Definition.Id, 1);
+    PrimeArrival(room, actor);
+  }
+
+  private void PrimeArrival(SceneInstance room, Motor controller) {
     latched[room] = (room.Definition.Markers?.Exits ?? []).Where(e => e.Activation == "overlap" &&
-      e.Area.Overlaps((transfer?.Motor ?? arriving).Collider)).Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
+      e.Area.Overlaps(controller.Collider)).Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
     if (Progression is not null)
       latched[room].UnionWith((room.Definition.Markers?.Progression ?? []).Where(e => e.Activation == "overlap" &&
-        e.Area.Overlaps((transfer?.Motor ?? arriving).Collider)).Select(e => e.Id));
-    return new(room, arriving, entryName);
+        e.Area.Overlaps(controller.Collider)).Select(e => e.Id));
   }
 
   private void CollectRecovery(SceneInstance scene) {

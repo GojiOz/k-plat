@@ -158,3 +158,9 @@ Shop state records purchases against finite offers. The active RPG member suppli
 ## Milestone 7C.2 runtime
 
 `EventRunner` drives a bounded forward-only graph of typed steps with a graphics-independent tick, interpolation callback and explicit modal suspension. The session dispatches only unclaimed interaction edges and committed travel/checkpoint notifications. Arrival and first-frame overlap latches keep automatic requests from replaying on restore. `NarrativeRun` uses its shared condition and grant paths, with event-owned step provenance and one-shot completion published before quest observation. Named terminal travel uses `SceneTravel` before publishing the arrival. A presentation-only camera shares effective gameplay bounds and zoom, while the gameplay viewport continues to own enemy renewal. Schema 2 stores event history and links step claims to shared and RPG claims. See [EVENT_REFERENCE.md](EVENT_REFERENCE.md).
+
+## Milestone 9 workbench
+
+The workbench is an explicit desktop entry point with no save store. It builds scratch sessions through the shared scene, controller, party-formation and initial-arrival checks, then advances the existing session clock and input pipeline. Its stage context, debug IDs, progression, overrides and candidate artwork are owned by the workbench run. Checked debug spawns use runtime combat and physical factories. Fresh start discards the old run as a unit.
+
+Discovery and typed validation use the same loaders as the launcher and command line. Art preview and lazy gameplay drawing share a snapshot of referenced PNG bytes. Reload stages fresh definitions, PNG decode, a scratch session and the view before swapping them. When a candidate fails, the previous data and view remain usable. See [WORKBENCH_REFERENCE.md](WORKBENCH_REFERENCE.md).
