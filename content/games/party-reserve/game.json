@@ -1,0 +1,6 @@
+{
+  "id": "party-reserve",
+  "title": "Reserve Party Lab",
+  "description": "Switch among reserve party members.",
+  "manifest": "../../party-reserve-game.json"
+}

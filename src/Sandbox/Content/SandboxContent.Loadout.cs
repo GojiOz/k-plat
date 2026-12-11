@@ -20,7 +20,7 @@ internal sealed partial class SandboxContent {
       (!available || Manifest.Characters is not null) && (available || Rules.Loadout?.Enabled != true),
       "Loadout availability requires a loadout catalog and characters.");
     if (Manifest.Loadout is { } path) {
-      var data = ContentJson.Read<LoadoutCatalog>(ContentPath.Resolve(Path.GetDirectoryName(manifest)!, manifest, path));
+      var data = ContentJson.Read<LoadoutCatalog>(Resolve(manifest, path));
       Loadout = data;
       _ = new AbilityResources(data.Reserves ?? [], new Dictionary<string, AbilitySpec>(), []);
       foreach (var (id, weapon) in data.Weapons ?? []) {

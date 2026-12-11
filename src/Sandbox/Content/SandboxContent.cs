@@ -19,19 +19,26 @@ internal sealed partial class SandboxContent {
   public IReadOnlyDictionary<string, CombatRules> CombatRules { get; }
   public IReadOnlyDictionary<string, CombatSpawn[]> Enemies { get; }
 
-  public SandboxContent(string path) {
+  private readonly string contentRoot;
+
+  public SandboxContent(string path, string? root = null) {
+    path = Path.GetFullPath(path);
+    contentRoot = Path.GetFullPath(root ?? Path.GetDirectoryName(path)!);
+    path = ContentPath.Resolve(contentRoot, Path.Combine(contentRoot, "index"), Path.GetRelativePath(contentRoot, path));
     Manifest = ContentJson.Read<Manifest>(path);
-    if (Manifest.Id != "k-plat:sandbox" || Manifest.Scenes is null || (Manifest.Profiles is null || Manifest.Profiles.Length < (Manifest.Characters is null ? 2 : 1)) ||
+    if ((Manifest.Id != "k-plat:sandbox" && !GameLibrary.ValidId(Manifest.Id)) || Manifest.Scenes is null || (Manifest.Profiles is null || Manifest.Profiles.Length < (Manifest.Characters is null ? 2 : 1)) ||
         string.IsNullOrEmpty(Manifest.Entry) || !Manifest.Scenes.ContainsKey(Manifest.Entry))
-      throw new InvalidDataException($"{path}: expected the sandbox ID, valid entry and required profile list.");
+      throw new InvalidDataException($"{path}: expected a valid manifest ID, valid entry and required profile list.");
     string rulesPath = Resolve(path, Manifest.Rules);
     Rules = ContentJson.Read<SceneRules>(rulesPath);
     InputPath = Resolve(path, Manifest.Input);
     ArtPath = Resolve(path, Manifest.Art);
     Profiles = Manifest.Profiles.Select(file => ContentJson.Read<Profile>(Resolve(path, file))).ToArray();
     if (Profiles.Any(p => string.IsNullOrWhiteSpace(p.Id) || string.IsNullOrWhiteSpace(p.Name) || p.Movement is null) ||
-        Profiles.Select(p => p.Id).Distinct().Count() != Profiles.Length)
+        Profiles.Select(p => p.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count() != Profiles.Length)
       throw new InvalidDataException($"{path}: profiles require unique IDs, names and movement objects.");
+    if (Manifest.Scenes.Keys.Distinct(StringComparer.OrdinalIgnoreCase).Count() != Manifest.Scenes.Count)
+      throw new InvalidDataException($"{path}: scene IDs collide by case.");
     Scenes = Manifest.Scenes.ToDictionary(pair => pair.Key,
       pair => ContentJson.Read<ScenePatch>(Resolve(path, pair.Value)));
 
@@ -47,7 +54,6 @@ internal sealed partial class SandboxContent {
     Definitions = definitions;
     var visuals = new Dictionary<string, MapVisuals>(StringComparer.Ordinal);
     MapVisuals = visuals;
-    string root = Path.GetDirectoryName(path)!;
     CombatRules = rules;
     Enemies = enemies;
     CombatValidation.Require(Manifest.Characters is not null || Profiles.Count(p => !p.CombatOnly) >= 2 &&
@@ -80,7 +86,7 @@ internal sealed partial class SandboxContent {
         CombatValidation.Id(id);
         string scenePath = Resolve(path, Manifest.Scenes[id]);
         TiledMap? map = patch.Map is string fileName
-          ? TiledImporter.Read(root, ContentPath.Resolve(root, scenePath, fileName), id) : null;
+          ? TiledImporter.Read(contentRoot, ContentPath.Resolve(contentRoot, scenePath, fileName), id) : null;
         CombatRules combatRules = CombatRuleResolver.Scene(Rules.Combat, patch.Rules?.Combat);
         rules.Add(id, combatRules);
         CombatRuleResolver.Actor(true, patch.Player, null);
@@ -211,7 +217,7 @@ internal sealed partial class SandboxContent {
     }
 
     EnvironmentArtwork.Validate(ArtPath, EnvironmentArt.Concat(PhysicalArt));
-    var actorSprite = ContentJson.Read<SpriteSpec>(Path.Combine(ArtPath, "sprite.json"));
+    var actorSprite = ContentJson.Read<SpriteSpec>(Resolve(Path.Combine(ArtPath, "index"), "sprite.json"));
     CombatValidation.Require(actorSprite.Width is >= 1 and <= 1024 && actorSprite.Height is >= 1 and <= 1024 &&
       actorSprite.FootX >= 0 && actorSprite.FootX <= actorSprite.Width && actorSprite.FootY >= 0 && actorSprite.FootY <= actorSprite.Height &&
       actorSprite.Scale is >= 0.1f and <= 8, "Invalid player sprite frame, anchor or scale.");
@@ -219,7 +225,7 @@ internal sealed partial class SandboxContent {
     EnvironmentArtwork.Validate(ArtPath, ["solid", "slope"], 64, 64);
     EnvironmentArtwork.Validate(ArtPath, ["one-way"], 64, 16);
     if (Definitions.Values.Any(scene => scene.Traversal?.Enabled == true)) {
-      var sprite = ContentJson.Read<SpriteSpec>(Path.Combine(ArtPath, "traversal-sprite.json"));
+      var sprite = ContentJson.Read<SpriteSpec>(Resolve(Path.Combine(ArtPath, "index"), "traversal-sprite.json"));
       CombatValidation.Require(sprite.Width is >= 1 and <= 1024 && sprite.Height is >= 1 and <= 1024 &&
         sprite.FootX >= 0 && sprite.FootX <= sprite.Width && sprite.FootY >= 0 && sprite.FootY <= sprite.Height &&
         sprite.Scale is >= 0.1f and <= 8, "Invalid traversal pose frame, anchor or scale.");
@@ -227,7 +233,7 @@ internal sealed partial class SandboxContent {
       EnvironmentArtwork.Validate(ArtPath, ["traversal-regions"]);
     }
     if (HasExoticArt) {
-      var pose = ContentJson.Read<SpriteSpec>(Path.Combine(ArtPath, "exotic-sprite.json"));
+      var pose = ContentJson.Read<SpriteSpec>(Resolve(Path.Combine(ArtPath, "index"), "exotic-sprite.json"));
       CombatValidation.Require(pose.Width is >= 1 and <= 1024 && pose.Height is >= 1 and <= 1024 &&
         pose.FootX >= 0 && pose.FootX <= pose.Width && pose.FootY >= 0 && pose.FootY <= pose.Height &&
         pose.Scale is >= 0.1f and <= 8, "Invalid exotic pose frame, anchor or scale.");
@@ -276,16 +282,8 @@ internal sealed partial class SandboxContent {
     Definitions[scene].Traversal?.Resolve(true, actor?.Traversal, profile.Traversal,
       Scenes[scene].TraversalPlayer, actor?.Height ?? 104);
 
-  private static string Resolve(string owner, string path) {
-    if (string.IsNullOrWhiteSpace(path) || Path.IsPathRooted(path))
-      throw new InvalidDataException($"{owner}: expected a relative content path.");
-    string root = Path.GetDirectoryName(owner)!;
-    string resolved = Path.GetFullPath(path, root);
-    string relative = Path.GetRelativePath(root, resolved);
-    if (relative == ".." || relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
-      throw new InvalidDataException($"{owner}: path leaves the content directory: {path}");
-    return resolved;
-  }
+  private string Resolve(string owner, string path) => ContentPath.Resolve(contentRoot, owner, path);
+
   private static void Exclusive(object? sidecar, object? imported, string id, string category) =>
     CombatValidation.Require(sidecar is null || imported is null, $"{id}: choose map or sidecar for {category} placements.");
 

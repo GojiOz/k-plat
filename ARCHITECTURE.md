@@ -128,3 +128,9 @@ Typed RPG rewards are checked inside the existing loadout pickup and world grant
 RPG derived stats layer over resolved character/form and loadout data at the existing motor, combat, physical and resource boundaries. Movement tuning keeps the current motor and collider. Damage snapshots at attack startup. One-hit policy remains authoritative. Capacity changes clamp resources, and any authored heal/refill grant is explicit. Equipment has a single slot authority in `LoadoutRun`; unique item allocation applies only to RPG inventory gear.
 
 The desktop sheet projects the current run and dispatches explicit transactions. It uses the existing buffers and virtual canvas. Entering and leaving the sheet clears held actions and freezes fixed ticks, and focus loss suppresses input. Stage selection is independent of the sheet. F2 creates a new RPG ledger and new per-member state.
+
+## Game launcher and movement snapshot
+
+The desktop scans descriptor directories, validates referenced manifests and binds per-game assets only when a run starts. The launcher uses the same virtual target and letterbox transform as gameplay. Each run owns its own input, session and view. Returning to selection releases those objects and unloads the cover and view textures. Legacy flags still use the direct launch entry point.
+
+The engine motor owns capture and validation for its static resting state. The desktop composes that state with profile, camera and run time, constructs a validated candidate session, and owns the per-game disk store and explicit save actions. Save schema and installed-content revision are separate. The coverage table and remaining owner contracts are in [SAVE_REFERENCE.md](SAVE_REFERENCE.md).

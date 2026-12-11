@@ -1,0 +1,6 @@
+{
+  "id": "arcade",
+  "title": "One-Hit Arcade Lab",
+  "description": "Take on the combat course with three lives and one-hit damage.",
+  "manifest": "manifest.json"
+}

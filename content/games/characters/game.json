@@ -1,0 +1,6 @@
+{
+  "id": "characters",
+  "title": "Character Lab",
+  "description": "Try the character roster, forms and ability unlocks.",
+  "manifest": "../../character-game.json"
+}

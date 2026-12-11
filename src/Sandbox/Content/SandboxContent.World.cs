@@ -26,7 +26,7 @@ internal sealed partial class SandboxContent {
       return;
     }
 
-    WorldPath = ContentPath.Resolve(Path.GetDirectoryName(manifest)!, manifest, file);
+    WorldPath = Resolve(manifest, file);
     var world = World = ContentJson.Read<WorldCatalog>(WorldPath);
     Require(world.Nodes is { Count: > 0 } && world.Regions is { Count: > 0 } &&
       world.Stages is { Count: > 0 } && world.Start is not null &&
@@ -263,7 +263,7 @@ internal sealed partial class SandboxContent {
     };
   }
 
-  public string WorldArt(string file) => ContentPath.Resolve(Path.GetDirectoryName(WorldPath!)!, WorldPath!, file);
+  public string WorldArt(string file) => Resolve(WorldPath!, file);
 
   public bool WorldEnabled(string scene, StageDefinition stage) => World is { Available: true } world &&
     (Scenes[scene].Rules?.World?.Enabled ?? stage.Enabled ?? Rules.World?.Enabled ?? world.Enabled);

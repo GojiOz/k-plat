@@ -1,0 +1,6 @@
+{
+  "id": "vehicles",
+  "title": "Vehicle Lab",
+  "description": "Drive mounts and vehicles through connected rooms.",
+  "manifest": "../../vehicle-game.json"
+}

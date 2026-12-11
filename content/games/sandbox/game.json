@@ -1,0 +1,6 @@
+{
+  "id": "sandbox",
+  "title": "Platforming Sandbox",
+  "description": "Movement, combat, traversal and connected room labs.",
+  "manifest": "../../game.json"
+}

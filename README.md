@@ -12,6 +12,10 @@ From the repository root:
 dotnet restore KPlat.slnx
 dotnet build KPlat.slnx --no-restore
 dotnet run --project src/Sandbox/Sandbox.csproj --no-build
+dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --sandbox
+dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --game movement --save-root ./scratch-saves
+dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --game movement --validate-content
+dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --validate-all
 dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --characters
 dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --loadout
 dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --vehicles
@@ -31,9 +35,17 @@ dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --rpg --validate-c
 dotnet publish src/Sandbox/Sandbox.csproj -c Release -r win-x64 --self-contained false
 ```
 
-The publish output is `src/Sandbox/bin/Release/net10.0/win-x64/publish/`. Run `Sandbox.exe` from the published files with the .NET 10 runtime installed. The app loads `content/game.json` beside the executable and resolves its references from that file. Run `Sandbox.exe --characters` for the character lab or `Sandbox.exe --world` for the World Lab. Keep the executable and its content directory together when copying a build.
+The publish output is `src/Sandbox/bin/Release/net10.0/win-x64/publish/`. Run `Sandbox.exe` from the published files with the .NET 10 runtime installed. The app discovers descriptors in `content/games` beside the executable. Use `--sandbox` for the original direct launch, or `--game ID` to open a discovered game’s menu. Run `Sandbox.exe --characters` for the character lab or `Sandbox.exe --world` for the World Lab. Keep the executable and its content directory together when copying a build.
 
 The executable test harness returns a nonzero code on failure and runs headlessly without loading native raylib. It covers fixed ticks, input edges and suppression, jump timing and air control, thin solids at high speeds, slopes and seams including overhead clearance, one-way surfaces, camera and typed rules, plus combat timing, charge and input cancellation, projectile collision order, stomp priority, damage, boss phases, checkpoints, lives and renewal. Environment checks cover transport, blocked motion, one-way crossing, surfaces, signals, gates, keys, rewards, regeneration, hazards and active-tick clocks. `--validate-content` checks the manifest, all scene/profile combinations, bindings, combat and environment catalogs, physical definitions and placements, and artwork headers without opening a window. Physical checks cover input arbitration, carry clearance, stack and platform transport, prop occupancy, thrown impacts, riding, and lifetime recovery. Traversal checks cover capability resolution, stance clearance, region transitions, movement budgets, slam, moving support, combat and carry. Exotic checks cover grapple selection, tension, reeling, moving anchors, obstruction, inverted support and jumps, zones, surface corners, carry refusal and shared combat. Importer checks cover atlas and layer normalization, all orthogonal transforms, malformed data, manifest selection, and imported placements in the simulation. Content validation checks referenced map, atlas and image headers. The desktop decodes Tiled textures on first draw. Travel checks cover native and imported routing, interaction and key arbitration, live destination clearance, resource retention, scene renewal, transfer and origin recovery, camera zones and reset.
+
+## Game selection and local saves
+
+Use Up/Down or D-pad to move, Enter or bottom face to accept, and Esc or right face to go back. You can also click menu rows. During a run launched from the selector, Esc or controller Back + Start opens the launcher menu and suspends simulation. Re-entering play suppresses held inputs.
+
+The One-Hit Arcade Lab starts with three lives and uses no saves. The Movement Save Lab supports three manual slots, Continue, explicit backup loading, and confirmed overwrite and deletion. Stop on solid support before saving. The existing RPG, party, world and linked-room labs are still playable through the selector and legacy flags. Durable state for those systems and checkpoint autosaves are pending. See [SAVE_REFERENCE.md](SAVE_REFERENCE.md) for coverage, storage location and recovery.
+
+To smoke-test the launcher, start Movement Save Lab, walk along the runway, release movement, and save to Slot 1. Return to game selection, relaunch, and Continue. Confirm the same position and profile. Repeat with Slot 2 at a different position, then try saving during a jump. Overwrite Slot 1 once and load each timestamp from the Load menu. Try F2, New Game, and deletion cancellation while checking the other slot remains intact.
 
 ## Controls
 
