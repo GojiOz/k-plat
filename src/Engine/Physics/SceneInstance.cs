@@ -294,6 +294,7 @@ public sealed class SceneInstance {
   }
 
   public void BindCharacter(Motor motor, CharacterRun run, PhysicalSettings? physical = null) {
+    run.Loadout?.Configure(run.Form);
     motor.Character = run;
     motor.CharacterPhysical = physical;
   }
@@ -434,6 +435,12 @@ public sealed class SceneInstance {
     Physical?.Tick();
     Environment?.TickSurfaces(Alive);
     Environment?.HitProps();
+    if (!actor.Beyond(Definition.Bounds) && actor.Character is { Loadout: { } loadout } run &&
+        Environment is { } rewards)
+      foreach (var obj in rewards.Objects)
+        if (obj.Definition.Spec.RewardPickup is { } pickup && obj.Drop is { } drop &&
+            drop.Overlaps(actor.Collider) && loadout.Take(run, null, Definition.Id,
+              new(obj.Definition.Placement.Id, drop, pickup, Origin: "reward"))) rewards.CollectReward(obj);
     TravelInteract = Environment?.Finish(actor, pressed, Alive) ?? pressed.HasFlag(Actions.Interact);
     Physical?.Finish(actor);
 

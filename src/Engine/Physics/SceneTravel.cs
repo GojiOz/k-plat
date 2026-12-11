@@ -57,10 +57,11 @@ public sealed class SceneTravel(TravelRules? game = null) {
 
   public SceneTick Tick(SceneInstance scene, Motor actor, Tuning tuning, Actions held, Actions pressed,
     Actions released, Func<bool, bool, Box> view, Func<string, bool, TravelTarget?> destination,
-    bool suspended = false) {
+    bool suspended = false, TuningPatch? session = null, Func<string, FormTarget?>? formTarget = null) {
     if (suspended) return new();
     if (Enabled(scene.Definition) && scene.Combat is not ({ Freeze: > 0 } or { GameOver: true } or { RespawnPending: true }))
       CollectRecovery(scene);
+    if (actor.Character is { Loadout: { } loadout } run) tuning = loadout.Tune(run.Form, tuning, session);
     if (scene.Combat is { } combat) {
       int before = combat.Deaths;
       int tick = combat.TickIndex;
@@ -79,7 +80,22 @@ public sealed class SceneTravel(TravelRules? game = null) {
       foreach (var marker in scene.Definition.Markers?.Unlocks ?? [])
         if (marker.Area.Overlaps(controlled.Collider))
           character.ChangeUnlock(marker.Change, scene.Definition.Id, marker.Id);
-    return new(TryTravel(scene, controlled, destination), Active: true);
+    Motor? replacement = null;
+    if (controlled.Character is { Loadout: { } loadoutState } owner)
+      foreach (var pickup in (scene.Definition.Markers?.LoadoutPickups ?? []).Concat(loadoutState.Drops(scene.Definition.Id)))
+        if (pickup.Area.Overlaps(controlled.Collider) &&
+            (pickup.Activation == "overlap" || scene.TravelInteract) &&
+            loadoutState.Take(owner, scene.Combat, scene.Definition.Id, pickup, Activate) && pickup.Activation == "interact")
+          scene.TravelInteract = false;
+    return new(TryTravel(scene, controlled, destination), Active: true, Replacement: replacement);
+
+    bool Activate(string form) {
+      var next = controlled.Character!.ActivatePickup(scene, controlled, form, formTarget?.Invoke(form));
+      if (next == controlled) return false;
+      controlled = replacement = next;
+      if (scene.Combat is null) ClampDormantHp(formTarget?.Invoke(form)?.MaxHp);
+      return true;
+    }
   }
 
   public TravelArrival? TryTravel(SceneInstance source, Motor actor,
@@ -133,7 +149,7 @@ public sealed class SceneTravel(TravelRules? game = null) {
     if (room.Combat is { Rules.Lives: > 0 } && resources is { Lives: <= 0 } &&
         source.Combat?.Rules.Lives is not > 0)
       return Reject("Destination requires an existing finite life pool.");
-    if (source.Combat?.Rules.Lives > 0 && room.Combat?.Rules.Lives > 0)
+    if (source.Combat?.Rules.Lives > 0 && room.Combat?.Rules.Lives > 0 && resources?.LoadoutLives != true)
       resources = resources! with { Lives = Math.Min(resources!.Lives, room.Combat.Rules.Lives) };
 
     Motor arriving = room.Spawn(target.Size, feet, target.Traversal);
@@ -192,6 +208,7 @@ public sealed class SceneTravel(TravelRules? game = null) {
     actor.Character = null;
     arriving.CharacterPhysical = target.Physical;
     arriving.Character?.CancelInput();
+    if (previous > 0) arriving.Character?.Loadout?.Enter(room.Definition.Id);
     if (arriving.Character is not null) arriving.Locomotion?.InheritFormLimits(actor.Locomotion, arriving.Grounded);
     room.TravelOccupancy(arriving);
     room.TravelInteract = false;

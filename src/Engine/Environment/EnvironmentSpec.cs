@@ -8,4 +8,4 @@ public sealed record EnvironmentSpec(string Kind, string Art, EnvironmentPolicy?
   bool SpentSolid = true, float RewardHp = 0, int RewardAmmo = 0, int RewardScore = 0,
   string Mode = "momentary", bool ConsumeKey = true, float Damage = 1, string DamageType = "hazard",
   bool Lethal = false, float KnockX = 180, float KnockY = 240,
-  int Warning = 30, int Active = 30, int Recovery = 60, bool AcceptProps = false, float MinMass = 0);
+  int Warning = 30, int Active = 30, int Recovery = 60, bool AcceptProps = false, float MinMass = 0, string? RewardPickup = null);

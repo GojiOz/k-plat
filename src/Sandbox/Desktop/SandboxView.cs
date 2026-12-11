@@ -20,6 +20,7 @@ internal sealed class SandboxView : IDisposable {
   private readonly SpriteSpec sprite;
   private readonly string[] help;
   private readonly string formHelp;
+  private readonly string weaponHelp;
   private readonly MapView mapView = new();
   private readonly EnvironmentView environmentView;
   private readonly CombatView? combatView;
@@ -38,6 +39,9 @@ internal sealed class SandboxView : IDisposable {
     ];
     formHelp = input.Help(Actions.NextForm, Actions.Transform)
       .Replace("NextForm", "Next form", StringComparison.Ordinal);
+    weaponHelp = input.Help(Actions.PreviousWeapon, Actions.NextWeapon)
+      .Replace("PreviousWeapon", "Previous weapon", StringComparison.Ordinal)
+      .Replace("NextWeapon", "Next weapon", StringComparison.Ordinal);
     if (traversal) traversalView = new(art, input, exotic);
     actorArt = LoadArt(art, "actor.png", sprite.Width * 7, sprite.Height);
     tile = LoadArt(art, "solid.png", 64, 64);
@@ -85,6 +89,13 @@ internal sealed class SandboxView : IDisposable {
       foreach (var marker in session.Scene.Definition.Markers?.Unlocks ?? [])
         if (!run.IsClaimed(session.Scene.Definition.Id, marker.Id))
           DrawRectangleLinesEx(Rect(marker.Area), 3, Amber);
+      if (run.Loadout is { } loadout)
+        foreach (var marker in (session.Scene.Definition.Markers?.LoadoutPickups ?? []).Concat(loadout.Drops(session.Scene.Definition.Id)))
+          if (loadout.AvailableAt(session.Scene.Definition.Id, marker.Id, marker.Origin)) {
+            DrawRectangleRec(Rect(marker.Area), new Color(33, 121, 128, 210));
+            DrawRectangleLinesEx(Rect(marker.Area), 3, Mint);
+            DrawText(marker.Pickup[(marker.Pickup.LastIndexOf(':') + 1)..], (int)marker.Area.X, (int)marker.Area.Y - 20, 18, Mint);
+          }
       if (run.Effect > 0) DrawCircleLines((int)session.Actor.Center.X, (int)session.Actor.Center.Y,
         session.Actor.Size.Y * 0.7f + run.Effect, Mint);
     }
@@ -198,12 +209,32 @@ internal sealed class SandboxView : IDisposable {
         (run.Denied ?? run.Resources.Denied) is { } denied) lines.Add(denied);
     if (!session.Debug && hud && session.CharacterFlag(r => r.ShowSelector) && (run.PendingReturn || run.Remaining > 0))
       lines.Add(run.PendingReturn ? "Returning when clear" : $"Time left {Math.Ceiling(run.Remaining * FixedStep.Seconds):0}s");
+    if (run.Loadout is { } loadout && (session.Debug || hud && loadout.Enabled && loadout.ShowHud)) {
+      if ((session.Debug || loadout.ShowWeapon) && session.Scene.Combat is { } combat && loadout.Equipped(run.Form) is { } weapon)
+        lines.Add($"{weapon}   {loadout.ReserveStatus(run.Form) ?? combat.Player.Ammo?.ToString()}");
+      if (session.Debug || loadout.ShowEffects) lines.AddRange(loadout.ActiveEffects);
+      if (loadout.Enabled && loadout.ShowEquipment) lines.AddRange(loadout.EquipmentStatus(run.Form));
+      if (loadout.Enabled && loadout.ShowSelector && session.Scene.Combat is not null &&
+          loadout.Switching(run.Form) && loadout.Compatible(run.Form).Skip(1).Any()) lines.Add(weaponHelp);
+      if (session.Debug) {
+        lines.Add($"Compatible: {string.Join(", ", loadout.Compatible(run.Form))}");
+        lines.Add($"Move: {session.Scene.Combat?.Player.Attack?.Id ?? "-"}");
+        var modifier = loadout.Modifiers(run.Form);
+        lines.Add($"Modifiers ×{modifier.Speed:0.##} speed  ×{modifier.Acceleration:0.##} accel  ×{modifier.Jump:0.##} jump");
+        lines.Add($"×{modifier.Damage:0.##} damage  ×{modifier.Resistance:0.##} incoming damage");
+        lines.AddRange(loadout.Diagnostics.Take(12));
+        if (loadout.Denied is { } reason) lines.Add(reason);
+      }
+    }
     if (lines.Count == 0) return;
     var meters = showResources ? run.Resources.MeterValues.ToArray() : [];
     int y = Math.Max(120, 850 - lines.Count * 22 - meters.Length * 11);
     DrawRectangle(1215, y, 685, 18 + lines.Count * 22 + meters.Length * 11, new Color(13, 24, 32, 240));
     if (hud && session.CharacterFlag(r => r.ShowIdentity) && session.Identity?.Portrait is { } portrait)
       combatView!.DrawSprite(portrait, new(1890, y + 56), Color.White);
+    if (hud && session.Scene.Combat is not null && run.Loadout is { ShowHud: true, ShowWeapon: true } items &&
+        items.Icon(run.Form) is { } icon)
+      combatView?.DrawSprite(icon, new(1875, y + 95), Color.White);
     foreach (var line in lines) {
       DrawText(line, 1227, y + 10, 16, Ink);
       y += 22;

@@ -4,6 +4,7 @@ public sealed class AbilityResources {
   private sealed class Pool(PoolSpec spec) {
     public PoolSpec Spec { get; } = spec;
     public int Value { get; set; } = spec.Initial;
+    public int Capacity { get; set; } = spec.Max;
     public int Delay { get; set; }
   }
 
@@ -22,7 +23,7 @@ public sealed class AbilityResources {
   private readonly HashSet<string> owned;
   public string? Denied { get; private set; }
   public string? LastPurchase { get; private set; }
-  public IEnumerable<string> PoolStatus => pools.Select(p => $"{p.Key} {p.Value.Value}/{p.Value.Spec.Max} (+{p.Value.Spec.Regen}/tick, delay {p.Value.Delay})");
+  public IEnumerable<string> PoolStatus => pools.Select(p => $"{p.Key} {p.Value.Value}/{p.Value.Capacity} (+{p.Value.Spec.Regen}/tick, delay {p.Value.Delay})");
   public IEnumerable<string> AbilityIds => abilities.Keys;
   public IEnumerable<(int Value, int Max)> MeterValues => pools.Values.Select(p => (p.Value, p.Spec.Max));
 
@@ -57,6 +58,19 @@ public sealed class AbilityResources {
       CombatValidation.Require(abilities.ContainsKey(id), $"Unknown initial ability '{id}'.");
   }
 
+  public bool CanGrant(string id) => pools.TryGetValue(id, out var pool) && pool.Value < pool.Capacity;
+
+  public int Max(string id) => pools[id].Capacity;
+
+  public bool TrySpend(string id, int amount) {
+    if (amount < 0 || !pools.TryGetValue(id, out var pool) || pool.Value < amount) return false;
+    if (amount > 0) {
+      pool.Value -= amount;
+      pool.Delay = pool.Spec.Delay;
+    }
+    return true;
+  }
+
   public bool Contains(string id) => abilities.ContainsKey(id);
 
   public void Checkpoint() => Recharge(p => p.OnCheckpoint, a => a.ChargeOnCheckpoint);
@@ -66,12 +80,18 @@ public sealed class AbilityResources {
   public void Grant(string pool, int amount) {
     if (amount < 0) throw new ArgumentOutOfRangeException(nameof(amount));
     var target = pools[pool];
-    target.Value += Math.Min(target.Spec.Max - target.Value, amount);
+    target.Value += Math.Min(target.Capacity - target.Value, amount);
   }
 
   public bool Owned(string id) => owned.Contains(id);
 
   public int Value(string pool) => pools[pool].Value;
+
+  internal void SetCapacity(string id, int capacity) {
+    var pool = pools[id];
+    pool.Capacity = capacity;
+    pool.Value = Math.Min(pool.Value, capacity);
+  }
 
   public void SetOwned(string id, bool grant) {
     if (!Contains(id)) throw new ArgumentException($"Unknown ability '{id}'.", nameof(id));
@@ -81,7 +101,7 @@ public sealed class AbilityResources {
 
   private void Recharge(Func<PoolSpec, bool> refill, Func<AbilitySpec, bool> charge) {
     foreach (var pool in pools.Values.Where(p => refill(p.Spec))) {
-      pool.Value = pool.Spec.Max;
+      pool.Value = pool.Capacity;
       pool.Delay = 0;
     }
     foreach (var ability in abilities.Values.Where(a => charge(a.Spec))) {
@@ -93,7 +113,7 @@ public sealed class AbilityResources {
   public void Tick(bool supported) {
     foreach (var pool in pools.Values) {
       if (pool.Delay > 0) pool.Delay--;
-      else pool.Value = Math.Min(pool.Spec.Max, pool.Value + pool.Spec.Regen);
+      else pool.Value = Math.Min(pool.Capacity, pool.Value + pool.Spec.Regen);
     }
     foreach (var ability in abilities.Values) {
       if (ability.Cooldown > 0) ability.Cooldown--;
@@ -103,8 +123,8 @@ public sealed class AbilityResources {
     if (supported) Recharge(p => p.OnSupport, a => a.ChargeOnSupport);
   }
 
-  public bool TryUse(string id, AbilityAction action, bool continuing = false, bool probe = false) {
-    if (!abilities.TryGetValue(id, out var ability) || ability.Spec.Action != action || !Owned(id))
+  public bool TryUse(string id, AbilityAction action, bool continuing = false, bool probe = false, bool temporary = false) {
+    if (!abilities.TryGetValue(id, out var ability) || ability.Spec.Action != action || !Owned(id) && !temporary)
       return Reject(id, "unavailable or locked");
     if (!continuing && (ability.Cooldown > 0 || ability.Spec.Charges > 0 && ability.Charges == 0))
       return Reject(id, "cooldown or charges");

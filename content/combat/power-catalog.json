@@ -1,0 +1,389 @@
+{
+  "actors": {
+    "sandbox:blade": {
+      "team": "player",
+      "art": "blade",
+      "width": 44,
+      "height": 104,
+      "hurt": {
+        "x": -18,
+        "y": -96,
+        "width": 36,
+        "height": 96
+      },
+      "melee": "slash",
+      "airMelee": "air-slash",
+      "stomp": 2
+    },
+    "sandbox:gunner": {
+      "physical": {
+        "enabled": false,
+        "ride": false
+      },
+      "team": "player",
+      "art": "gunner",
+      "width": 52,
+      "height": 110,
+      "shot": "shot",
+      "charged": "power-shot",
+      "chargeTicks": 32
+    },
+    "sandbox:hybrid": {
+      "team": "player",
+      "art": "gunner",
+      "width": 48,
+      "height": 104,
+      "melee": "slash",
+      "airMelee": "air-slash",
+      "shot": "shot",
+      "charged": "power-shot",
+      "stomp": 2,
+      "ammo": 24,
+      "meleeArt": "blade"
+    },
+    "sandbox:walker": {
+      "art": "walker",
+      "width": 52,
+      "height": 55,
+      "behavior": "patrol",
+      "roam": 140,
+      "movement": {
+        "walkSpeed": 90,
+        "runSpeed": 90
+      },
+      "contact": 1
+    },
+    "sandbox:pursuer": {
+      "art": "pursuer",
+      "width": 53,
+      "height": 90,
+      "behavior": "pursue",
+      "sight": 290,
+      "deaggro": 420,
+      "range": 84,
+      "attack": "lunge",
+      "contact": 1,
+      "score": 100,
+      "movement": {
+        "walkSpeed": 150,
+        "runSpeed": 150
+      }
+    },
+    "sandbox:turret": {
+      "art": "turret",
+      "width": 62,
+      "height": 72,
+      "behavior": "stationary",
+      "attack": "turret-shot",
+      "sight": 670,
+      "deaggro": 760,
+      "range": 620,
+      "contact": 1,
+      "stompable": false,
+      "muzzleY": -50
+    },
+    "sandbox:flier": {
+      "art": "flier",
+      "width": 64,
+      "height": 48,
+      "behavior": "airborne",
+      "roam": 115,
+      "contact": 1
+    },
+    "sandbox:core": {
+      "art": "core",
+      "width": 108,
+      "height": 146,
+      "stompable": false,
+      "contact": 1,
+      "hurt": {
+        "x": -50,
+        "y": -140,
+        "width": 100,
+        "height": 136
+      },
+      "rules": {
+        "damage": "numericHp",
+        "hp": 14,
+        "respawn": "never",
+        "iframes": 10
+      },
+      "sight": 560,
+      "deaggro": 700,
+      "range": 500,
+      "muzzleX": 52,
+      "muzzleY": -79,
+      "movement": {
+        "walkSpeed": 108,
+        "runSpeed": 108
+      },
+      "score": 1000,
+      "resistance": {
+        "bolt": 0.75
+      },
+      "phases": [
+        {
+          "threshold": 1,
+          "attack": "turret-shot",
+          "period": 156,
+          "openTicks": 80
+        },
+        {
+          "threshold": 0.5,
+          "attack": "boss-shot",
+          "behavior": "pursue",
+          "period": 132,
+          "openTicks": 72
+        }
+      ]
+    },
+    "physical-target": {
+      "art": "walker",
+      "width": 52,
+      "height": 55,
+      "behavior": "patrol",
+      "roam": 65,
+      "movement": {
+        "walkSpeed": 80,
+        "runSpeed": 80
+      },
+      "contact": 1,
+      "score": 25
+    },
+    "physical-courier": {
+      "art": "physical-courier",
+      "width": 52,
+      "height": 55,
+      "behavior": "patrol",
+      "roam": 55,
+      "movement": {
+        "walkSpeed": 90,
+        "runSpeed": 90
+      },
+      "contact": 1,
+      "physical": {
+        "lift": true,
+        "mass": 3,
+        "throwDamage": 4,
+        "selfDamage": 1
+      }
+    },
+    "physical-crawler": {
+      "art": "physical-crawler",
+      "width": 52,
+      "height": 55,
+      "behavior": "patrol",
+      "roam": 80,
+      "movement": {
+        "walkSpeed": 90,
+        "runSpeed": 90
+      },
+      "contact": 1,
+      "physical": {
+        "rideable": true,
+        "top": "ride"
+      }
+    },
+    "physical-flier": {
+      "art": "physical-flier",
+      "width": 64,
+      "height": 48,
+      "behavior": "airborne",
+      "roam": 92,
+      "contact": 0,
+      "team": "player",
+      "physical": {
+        "rideable": true,
+        "top": "ride"
+      }
+    },
+    "power:guard": {
+      "art": "turret",
+      "width": 62,
+      "height": 72,
+      "behavior": "stationary",
+      "attack": "turret-shot",
+      "sight": 670,
+      "deaggro": 760,
+      "range": 620,
+      "contact": 1,
+      "stompable": false,
+      "muzzleY": -50,
+      "resistance": {
+        "bolt": 0.25,
+        "ion": 2
+      },
+      "dropPickup": "power:ion-grant",
+      "rules": {
+        "hp": 7,
+        "respawn": "never"
+      }
+    },
+    "power:dummy": {
+      "art": "turret",
+      "width": 62,
+      "height": 72,
+      "behavior": "stationary",
+      "attack": "turret-shot",
+      "sight": 670,
+      "deaggro": 760,
+      "range": 0,
+      "contact": 1,
+      "stompable": false,
+      "muzzleY": -50,
+      "resistance": {
+        "bolt": 0.25,
+        "ion": 2
+      },
+      "rules": {
+        "hp": 12,
+        "respawn": "checkpoint"
+      }
+    }
+  },
+  "moves": {
+    "slash": {
+      "volume": {
+        "x": 12,
+        "y": -100,
+        "width": 102,
+        "height": 94
+      },
+      "restriction": "ground",
+      "startup": 5,
+      "active": 5,
+      "recovery": 12,
+      "damage": 2,
+      "chain": "followup",
+      "hitStop": 3
+    },
+    "bulwark-breaker": {
+      "volume": {
+        "x": 28,
+        "y": -122,
+        "width": 130,
+        "height": 112
+      },
+      "restriction": "ground",
+      "startup": 9,
+      "active": 6,
+      "recovery": 21,
+      "damage": 5,
+      "knockX": 220,
+      "hitStop": 5
+    },
+    "followup": {
+      "volume": {
+        "x": 8,
+        "y": -104,
+        "width": 125,
+        "height": 100
+      },
+      "startup": 3,
+      "active": 6,
+      "recovery": 18,
+      "damage": 3,
+      "hitStop": 4
+    },
+    "air-slash": {
+      "volume": {
+        "x": 4,
+        "y": -86,
+        "width": 110,
+        "height": 110
+      },
+      "restriction": "air",
+      "startup": 3,
+      "active": 8,
+      "recovery": 10,
+      "damage": 2
+    },
+    "shot": {
+      "projectile": "bolt",
+      "damage": 1,
+      "damageType": "bolt",
+      "ammoCost": 1,
+      "recovery": 10
+    },
+    "power-shot": {
+      "projectile": "pulse",
+      "startup": 4,
+      "damage": 4,
+      "damageType": "pulse",
+      "ammoCost": 2,
+      "recovery": 20,
+      "hitStop": 4
+    },
+    "lunge": {
+      "volume": {
+        "x": 10,
+        "y": -88,
+        "width": 85,
+        "height": 84
+      },
+      "startup": 22,
+      "active": 6,
+      "recovery": 18,
+      "cooldown": 26,
+      "damage": 2
+    },
+    "turret-shot": {
+      "projectile": "enemy-bolt",
+      "startup": 24,
+      "recovery": 20,
+      "cooldown": 56
+    },
+    "boss-shot": {
+      "projectile": "enemy-pulse",
+      "startup": 16,
+      "recovery": 13,
+      "cooldown": 26,
+      "damage": 2
+    },
+    "ion-shot": {
+      "projectile": "ion",
+      "damage": 2,
+      "damageType": "ion",
+      "ammoCost": 1,
+      "recovery": 16
+    },
+    "rapid-shot": {
+      "projectile": "bolt",
+      "damage": 1,
+      "damageType": "bolt",
+      "ammoCost": 1,
+      "recovery": 4,
+      "cooldown": 4
+    }
+  },
+  "projectiles": {
+    "bolt": {
+      "speed": 1040,
+      "aim": "eightWay"
+    },
+    "pulse": {
+      "speed": 1740,
+      "aim": "eightWay",
+      "radius": 12,
+      "pierce": true,
+      "art": "pulse"
+    },
+    "enemy-bolt": {
+      "speed": 510,
+      "art": "enemy-bolt"
+    },
+    "enemy-pulse": {
+      "speed": 760,
+      "radius": 9,
+      "art": "enemy-bolt"
+    },
+    "ion": {
+      "speed": 810,
+      "lifetime": 120,
+      "radius": 8,
+      "pierce": true,
+      "aim": "eightWay",
+      "art": "power-ion-bolt"
+    }
+  }
+}

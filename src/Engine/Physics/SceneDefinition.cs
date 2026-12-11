@@ -32,7 +32,8 @@ public sealed class SceneDefinition {
       markers.EntryFacing is null ? null :
         new System.Collections.ObjectModel.ReadOnlyDictionary<string, int>(new Dictionary<string, int>(markers.EntryFacing, StringComparer.Ordinal)),
       markers.Zones is null ? null : Array.AsReadOnly(markers.Zones.ToArray()),
-      markers.Unlocks is null ? null : Array.AsReadOnly(markers.Unlocks.ToArray()));
+      markers.Unlocks is null ? null : Array.AsReadOnly(markers.Unlocks.ToArray()),
+      markers.LoadoutPickups is null ? null : Array.AsReadOnly(markers.LoadoutPickups.ToArray()));
     var unlockIds = new HashSet<string>(StringComparer.Ordinal);
     foreach (var unlock in Markers?.Unlocks ?? []) {
       CombatValidation.Id(unlock.Id);
@@ -40,6 +41,13 @@ public sealed class SceneDefinition {
       CombatValidation.Require(unlockIds.Add(unlock.Id) && Enum.IsDefined(unlock.Change.Kind),
         $"{id}/{unlock.Id}: invalid unlock kind or duplicate marker.");
       EnvironmentValidation.Area(unlock.Area, Bounds, unlock.Id);
+    }
+    foreach (var pickup in Markers?.LoadoutPickups ?? []) {
+      CombatValidation.Id(pickup.Id);
+      CombatValidation.Id(pickup.Pickup);
+      CombatValidation.Require(unlockIds.Add(pickup.Id) && pickup.Activation is "overlap" or "interact",
+        $"{id}/{pickup.Id}: invalid activation or duplicate marker.");
+      EnvironmentValidation.Area(pickup.Area, Bounds, pickup.Id);
     }
     Travel = travel;
     environment?.ValidateGeometry(Geometry);

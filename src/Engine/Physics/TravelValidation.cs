@@ -20,6 +20,12 @@ public static class TravelValidation {
         CombatValidation.Require(markers.Entries.ContainsKey(name) && facing is >= -1 and <= 1,
           $"{scene.Id}/{name}: invalid entry facing.");
       Unique(markers.Exits.Select(e => e.Id).Concat((markers.Zones ?? []).Select(z => z.Id)));
+      Unique((markers.LoadoutPickups ?? []).Select(p => p.Id));
+      foreach (var pickup in markers.LoadoutPickups ?? []) {
+        Area(pickup.Area, scene.Bounds, pickup.Id);
+        CombatValidation.Id(pickup.Pickup);
+        CombatValidation.Require(pickup.Activation is "overlap" or "interact", $"Invalid pickup activation '{pickup.Id}'.");
+      }
       foreach (var zone in markers.Zones ?? []) {
         Area(zone.Area, scene.Bounds, zone.Id);
         Area(zone.Bounds, scene.Bounds, zone.Id);

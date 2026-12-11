@@ -112,3 +112,19 @@ The character lab uses separate three-frame horizontal PNG strips under `content
 `forms-dockhand-portrait.png`, `forms-swift-portrait.png` and `forms-relay-portrait.png` are 48 × 48 single frames with anchor (48,48). The view uses the same `combat-sprites.json` metadata for sprites and portraits. Update frame sizes and anchor when replacing art, and run the content validator before launch. Collider and hurtbox dimensions are independent of sprite sizes.
 
 `content/tiled/art/forms-concourse-signs.png` and `forms-foundry-signs.png` are transparent 2560 × 896 signage layers at world origin. The two TMJ rooms reuse the original Structure TSJ and terrain PNG. `tools/generate_character_lab.py` generates the placeholders and initial room layouts using Python and Pillow. Run it on a clean working copy when regenerating the fixtures because it rewrites these specific art and TMJ files. Normal Tiled editing and game builds use the checked-in files directly.
+
+## Milestone 5B loadout placeholders
+
+All artwork is original procedural pixel art. The files live in `content/art` and use the metadata in `combat-sprites.json`. Replace PNGs at the same dimensions and anchors or update that metadata and run the content validator.
+
+| File | Sheet | Frame | Anchor | Display |
+| --- | --- | --- | --- | --- |
+| `power-walker.png` | 240×112 | 80×112 | (40, 112) | Three frames, Walker |
+| `power-wheels.png` | 300×72 | 100×72 | (50, 72) | Three frames, Wheeler |
+| `power-flight.png` | 300×104 | 100×104 | (50, 104) | Three frames, Flyer |
+| `power-standard.png` | 28×24 | 28×24 | (14, 24) | Arc Driver icon |
+| `power-rapid.png` | 28×24 | 28×24 | (14, 24) | Repeater icon |
+| `power-ion.png` | 28×24 | 28×24 | (14, 24) | Lance icon |
+| `power-ion-bolt.png` | 36×16 | 36×16 | (18, 16) | Piercing ion projectile |
+
+The rooms reuse the existing original Tiled atlas and legacy robot portrait. Typed pickup markers have procedural rectangle indicators and catalog labels. Sprite anchors affect presentation. Collider sizes live in the character definitions.

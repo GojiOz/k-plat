@@ -1,0 +1,24 @@
+{
+  "map": "maps/power-foundry.tmj",
+  "rules": {
+    "traversal": {
+      "enabled": true
+    },
+    "environment": {
+      "enabled": true
+    },
+    "physical": {
+      "enabled": true
+    },
+    "travel": {
+      "enabled": true,
+      "lifecycle": "resetOnReentry"
+    },
+    "camera": {
+      "zoom": 0.94
+    },
+    "combat": {
+      "lives": 4
+    }
+  }
+}

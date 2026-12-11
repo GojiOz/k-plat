@@ -6,7 +6,7 @@ internal static class EnvironmentValidation {
       area.X >= bounds.X && area.Right <= bounds.Right && area.Y >= bounds.Y && area.Bottom <= bounds.Bottom,
       $"{id}: invalid or out-of-bounds area.");
 
-  private static bool HasReward(EnvironmentSpec spec) => spec.RewardHp > 0 || spec.RewardAmmo > 0 || spec.RewardScore > 0;
+  private static bool HasReward(EnvironmentSpec spec) => spec.RewardHp > 0 || spec.RewardAmmo > 0 || spec.RewardScore > 0 || spec.RewardPickup is not null;
 
   public static void Placement(EnvironmentPlacement p, EnvironmentSpec spec, Box bounds) {
     Area(p.Area, bounds, p.Id);

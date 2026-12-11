@@ -33,7 +33,11 @@ internal sealed partial class SandboxContent {
       return actor is null ? null : Catalog?.Actors.GetValueOrDefault(actor)?.Ammo;
     }
     return new(id, spec.BaseForm, spec.StartingForm ?? spec.BaseForm, definitions,
-      spec.UnlockedForms ?? [], resources, spec.RetainOnDeath, Ammo(spec.StartingForm ?? spec.BaseForm) ?? Ammo(spec.BaseForm));
+      spec.UnlockedForms ?? [], resources, spec.RetainOnDeath, Ammo(spec.StartingForm ?? spec.BaseForm) ?? Ammo(spec.BaseForm)) {
+      Loadout = Loadout is null ? null : new(Loadout, spec.Loadout,
+        spec.Forms.ToDictionary(form => form, form => catalog.Forms[form].Loadout),
+        spec.StartingWeapons ?? [], spec.StartingEquipment ?? [])
+    };
   }
 
   private static HashSet<string> AbilityIds(CharacterCatalog catalog, CharacterSpec spec) =>
@@ -85,6 +89,8 @@ internal sealed partial class SandboxContent {
         foreach (var formId in spec.Forms) {
           var form = catalog.Forms[formId];
           CombatValidation.Require((form.From ?? []).All(spec.Forms.Contains) &&
+            (form.Downgrade is null || form.Damage != "normal" && form.Downgrade != formId &&
+              spec.Forms.Contains(form.Downgrade) && catalog.Forms[form.Downgrade].Downgrade != formId) &&
             (formId != spec.BaseForm || form.Duration == 0 && form.Damage == "normal" && !form.RevertOnDepletion),
             $"{id}/{formId}: invalid transition source or base form policy.");
         }
