@@ -303,7 +303,8 @@ public sealed class SceneInstance {
 
   internal bool CanChangeForm(Motor motor, Vector2 size, bool forced, out string reason, string? form = null) {
     reason = "Dismount before changing form.";
-    if (Vehicles?.Occupied is { } vehicle) {
+    bool controlled = Combat is null || Combat.Player.Motor == motor;
+    if (controlled && Vehicles?.Occupied is { } vehicle) {
       if (forced || vehicle.Policy.AllowFormChange != true || !vehicle.Policy.Allows(motor.Character, form) ||
           Combat?.CanChangeForm == false) return false;
       var body = vehicle.Motor.Collider;
@@ -312,19 +313,19 @@ public sealed class SceneInstance {
         SafeArrival(vehicle.Seat, size, exceptMotor: vehicle.Motor);
     }
     reason = "Put down the held object or finish the physical interaction.";
-    if (Physical?.Carrier == motor || Physical?.Grip is not null ||
+    if (Physical?.Carrier == motor || controlled && Physical?.Grip is not null ||
         Physical?.Targets.Any(t => t.SeparatingFrom == motor || t.Id == motor.Support?.Id) == true) return false;
     reason = "Finish the current movement or hitstun.";
-    if (!forced && (Combat?.CanChangeForm == false || motor.GravitySign < 0 ||
+    if (!forced && (controlled && Combat?.CanChangeForm == false || motor.GravitySign < 0 ||
         motor.Locomotion?.Mode is not (null or "normal" or "crouch" or "wallSlide" or "swim"))) return false;
     reason = "Destination collider is obstructed.";
-    return SafeArrival(motor.Feet, size);
+    return SafeArrival(motor.Feet, size, exceptMotor: motor);
   }
 
   internal Motor ChangeForm(Motor motor, FormTarget target, FormPolicy policy) {
-    Physical?.DetachForTravel(motor);
+    if (Combat is null || Combat.Player.Motor == motor) Physical?.DetachForTravel(motor);
     Motor replacement = Combat is { } combat
-      ? combat.ChangeForm(target.Combat!, policy.Iframes)
+      ? combat.ChangeForm(target.Combat!, policy.Iframes, motor)
       : Spawn(target.Size, motor.Feet, target.Traversal);
     replacement.Character = motor.Character;
     motor.Character = null;
@@ -334,7 +335,7 @@ public sealed class SceneInstance {
     if (policy.KeepVelocity && replacement.GravitySign == motor.GravitySign && SafeArrivalMotion(replacement, motor.Velocity))
       replacement.Velocity = motor.Velocity;
     if (Combat is { } seated) Vehicles?.Sync(seated.Player);
-    TravelOccupancy(replacement);
+    TravelOccupancy(Combat?.Player.Motor ?? replacement);
     return replacement;
   }
 
@@ -372,6 +373,8 @@ public sealed class SceneInstance {
     Box body = new(feet.X - size.X / 2, feet.Y - size.Y, size.X, size.Y);
     return CombatValidation.Safe(Definition, feet, size) && Vehicles?.Blocks(body, exceptMotor) != true &&
       (Physical?.Targets.All(t => t == except || !t.Present || t.Held || !body.Overlaps(t.Motor.Collider)) ?? true) &&
+      (Combat?.Party?.Allies(Definition.Id).All(m => m.Body!.Motor == exceptMotor ||
+        !body.Overlaps(m.Body.Motor.Collider)) ?? true) &&
       (Combat?.Spawns.All(s => s.Actor is not { Alive: true } actor ||
         actor == except?.Actor || Physical?.Excluded(actor.Motor) == true || !body.Overlaps(actor.Motor.Collider)) ?? true) &&
       (Environment?.Objects.All(o =>
@@ -384,6 +387,11 @@ public sealed class SceneInstance {
     if (Environment is not { } environment) return;
     List<EnvironmentBody> bodies = Combat?.Spawns.Where(s => s.Actor is { Alive: true })
       .Select(s => new EnvironmentBody(s.Actor!.Motor, s.Actor.Spec.Team)).ToList() ?? [];
+    if (Combat?.Party is { } party)
+      bodies.AddRange(party.Allies(Definition.Id).Select(m => {
+        var policy = party.Policy(this, m);
+        return new EnvironmentBody(m.Body!.Motor, m.Body.Spec.Team, Plate: policy.Plate != false, PlateMass: policy.PlateMass);
+      }));
     if (player is not null && Vehicles?.Occupied is null) bodies.Add(new(player, "player"));
     if (Vehicles is { } vehicles)
       bodies.AddRange(vehicles.Vehicles.Where(v => v.Actor.Alive)

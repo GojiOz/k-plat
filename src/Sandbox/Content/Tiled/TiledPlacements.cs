@@ -42,6 +42,7 @@ internal sealed partial class TiledImporter {
     List<PickupSpec> pickups = [];
     List<EnvironmentPlacement> environment = [];
     List<VehiclePlacement> vehicles = [];
+    List<PartySpawn> companions = [];
     List<PhysicalPlacement> props = [];
     List<TraversalRegion> regions = [];
     List<GrapplePoint> grapples = [];
@@ -68,7 +69,7 @@ internal sealed partial class TiledImporter {
           exits.Add(new(obj.Id, Area(obj), destination, destinationEntry,
             obj.Text("activation") ?? "overlap", obj.Int("priority"), obj.Int("facing"), obj.Text("signal"),
             obj.Text("key"), obj.Bool("consumeKey", false), obj.Bool("goal", false),
-            obj.Text("held") ?? "reject", obj.Bool("preserveVelocity", false), obj.Text("mounted") ?? "reject"));
+            obj.Text("held") ?? "reject", obj.Bool("preserveVelocity", false), obj.Text("mounted") ?? "reject", obj.Text("party")));
           break;
         case "Pickup" when obj.Has("pickup"):
         case "PowerUp":
@@ -114,6 +115,11 @@ internal sealed partial class TiledImporter {
           var actorPatch = Patch<TiledActorPatch>(obj);
           actors.Add(new(obj.Id, obj.Required("catalog"), actor.X, actor.Y,
             actorPatch?.Rules, actorPatch?.Movement, actorPatch?.Physical, actorPatch?.Traversal));
+          break;
+        case "Companion":
+          string member = obj.Required("member");
+          CombatValidation.Id(member);
+          companions.Add(new(obj.Id, member, CheckedPosition(obj.Node, obj.Feet()), Patch<CompanionPolicy>(obj), obj.Text("entry")));
           break;
         case "Vehicle":
           Vector2 feet = CheckedPosition(obj.Node, obj.Feet());
@@ -181,7 +187,7 @@ internal sealed partial class TiledImporter {
     }
     map.Require(defaultEntry is not null, "one Entry needs boolean default=true");
     SceneMarkers markers = new(defaultEntry!, new System.Collections.ObjectModel.ReadOnlyDictionary<string, Vector2>(entries),
-      exits.AsReadOnly(), new System.Collections.ObjectModel.ReadOnlyDictionary<string, Box>(cameraZones), facings, zones.AsReadOnly(), unlocks.AsReadOnly(), loadout.AsReadOnly());
+      exits.AsReadOnly(), new System.Collections.ObjectModel.ReadOnlyDictionary<string, Box>(cameraZones), facings, zones.AsReadOnly(), unlocks.AsReadOnly(), loadout.AsReadOnly(), companions.AsReadOnly());
     SceneDefinition scene = new(id, bounds, geometry, entries[defaultEntry!], markers: markers);
     CombatCourse? combat = actors.Count + checkpoints.Count + pickups.Count > 0 || goal is not null
       ? new(actors.ToArray(), checkpoints.ToArray(), pickups.ToArray(), goal) : null;

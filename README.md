@@ -15,11 +15,15 @@ dotnet run --project src/Sandbox/Sandbox.csproj --no-build
 dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --characters
 dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --loadout
 dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --vehicles
+dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --party
+dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --party-reserve
 dotnet run --project tests/Simulation/Simulation.csproj --no-build
 dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --validate-content
 dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --characters --validate-content
 dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --loadout --validate-content
 dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --vehicles --validate-content
+dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --party --validate-content
+dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --party-reserve --validate-content
 dotnet publish src/Sandbox/Sandbox.csproj -c Release -r win-x64 --self-contained false
 ```
 
@@ -214,3 +218,28 @@ Suggested smoke route:
 6. Smoke-test the earlier launch paths. Cycle the original courses with F3 and test the physical lab's grab/throw and passive ride, the original Tiled exits with a carried crate, the character lab's unlock and travel route, and the loadout lab's pickups, weapon selection, and triple-changer forms.
 
 Vehicle rooms currently use the combat tick even for movement-only vehicles. Behavior and armor are arcade abstractions. The rider is drawn within the composite vehicle silhouette. Vehicle and pilot contact geometry follows the ordinary actor overlap rules. Airborne dismount uses a lateral clearance sweep. Vehicle state is in memory for the run. No party control, multiple seats, suspension simulation or disk saves.
+
+
+## Expedition and Reserve Labs
+
+`--party` starts Switchback with Rivet, a heavy melee specialist, and Beacon, a fixed escort. Switchback and Rivet can exchange control at their current locations. Beacon follows orders and can hold a plate. `--party-reserve` starts Switchback with Rivet in reserve. A reserve switch takes place at the current feet position and requires room for the incoming collider.
+
+| Action | Keyboard | Controller |
+| --- | --- | --- |
+| Next member | M | Back + right shoulder |
+| Previous member | N | Back + left shoulder |
+| Cycle orders | H | Back + top face |
+| Exit or retry checkpoint recovery | E | Right face (Context) |
+| Board or dismount | C | Back + right face |
+| Diagnostics / fresh run | F1 / F2 | Keyboard |
+
+Orders cycle through Follow, Hold, Engage and Passive. Follow closes the gap and attacks within the authored range when aggressive. Engage can pursue a nearby target inside the leader leash before attacking. Passive follows with attacks suppressed. Hold stays put until an explicit order or a follow exit moves the party. Beacon's build disables aggression. Controls are remappable in `content/party-input.json`.
+
+- In the Reserve Lab, take damage or spend ammo as Switchback, switch to Rivet and back, then try Rivet's larger collider under the low canopy. Jump across the top or use Switchback to walk underneath. Rivet can jump the low step in the Range and take the floor route. Switchback's Flyer can lift to the upper deck.
+- In the Expedition Lab, switch to Rivet and watch the camera move to his existing body. Hold companions on the Range plate and cross the gate, or jump over the gate. Try Passive by the targets. Follow and Engage let Rivet use his melee move against enemies in range. Walk the group past the low step and one-way decks and check the F1 navigation status if a companion waits.
+- Try all three doors in the Hub. The solo-only door rejects live allies. The park door leaves them in the Hub, where they regroup on return if their position clears the entry. The follow door moves the whole group to safe formation spots. The Corridor is movement-only and keeps accompanying combat members dormant until a follow exit reaches a combat room.
+- Bring the party to the Range damage strip, then activate the checkpoint at the near end. Use Interact at an already active checkpoint to retry recovery. Losing the controller spends one shared life. If an eligible member can take over, play continues with their HP and gear. An escort defeat does not spend a life.
+- Board the Hub cart or lift the crate and try a member switch. Put the crate down or dismount to resume switching. Party exits with live followers require the pilot to leave vehicles and attachments behind before attempting travel.
+- Repeat the legacy, character, power-up and vehicle walkthroughs when checking keyboard/controller mappings, HUD overlap, and old content. Open `content/tiled/k-plat.tiled-project` in Tiled to edit the Companion points or Exit policies and re-run content validation.
+
+Companions use bounded ground probes and simple jumps. They can wait at a barrier, a wide gap, or a platform outside their jump envelope. There is no autonomous teleport or companion use of vehicles, ropes, gravity flips, player pickups, or arbitrary world interactions. Party state is run-local. Recruitment quests, shops and disk saves are outside this milestone.

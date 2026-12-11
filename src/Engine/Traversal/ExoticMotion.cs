@@ -232,6 +232,10 @@ public sealed class ExoticMotion(TraversalSettings settings) {
     if (!grounded && settings.GrappleUses > 0) GrappleUsed = settings.GrappleUses;
   }
 
+  internal void InheritPartyLimits(ExoticMotion old, bool grounded) {
+    if (grounded) GrappleUsed = Math.Min(settings.GrappleUses, old.GrappleUsed);
+  }
+
   private void ReleaseGrapple(string reason) {
     Anchor = null;
     AttachedTicks = 0;

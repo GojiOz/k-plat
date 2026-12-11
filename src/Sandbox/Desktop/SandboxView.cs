@@ -21,6 +21,8 @@ internal sealed class SandboxView : IDisposable {
   private readonly string[] help;
   private readonly string formHelp;
   private readonly string weaponHelp;
+  private readonly string memberHelp;
+  private readonly string orderHelp;
   private readonly MapView mapView = new();
   private readonly EnvironmentView environmentView;
   private readonly CombatView? combatView;
@@ -50,6 +52,8 @@ internal sealed class SandboxView : IDisposable {
     target = LoadRenderTexture(TrackingCamera.Width, TrackingCamera.Height);
     SetTextureFilter(target.Texture, TextureFilter.Point);
     environmentView = new(art, environmentArt, input);
+    memberHelp = input.Help(Actions.PreviousMember, Actions.NextMember);
+    orderHelp = input.Help(Actions.PartyOrder);
     if (combatSprites is not null) combatView = new(art, combatSprites, input);
   }
 
@@ -155,6 +159,7 @@ internal sealed class SandboxView : IDisposable {
           $"support {machine.Motor.Support?.Id ?? "-"}", 35, 918, 18, Mint);
     }
     DrawCharacter(session);
+    DrawParty(session);
     if (session.Paused) {
       DrawRectangle(774, 466, 372, 112, Sky);
       DrawText("PAUSED", 873, 491, 42, Amber);
@@ -254,6 +259,39 @@ internal sealed class SandboxView : IDisposable {
       DrawRectangle(1227, y + 7, 144 * meter.Value / meter.Max, 5, Mint);
       y += 11;
     }
+  }
+
+  private void DrawParty(SandboxSession session) {
+    if (session.Party is not { } party || !session.PartyHud && !session.Debug) return;
+    const int x = 1024, top = 884, columnWidth = 430, rowHeight = 38;
+    int rows = (party.Members.Count + 1) / 2;
+    DrawRectangle(x - 8, top - 8, 876, 48 + rows * rowHeight, new Color(15, 23, 37, 242));
+    for (int index = 0; index < party.Members.Count; index++) {
+      var member = party.Members[index];
+      var identity = session.PartyIdentity(member);
+      int left = x + index / rows * columnWidth;
+      int y = top + index % rows * rowHeight;
+      if (identity.Portrait is { } portrait) combatView?.DrawPortrait(portrait, new(left, y));
+      string status = member == party.Active ? (member.Downed ? "downed" : "leader") : $"{member.Status} / {member.Order}";
+      DrawText($"{identity.Name}  {member.Character.Form}  HP {member.Hp?.ToString("0.#") ?? "-"}  {status}",
+        left + 32, y, 18, Ink);
+      if (session.Debug) {
+        string detail = $"{member.Id} #{member.Lifetime}  t{member.Ticks}  cd{member.Cooldown}  {member.Navigation}";
+        DrawText(detail, left + 32, y + 18, 15, Mint);
+      }
+    }
+    string help = session.PartySwitch ? memberHelp : "";
+    if (session.Scene.Combat?.Allies.Any() == true) help += $"    {orderHelp}";
+    DrawText(party.Denied ?? help, x, top + rows * rowHeight, 16, Ink);
+    var active = party.Active.Character;
+    string? equipment = active.Loadout?.Equipped(active.Form);
+    string? reserve = active.Loadout?.ReserveStatus(active.Form) ?? party.Active.Ammo?.ToString();
+    var summary = (equipment is null ? Enumerable.Empty<string>() : new[] { $"{equipment} {reserve}" })
+      .Concat(active.Resources.PoolStatus.Select(pool => pool.Split(" (", 2)[0]));
+    DrawText(session.Debug
+        ? $"{session.Scene.Combat?.Controller.Spawn.Id ?? party.Active.Id}  /  {party.DefeatPolicy}  /  {session.PartyRuleSource}   {string.Join("   ", summary)}"
+        : string.Join("   ", summary),
+      x, top + rows * rowHeight + 19, 15, Mint);
   }
 
   private static void DrawDiagnostics(SandboxSession session) {

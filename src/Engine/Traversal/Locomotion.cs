@@ -73,6 +73,16 @@ public sealed class Locomotion(TraversalSettings settings) {
     Exotic.InheritFormLimits(old?.Exotic, grounded);
   }
 
+  internal void InheritPartyLimits(Locomotion? old, bool grounded) {
+    InheritFormLimits(old, grounded);
+    if (old is null) return;
+    Jumps = Math.Min(Jumps, old.Jumps);
+    Dashes = Math.Min(Dashes, old.Dashes);
+    HoverRemaining = Math.Min(HoverRemaining, old.HoverRemaining);
+    FlightRemaining = Math.Min(FlightRemaining, old.FlightRemaining);
+    Exotic.InheritPartyLimits(old.Exotic, grounded);
+  }
+
   internal void RefillAfterBounce() {
     if (Settings.RefillOnBounce) Refill();
   }

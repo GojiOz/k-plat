@@ -1,0 +1,33 @@
+{
+  "id": "k-plat:sandbox",
+  "rules": "party-rules.json",
+  "input": "party-input.json",
+  "art": "art",
+  "entry": "reserve-hub",
+  "scenes": {
+    "reserve-hub": "tiled/reserve-hub.json",
+    "reserve-range": "tiled/reserve-range.json",
+    "reserve-corridor": "tiled/reserve-corridor.json"
+  },
+  "profiles": [
+    "precise.json",
+    "momentum.json",
+    "combat/hybrid.json",
+    "traversal/agile.json",
+    "traversal/river.json",
+    "traversal/aerial.json",
+    "traversal/all.json",
+    "exotic/grappler.json",
+    "exotic/puller.json",
+    "exotic/gravity.json",
+    "exotic/crawler.json",
+    "exotic/lab.json"
+  ],
+  "combat": "combat/power-catalog.json",
+  "environment": "environment/power-catalog.json",
+  "physical": "physical/catalog.json",
+  "characters": "party-characters.json",
+  "loadout": "loadout-catalog.json",
+  "vehicles": "vehicle-catalog.json",
+  "party": "party-reserve-catalog.json"
+}

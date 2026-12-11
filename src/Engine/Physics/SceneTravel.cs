@@ -3,6 +3,7 @@ using System.Numerics;
 namespace KPlat.Engine;
 
 public sealed class SceneTravel(TravelRules? game = null) {
+  public PartyRun? Party { get; set; }
   public string? Candidate { get; private set; }
   public string? Blocked { get; private set; }
   public ControlledState? State { get; private set; }
@@ -19,6 +20,14 @@ public sealed class SceneTravel(TravelRules? game = null) {
 
   public void ClampDormantHp(float? maxHp) {
     if (State is { } state && maxHp is float max) State = state with { Hp = Math.Min(state.Hp, max) };
+  }
+
+  internal void UseMemberState(ControlledState? member, float? maxHp, int? initialAmmo) {
+    if (State is not { } shared) return;
+    State = shared with {
+      Hp = member?.Hp ?? maxHp ?? float.MaxValue, Ammo = member?.Ammo ?? initialAmmo,
+      Iframes = member?.Iframes ?? 0, LoadoutCooldown = member?.LoadoutCooldown ?? 0
+    };
   }
 
   public void MovementDeath() {
@@ -190,6 +199,11 @@ public sealed class SceneTravel(TravelRules? game = null) {
       }
     }
 
+    string? partyError = null;
+    var partyArrival = Party?.PrepareTravel(source, actor, exit, room, feet, target.Size,
+      Lifecycle(room.Definition) == "retain", out partyError);
+    if (partyError is not null) return Reject(partyError);
+
     if (mounted is not null) {
       if (transfer is null) source.Vehicles!.Release(source.Combat!.Player, dismount);
       else {
@@ -234,9 +248,13 @@ public sealed class SceneTravel(TravelRules? game = null) {
     arriving.CharacterPhysical = target.Physical;
     arriving.Character?.CancelInput();
     if (previous > 0) arriving.Character?.Loadout?.Enter(room.Definition.Id);
-    if (arriving.Character is not null) arriving.Locomotion?.InheritFormLimits(actor.Locomotion, arriving.Grounded);
+    if (arriving.Character is not null) {
+      if (Party is null) arriving.Locomotion?.InheritFormLimits(actor.Locomotion, arriving.Grounded);
+      else arriving.Locomotion?.InheritPartyLimits(actor.Locomotion, arriving.Grounded);
+    }
     if (transfer is not null)
       room.Vehicles!.Accept(transfer, room.Combat!.Player, feet, arriving.Facing, exit.PreserveVelocity);
+    partyArrival?.Invoke(arriving);
     room.TravelOccupancy(arriving);
     room.TravelInteract = false;
     State = resources;

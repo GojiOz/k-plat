@@ -1,0 +1,24 @@
+{
+  "leader": "switchback",
+  "maxSize": 3,
+  "defeat": "checkpoint",
+  "members": [
+    {
+      "id": "switchback",
+      "character": "relay",
+      "companion": false,
+      "policy": {
+        "ranged": true,
+        "attackRange": 320
+      }
+    },
+    {
+      "id": "rivet",
+      "character": "rivet",
+      "companion": false,
+      "policy": {
+        "speed": 280
+      }
+    }
+  ]
+}

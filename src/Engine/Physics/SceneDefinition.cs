@@ -40,7 +40,8 @@ public sealed class SceneDefinition {
         new System.Collections.ObjectModel.ReadOnlyDictionary<string, int>(new Dictionary<string, int>(markers.EntryFacing, StringComparer.Ordinal)),
       markers.Zones is null ? null : Array.AsReadOnly(markers.Zones.ToArray()),
       markers.Unlocks is null ? null : Array.AsReadOnly(markers.Unlocks.ToArray()),
-      markers.LoadoutPickups is null ? null : Array.AsReadOnly(markers.LoadoutPickups.ToArray()));
+      markers.LoadoutPickups is null ? null : Array.AsReadOnly(markers.LoadoutPickups.ToArray()),
+      markers.PartySpawns is null ? null : Array.AsReadOnly(markers.PartySpawns.ToArray()));
     var unlockIds = new HashSet<string>(StringComparer.Ordinal);
     foreach (var unlock in Markers?.Unlocks ?? []) {
       CombatValidation.Id(unlock.Id);
@@ -55,6 +56,15 @@ public sealed class SceneDefinition {
       CombatValidation.Require(unlockIds.Add(pickup.Id) && pickup.Activation is "overlap" or "interact",
         $"{id}/{pickup.Id}: invalid activation or duplicate marker.");
       EnvironmentValidation.Area(pickup.Area, Bounds, pickup.Id);
+    }
+    foreach (var companion in Markers?.PartySpawns ?? []) {
+      CombatValidation.Id(companion.Id);
+      CombatValidation.Id(companion.Member);
+      CombatValidation.Require(unlockIds.Add(companion.Id) && float.IsFinite(companion.Feet.X) &&
+        float.IsFinite(companion.Feet.Y) && companion.Feet.X >= Bounds.X && companion.Feet.X <= Bounds.Right &&
+        companion.Feet.Y >= Bounds.Y && companion.Feet.Y <= Bounds.Bottom,
+        $"{id}/{companion.Id}: duplicate marker or invalid companion feet.");
+      companion.Policy?.Validate(companion.Id);
     }
     Travel = travel;
     environment?.ValidateGeometry(Geometry);

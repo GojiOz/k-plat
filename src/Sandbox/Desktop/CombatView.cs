@@ -130,6 +130,12 @@ internal sealed class CombatView : IDisposable {
     DrawText(bindings + "    F3 scene    F4 profile    F2 fresh run", 35, 1027, 17, Mint);
   }
 
+  internal void DrawPortrait(string id, Vector2 position) {
+    var (sprite, texture) = art[id];
+    DrawTexturePro(texture, new(0, 0, sprite.Width, sprite.Height), new(position.X, position.Y, 28, 28),
+      Vector2.Zero, 0, Color.White);
+  }
+
   internal void DrawSprite(string id, Vector2 anchor, Color tint, int frame = 0, int facing = 1) {
     var (s, texture) = art[id];
     float x = facing > 0 ? s.FootX : s.Width - s.FootX;
@@ -179,6 +185,11 @@ internal sealed class CombatView : IDisposable {
     foreach (var spawn in combat.Spawns) {
       if (spawn.Actor is { } actor) DrawActor(actor, false, session.Debug, traversal);
       if (session.Debug) DrawCircleV(spawn.Definition.Feet, 5, Amber);
+    }
+    foreach (var member in combat.Allies) {
+      DrawActor(member.Body!, false, session.Debug, traversal);
+      var feet = member.Body!.Motor.Feet;
+      DrawText(session.PartyIdentity(member).Name, (int)feet.X - 36, (int)(feet.Y - member.Body.Motor.Size.Y - 24), 18, Mint);
     }
     var vehicles = session.Scene.Vehicles;
     if (vehicles is not null)

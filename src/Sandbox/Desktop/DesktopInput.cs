@@ -53,6 +53,9 @@ internal sealed class DesktopInput {
     if (chords.TryGetValue(action, out var chord))
       names = names.Append(string.Join("+", chord.Select(button => button switch {
         GamepadButton.MiddleLeft => "Back",
+        GamepadButton.LeftTrigger1 => "Left bumper",
+        GamepadButton.RightTrigger1 => "Right bumper",
+        GamepadButton.RightFaceUp => "Top face",
         GamepadButton.RightFaceRight => "Right face",
         GamepadButton.LeftFaceUp => "D-pad up",
         GamepadButton.LeftFaceDown => "D-pad down",

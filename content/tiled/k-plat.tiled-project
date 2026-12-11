@@ -102,6 +102,11 @@
           "name": "mounted",
           "type": "string",
           "value": "reject"
+        },
+        {
+          "name": "party",
+          "type": "string",
+          "value": ""
         }
       ]
     },
@@ -566,6 +571,38 @@
           "name": "transferable",
           "type": "bool",
           "value": false
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "name": "Companion",
+      "type": "class",
+      "color": "#ff52bba6",
+      "drawFill": true,
+      "useAs": [
+        "object"
+      ],
+      "members": [
+        {
+          "name": "id",
+          "type": "string",
+          "value": ""
+        },
+        {
+          "name": "member",
+          "type": "string",
+          "value": ""
+        },
+        {
+          "name": "entry",
+          "type": "string",
+          "value": ""
+        },
+        {
+          "name": "patch",
+          "type": "file",
+          "value": ""
         }
       ]
     }

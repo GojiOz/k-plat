@@ -264,5 +264,33 @@
     "footX": 52,
     "footY": 130,
     "frames": 3
+  },
+  "party-rivet": {
+    "width": 92,
+    "height": 138,
+    "footX": 46,
+    "footY": 134,
+    "frames": 3
+  },
+  "party-rivet-portrait": {
+    "width": 36,
+    "height": 36,
+    "footX": 18,
+    "footY": 18,
+    "frames": 1
+  },
+  "party-beacon": {
+    "width": 54,
+    "height": 92,
+    "footX": 27,
+    "footY": 88,
+    "frames": 3
+  },
+  "party-beacon-portrait": {
+    "width": 36,
+    "height": 36,
+    "footX": 18,
+    "footY": 18,
+    "frames": 1
   }
 }

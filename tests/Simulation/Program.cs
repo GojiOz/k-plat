@@ -23,7 +23,8 @@ using System.Numerics;
   .. TravelChecks.All,
   .. CharacterChecks.All,
   .. LoadoutChecks.All,
-  .. VehicleChecks.All
+  .. VehicleChecks.All,
+  .. PartyChecks.All
 ];
 int failed = 0;
 foreach (var test in checks) {
