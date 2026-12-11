@@ -41,7 +41,8 @@ public sealed class SceneDefinition {
       markers.Zones is null ? null : Array.AsReadOnly(markers.Zones.ToArray()),
       markers.Unlocks is null ? null : Array.AsReadOnly(markers.Unlocks.ToArray()),
       markers.LoadoutPickups is null ? null : Array.AsReadOnly(markers.LoadoutPickups.ToArray()),
-      markers.PartySpawns is null ? null : Array.AsReadOnly(markers.PartySpawns.ToArray()));
+      markers.PartySpawns is null ? null : Array.AsReadOnly(markers.PartySpawns.ToArray()),
+      markers.Progression is null ? null : Array.AsReadOnly(markers.Progression.ToArray()));
     var unlockIds = new HashSet<string>(StringComparer.Ordinal);
     foreach (var unlock in Markers?.Unlocks ?? []) {
       CombatValidation.Id(unlock.Id);

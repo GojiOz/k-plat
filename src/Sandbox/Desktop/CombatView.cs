@@ -127,7 +127,7 @@ internal sealed class CombatView : IDisposable {
     DrawRectangle(18, 952, 1884, 109, Panel);
     DrawText($"{session.Scene.Definition.Id} / {session.Profile.Name}", 35, 965, 21, Mint);
     DrawText(string.Join("     ", stats), 35, 995, 22, Ink);
-    DrawText(bindings + "    F3 scene    F4 profile    F2 fresh run", 35, 1027, 17, Mint);
+    DrawText(bindings + (session.WorldControls ? "    F5 retry    F2 fresh run" : "    F3 scene    F4 profile    F2 fresh run"), 35, 1027, 17, Mint);
   }
 
   internal void DrawPortrait(string id, Vector2 position) {

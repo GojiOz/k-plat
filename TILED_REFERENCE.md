@@ -153,3 +153,20 @@ The editable files are `maps/party-{hub,range,corridor}.tmj` and `maps/reserve-{
 Use a `Companion` point or a positive rectangle (bottom-center feet) in a gameplay layer. Set string `id` to the stable placement ID and string `member` to a party catalog member ID. The member must have a combat-capable form in this scene and allow companion participation. A scene may define at most one point per member. The optional Tiled file property `patch` references a JSON `CompanionPolicy` relative to the map. For example, `{"plate":true,"plateMass":2,"aggressive":false}` creates a passive ally with a minimum plate contribution of two units. Starting feet must clear terrain, environment bodies, vehicles, props, enemies and other companion points.
 
 An optional string `entry` names an entry marker in this map for this companion's authored formation slot. Omit it for a starting marker and let follow travel probe nearby supported positions. Set `party` on an Exit to `follow`, `park` or `reject`. An unset property inherits the destination and game policy. Run `dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --party --validate-content` after editing and check the route with F1.
+
+## World progression markers (6A)
+
+Add the optional world catalog to the game manifest before placing these markers. Use an axis-aligned, positive rectangle inside a room's Gameplay object layer. Give each marker a stable string `id`. The importer falls back to `object:<number>` when the property is omitted. Set its Tiled class and custom properties as follows.
+
+| Class | Required string `target` | Activation |
+| --- | --- | --- |
+| `StageOutcome` | Outcome ID in each stage that owns the room | Records the named outcome and optionally routes out of the stage. |
+| `Progression` | Named grant in the catalog's `discoveries` | Claims a flag, discovery or other grant once for that scene/placement in the run. |
+| `StagePortal` | Node ID | Starts the eligible stage through its named arrival and stage travel policies. |
+| `WorldMenu` | Selector region ID | Opens its list, grid or map while retaining the source room. |
+
+Each class accepts `activation` (string, `overlap` by default or `interact`), `priority` (int, default 0), `condition` (string condition ID), `hint` (string), `goal` (bool, default false) and `boss` (string, local boss placement ID). Supply only applicable optional properties. Goal and boss checks require corresponding authored placements. Existing `Exit` accepts `condition` and `hint` in addition to its signal, key, facing, goal and transfer properties. Existing `Entry`, ordinary room `Exit`, `Goal`, `Unlock` and `Pickup` classes retain their behavior. The world marker consumes its chosen action and rearms when the controller leaves its rectangle. Use separate areas for a switch and a marker when both need the same Interact edge.
+
+To add a route, create or reuse an editable room, register its scene sidecar in the manifest and include the scene ID in the stage's `rooms`. A stage can include multiple rooms connected with ordinary exits. Define the node and its region, then link it from a map node or point a `StagePortal` at it. For a secret path, start the destination hidden and locked and give a `StageOutcome` at the alternate exit a grant to unlock the destination. Configure retry in the stage record. Use fresh attempts only for stages with exclusive room ownership. To author a connected capability gate, define the condition in the world catalog and reference it on the ordinary exit. Use a second door or traversal route for backtracking if appropriate.
+
+The demo files are in `content/tiled/maps/world-*.tmj`. Open `content/tiled/k-plat.tiled-project` to use the class definitions. The region layouts live in `content/world.json`. Tiled's world-file format is unnecessary. Run the world manifest with `--validate-content` after an edit to check types, destinations, references and PNG headers.

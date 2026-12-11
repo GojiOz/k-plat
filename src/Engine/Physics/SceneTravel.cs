@@ -4,6 +4,10 @@ namespace KPlat.Engine;
 
 public sealed class SceneTravel(TravelRules? game = null) {
   public PartyRun? Party { get; set; }
+  public Func<SceneInstance, Motor, SceneExit, string?>? ExitGate { get; set; }
+  public Action<SceneInstance, Motor, WorldMarker>? Progression { get; set; }
+  public Func<SceneInstance, WorldMarker, bool>? ProgressionEnabled { get; set; }
+  public Action? ActiveTick { get; set; }
   public string? Candidate { get; private set; }
   public string? Blocked { get; private set; }
   public ControlledState? State { get; private set; }
@@ -70,6 +74,8 @@ public sealed class SceneTravel(TravelRules? game = null) {
     Actions released, Func<bool, bool, Box> view, Func<string, bool, TravelTarget?> destination,
     bool suspended = false, TuningPatch? session = null, Func<string, FormTarget?>? formTarget = null) {
     if (suspended) return new();
+    scene.WorldInteraction = Progression is null || scene.Definition.Markers?.Progression is null
+      ? null : ProgressionEnabled;
     if (Enabled(scene.Definition) && scene.Combat is not ({ Freeze: > 0 } or { GameOver: true } or { RespawnPending: true }))
       CollectRecovery(scene);
     if (actor.Character is { Loadout: { } loadout } run) tuning = loadout.Tune(run.Form, tuning, session);
@@ -78,13 +84,19 @@ public sealed class SceneTravel(TravelRules? game = null) {
       int tick = combat.TickIndex;
       bool frozen = combat.Freeze > 0 || combat.GameOver || combat.RespawnPending;
       combat.Tick(tuning, held, pressed, () => view(combat.Deaths != before, combat.Deaths == before), released);
-      if (combat.Deaths != before) return new(Active: true, Died: true);
+      if (combat.Deaths != before) {
+        ActiveTick?.Invoke();
+        return new(Active: true, Died: true);
+      }
       if (frozen || combat.TickIndex == tick) return new();
     } else {
       if (!actor.Beyond(scene.Definition.Bounds)) scene.TickMovement(actor, tuning, held, pressed, released);
       bool died = actor.Beyond(scene.Definition.Bounds);
       view(false, !died);
-      if (died) return new(Active: true, Died: true);
+      if (died) {
+        ActiveTick?.Invoke();
+        return new(Active: true, Died: true);
+      }
     }
     var controlled = scene.Combat?.Player.Motor ?? actor;
     if (controlled.Character is { Available: true } character)
@@ -98,6 +110,7 @@ public sealed class SceneTravel(TravelRules? game = null) {
             (pickup.Activation == "overlap" || scene.TravelInteract) &&
             loadoutState.Take(owner, scene.Combat, scene.Definition.Id, pickup, Activate) && pickup.Activation == "interact")
           scene.TravelInteract = false;
+    ActiveTick?.Invoke();
     return new(TryTravel(scene, controlled, destination), Active: true, Replacement: replacement);
 
     bool Activate(string form) {
@@ -116,13 +129,27 @@ public sealed class SceneTravel(TravelRules? game = null) {
         source.Definition.Markers is not { } markers) return null;
     Motor controller = source.Combat?.Controller.Motor ?? actor;
     if (!latched.TryGetValue(source, out var suppress)) latched[source] = suppress = new(StringComparer.Ordinal);
-    suppress.RemoveWhere(id => !markers.Exits.Any(e => e.Id == id && e.Area.Overlaps(controller.Collider)));
+    var worldMarkers = Progression is null ? [] : markers.Progression ?? [];
+    suppress.RemoveWhere(id => !markers.Exits.Any(e => e.Id == id && e.Area.Overlaps(controller.Collider)) &&
+      !worldMarkers.Any(e => e.Id == id && e.Area.Overlaps(controller.Collider)));
     bool interact = source.TravelInteract;
     source.TravelInteract = false;
     SceneExit? exit = markers.Exits.Where(e => e.Area.Overlaps(controller.Collider) &&
         (e.Activation == "interact" ? interact : !suppress.Contains(e.Id)) &&
         (e.Facing == 0 || controller.Facing == e.Facing))
       .OrderByDescending(e => e.Priority).ThenBy(e => e.Id, StringComparer.Ordinal).FirstOrDefault();
+    var marker = worldMarkers.Where(e => e.Area.Overlaps(controller.Collider) &&
+        (e.Activation == "overlap" || interact) && !suppress.Contains(e.Id) &&
+        ProgressionEnabled?.Invoke(source, e) != false)
+      .OrderByDescending(e => e.Priority).ThenBy(e => e.Id, StringComparer.Ordinal).FirstOrDefault();
+    if (marker is not null && (exit is null || marker.Priority > exit.Priority ||
+        marker.Priority == exit.Priority && StringComparer.Ordinal.Compare(marker.Id, exit.Id) < 0)) {
+      suppress.Add(marker.Id);
+      Candidate = marker.Id;
+      Blocked = null;
+      Progression!(source, actor, marker);
+      return null;
+    }
     if (exit is null) {
       if (!markers.Exits.Any(e => e.Id == Candidate && e.Area.Overlaps(controller.Collider)))
         Candidate = Blocked = null;
@@ -132,6 +159,19 @@ public sealed class SceneTravel(TravelRules? game = null) {
     Blocked = null;
     if (exit.Activation == "overlap")
       suppress.UnionWith(markers.Exits.Where(e => e.Activation == "overlap" && e.Area.Overlaps(controller.Collider)).Select(e => e.Id));
+    return TryArrival(source, actor, exit, destination);
+  }
+
+  public TravelArrival? TryArrival(SceneInstance source, Motor actor, SceneExit exit,
+    Func<string, bool, TravelTarget?> destination, StageArrivalPolicy? stage = null) {
+    Candidate = exit.Id;
+    Blocked = null;
+    if (!Enabled(source.Definition) || source.Combat is { RespawnPending: true } ||
+        stage?.Failure != true && source.Combat is ({ Freeze: > 0 } or { GameOver: true }) ||
+        stage?.Failure != true && actor.Beyond(source.Definition.Bounds))
+      return Reject("The controller cannot travel right now.");
+    if (stage is null && ExitGate?.Invoke(source, actor, exit) is { } denied) return Reject(denied);
+    Motor controller = source.Combat?.Controller.Motor ?? actor;
     var mounted = source.Vehicles?.Occupied;
     Vector2 dismount = default;
     if (mounted is not null) {
@@ -142,6 +182,10 @@ public sealed class SceneTravel(TravelRules? game = null) {
         return Reject("This vehicle cannot transfer.");
     }
     var transfer = exit.Mounted == "transfer" ? mounted : null;
+    if (stage is not null && source.Definition.Id == exit.Scene &&
+        (transfer is not null || (stage.Fresh || exit.Held == "transfer") && source.Physical?.Carried is not null ||
+          stage.Fresh && mounted is not null))
+      return Reject("Put down the attachment before restarting this room.");
     if (exit.Signal is string signal && source.Environment?.Signals.Contains(signal) != true)
       return Reject($"Signal '{signal}' is off.");
     if (exit.Key is string key && !(source.Environment?.CountKey(key) > 0))
@@ -151,15 +195,19 @@ public sealed class SceneTravel(TravelRules? game = null) {
     var target = destination(exit.Scene, Visits(exit.Scene) > 0);
     if (target is null) return Reject("Destination is unavailable for the selected profile.");
     SceneInstance room = target.Scene;
-    if (room == source || room.Definition.Id != exit.Scene || !Enabled(room.Definition) || !TryEntry(room.Definition, exit.Entry, out Vector2 feet))
+    if (stage is null && room.Definition.Id == source.Definition.Id || room.Definition.Id != exit.Scene || !Enabled(room.Definition) || !TryEntry(room.Definition, exit.Entry, out Vector2 feet))
       return Reject("Invalid destination scene or named entry.");
     if (target.Spawn is { } combatSpawn && (room.Combat is null ||
         target.Size != new Vector2(combatSpawn.Spec.Width, combatSpawn.Spec.Height)) ||
         target.Spawn is null && room.Combat is not null)
       return Reject("Destination has inconsistent controller data.");
-    if (Lifecycle(room.Definition) == "resetOnReentry" && memory.TryGetValue(room.Definition.Id, out var saved))
-      saved.Apply(room);
-    if (Lifecycle(room.Definition) == "resetOnReentry") Prepare(target);
+    bool rebuild = target.Rebuilt || stage?.Fresh == true || Lifecycle(room.Definition) == "resetOnReentry";
+    if (rebuild) {
+      if (room == source) return Reject("A rebuild requires a separate destination instance.");
+      if (room.Definition.Id == source.Definition.Id) new SceneMemory(source).Apply(room);
+      else if (memory.TryGetValue(room.Definition.Id, out var saved)) saved.Apply(room);
+      Prepare(target);
+    }
     if (transfer is not null && (room.Vehicles is null || room.Combat is null ||
         !room.Definition.VehicleCatalog.Contains(transfer.Definition.Catalog) ||
         transfer.Actor.Spawn.Traversal is not null && room.Definition.Traversal?.Enabled != true ||
@@ -173,8 +221,28 @@ public sealed class SceneTravel(TravelRules? game = null) {
       return Reject("A parked attachment blocks the destination.");
     if (!room.SafeArrival(feet, target.Size)) return Reject("Destination entry is obstructed.");
     var resources = source.Combat?.Capture(State) ?? State;
+    bool reviveParty = false;
+    if (stage is not null) {
+      reviveParty = Party?.Exhausted == true && room.Combat is not null &&
+        stage.Lives is > 0 && stage.Hp is > 0;
+      if (Party?.Exhausted == true && !reviveParty && !(stage.Failure && room.Combat is null))
+        return Reject("The party is exhausted.");
+      if (room.Combat is not null &&
+          (resources?.Hp <= 0 && stage.Hp is not > 0 ||
+            resources is { Lives: <= 0, FiniteLives: true } && stage.Lives is not > 0))
+        return Reject("A defeated pilot requires explicit life and health refills.");
+      if (stage.Lives.HasValue || stage.Hp.HasValue || stage.Ammo.HasValue) {
+        resources ??= new(target.Spawn?.Policy.Hp ?? float.MaxValue,
+          target.Spawn?.Spec.Ammo, room.Combat?.Rules.Lives ?? 0, 0, preCombatDeaths, 0);
+        resources = resources with {
+          Lives = stage.Lives ?? resources.Lives, Hp = stage.Hp ?? resources.Hp,
+          Ammo = stage.Ammo ?? resources.Ammo, LoadoutLives = stage.Lives.HasValue || resources.LoadoutLives,
+          FiniteLives = room.Combat?.Rules.Lives > 0 || resources.FiniteLives
+        };
+      }
+    }
     if (room.Combat is { Rules.Lives: > 0 } && resources is { Lives: <= 0 } &&
-        source.Combat?.Rules.Lives is not > 0)
+        source.Combat?.Rules.Lives is not > 0 && stage?.Lives != 0)
       return Reject("Destination requires an existing finite life pool.");
     if (source.Combat?.Rules.Lives > 0 && room.Combat?.Rules.Lives > 0 && resources?.LoadoutLives != true)
       resources = resources! with { Lives = Math.Min(resources!.Lives, room.Combat.Rules.Lives) };
@@ -200,8 +268,7 @@ public sealed class SceneTravel(TravelRules? game = null) {
     }
 
     string? partyError = null;
-    var partyArrival = Party?.PrepareTravel(source, actor, exit, room, feet, target.Size,
-      Lifecycle(room.Definition) == "retain", out partyError);
+    var partyArrival = Party?.PrepareTravel(source, actor, exit, room, feet, target.Size, !rebuild, out partyError);
     if (partyError is not null) return Reject(partyError);
 
     if (mounted is not null) {
@@ -247,6 +314,7 @@ public sealed class SceneTravel(TravelRules? game = null) {
     actor.Character = null;
     arriving.CharacterPhysical = target.Physical;
     arriving.Character?.CancelInput();
+    if (stage?.Abilities == true) arriving.Character?.Resources.Refill();
     if (previous > 0) arriving.Character?.Loadout?.Enter(room.Definition.Id);
     if (arriving.Character is not null) {
       if (Party is null) arriving.Locomotion?.InheritFormLimits(actor.Locomotion, arriving.Grounded);
@@ -254,6 +322,7 @@ public sealed class SceneTravel(TravelRules? game = null) {
     }
     if (transfer is not null)
       room.Vehicles!.Accept(transfer, room.Combat!.Player, feet, arriving.Facing, exit.PreserveVelocity);
+    if (reviveParty) Party!.ReviveLeader();
     partyArrival?.Invoke(arriving);
     room.TravelOccupancy(arriving);
     room.TravelInteract = false;
@@ -261,6 +330,9 @@ public sealed class SceneTravel(TravelRules? game = null) {
     latched.Remove(source);
     latched[room] = (room.Definition.Markers?.Exits ?? []).Where(e => e.Activation == "overlap" &&
       e.Area.Overlaps((transfer?.Motor ?? arriving).Collider)).Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
+    if (Progression is not null)
+      latched[room].UnionWith((room.Definition.Markers?.Progression ?? []).Where(e => e.Activation == "overlap" &&
+        e.Area.Overlaps((transfer?.Motor ?? arriving).Collider)).Select(e => e.Id));
     return new(room, arriving, entryName);
   }
 

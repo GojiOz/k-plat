@@ -61,7 +61,8 @@ public sealed class CombatScene {
   internal ControlledState Capture(ControlledState? prior) => new(Player.Hp,
     Player.Ammo ?? Player.StoredAmmo ?? prior?.Ammo,
     Rules.Lives == 0 ? prior?.Lives ?? 0 : Lives, Score, Deaths, Player.Iframes, Party is null && Player.Motor.Character?.Loadout is null ? 0 : RemainingRecovery(Player),
-    Player.Motor.Character?.Loadout is not null || prior?.LoadoutLives == true);
+    Player.Motor.Character?.Loadout is not null || prior?.LoadoutLives == true,
+    Rules.Lives > 0 || prior?.FiniteLives == true);
 
   internal static ControlledState CaptureMember(CombatActor actor, ControlledState? prior) =>
     new(actor.Hp, actor.Ammo ?? actor.StoredAmmo ?? prior?.Ammo, 0, 0, 0, actor.Iframes, RemainingRecovery(actor));

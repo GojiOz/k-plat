@@ -1,0 +1,201 @@
+{
+  "keyboard": {
+    "Left": [
+      "A",
+      "Left"
+    ],
+    "Right": [
+      "D",
+      "Right"
+    ],
+    "Up": [
+      "W",
+      "Up"
+    ],
+    "Down": [
+      "S",
+      "Down"
+    ],
+    "Jump": [
+      "K",
+      "Space"
+    ],
+    "Run": [
+      "LeftShift",
+      "RightShift"
+    ],
+    "Primary": [
+      "J"
+    ],
+    "Secondary": [
+      "I"
+    ],
+    "Special": [
+      "U"
+    ],
+    "Dash": [
+      "O"
+    ],
+    "Traversal": [
+      "Q"
+    ],
+    "Grapple": [
+      "R"
+    ],
+    "GravityFlip": [
+      "T"
+    ],
+    "Interact": [
+      "E"
+    ],
+    "Grab": [
+      "L"
+    ],
+    "Pause": [
+      "Tab"
+    ],
+    "Debug": [
+      "F1"
+    ],
+    "Reset": [
+      "F2"
+    ],
+    "Fullscreen": [
+      "F11"
+    ],
+    "Scene": [
+      "F3"
+    ],
+    "Profile": [
+      "F4"
+    ],
+    "Transform": [
+      "V"
+    ],
+    "NextForm": [
+      "B"
+    ],
+    "PreviousWeapon": [
+      "Z"
+    ],
+    "NextWeapon": [
+      "X"
+    ],
+    "Board": [
+      "C"
+    ],
+    "NextMember": [
+      "M"
+    ],
+    "PreviousMember": [
+      "N"
+    ],
+    "PartyOrder": [
+      "H"
+    ],
+    "WorldRetry": [
+      "F5"
+    ]
+  },
+  "buttons": {
+    "Left": [
+      "LeftFaceLeft"
+    ],
+    "Right": [
+      "LeftFaceRight"
+    ],
+    "Up": [
+      "LeftFaceUp"
+    ],
+    "Down": [
+      "LeftFaceDown"
+    ],
+    "Jump": [
+      "RightFaceDown"
+    ],
+    "Primary": [
+      "RightFaceLeft"
+    ],
+    "Secondary": [
+      "RightFaceUp"
+    ],
+    "Context": [
+      "RightFaceRight"
+    ],
+    "Pause": [
+      "MiddleRight"
+    ],
+    "Dash": [
+      "RightTrigger1"
+    ],
+    "Traversal": [
+      "LeftTrigger1"
+    ],
+    "Grapple": [
+      "LeftThumb"
+    ],
+    "GravityFlip": [
+      "RightThumb"
+    ]
+  },
+  "axes": {
+    "Left": [
+      "LeftX-"
+    ],
+    "Right": [
+      "LeftX+"
+    ],
+    "Up": [
+      "LeftY-"
+    ],
+    "Down": [
+      "LeftY+"
+    ],
+    "Run": [
+      "RightTrigger+"
+    ],
+    "Special": [
+      "LeftTrigger+"
+    ]
+  },
+  "stickThreshold": 0.28,
+  "triggerThreshold": 0.35,
+  "chords": {
+    "Transform": [
+      "MiddleLeft",
+      "LeftFaceLeft"
+    ],
+    "NextForm": [
+      "MiddleLeft",
+      "LeftFaceRight"
+    ],
+    "PreviousWeapon": [
+      "MiddleLeft",
+      "LeftFaceUp"
+    ],
+    "NextWeapon": [
+      "MiddleLeft",
+      "LeftFaceDown"
+    ],
+    "Board": [
+      "MiddleLeft",
+      "RightFaceRight"
+    ],
+    "NextMember": [
+      "MiddleLeft",
+      "RightTrigger1"
+    ],
+    "PreviousMember": [
+      "MiddleLeft",
+      "LeftTrigger1"
+    ],
+    "PartyOrder": [
+      "MiddleLeft",
+      "RightFaceUp"
+    ],
+    "WorldRetry": [
+      "MiddleLeft",
+      "RightFaceDown"
+    ]
+  }
+}

@@ -1,0 +1,305 @@
+{
+  "start": "station",
+  "flags": [
+    "surveyed",
+    "lookout"
+  ],
+  "counters": [
+    "trials"
+  ],
+  "regions": {
+    "coast": {
+      "name": "Lantern Coast",
+      "presentation": "map",
+      "background": "world-art/coast.png"
+    },
+    "arcade": {
+      "name": "Order Board",
+      "presentation": "list"
+    },
+    "arena": {
+      "name": "Arena Grid",
+      "presentation": "grid"
+    },
+    "shoal": {
+      "name": "Outer Shoal",
+      "presentation": "map",
+      "background": "world-art/coast.png"
+    }
+  },
+  "nodes": {
+    "station": {
+      "name": "Lantern Station",
+      "region": "coast",
+      "stage": "station",
+      "x": 360,
+      "y": 565,
+      "icon": "world-art/station.png",
+      "unlocked": true,
+      "links": [
+        "breakwater"
+      ],
+      "kind": "hub"
+    },
+    "breakwater": {
+      "name": "Breakwater",
+      "region": "coast",
+      "stage": "breakwater",
+      "x": 865,
+      "y": 565,
+      "icon": "world-art/relay.png",
+      "unlocked": true,
+      "links": [
+        "station",
+        "boiler",
+        "reef"
+      ]
+    },
+    "boiler": {
+      "name": "Boiler Arena",
+      "region": "coast",
+      "stage": "boiler",
+      "x": 1385,
+      "y": 415,
+      "icon": "world-art/arena.png",
+      "hint": "Restore the coast relay to open the arena.",
+      "condition": "relay-clear",
+      "links": [
+        "breakwater",
+        "grid-boiler"
+      ]
+    },
+    "reef": {
+      "name": "Hidden Reef",
+      "region": "shoal",
+      "stage": "reef",
+      "x": 1335,
+      "y": 730,
+      "icon": "world-art/reef.png",
+      "hidden": true,
+      "links": [
+        "breakwater"
+      ]
+    },
+    "trial": {
+      "name": "01  Runway Trial",
+      "region": "arcade",
+      "stage": "runway",
+      "x": 435,
+      "y": 390,
+      "icon": "world-art/relay.png",
+      "unlocked": true
+    },
+    "follow-up": {
+      "name": "02  Breakwater",
+      "region": "arcade",
+      "stage": "arcade-breakwater",
+      "x": 845,
+      "y": 390,
+      "icon": "world-art/relay.png",
+      "hint": "Finish the Runway Trial.",
+      "condition": "trial-clear",
+      "order": 1
+    },
+    "grid-boiler": {
+      "name": "Boiler Arena",
+      "region": "arena",
+      "stage": "boiler",
+      "x": 1605,
+      "y": 415,
+      "icon": "world-art/arena.png",
+      "unlocked": true,
+      "condition": "relay-clear",
+      "hint": "Restore the coast relay to open the arena.",
+      "order": 1
+    },
+    "grid-trial": {
+      "name": "Runway Trial",
+      "region": "arena",
+      "stage": "runway",
+      "x": 330,
+      "y": 405,
+      "icon": "world-art/relay.png",
+      "unlocked": true
+    }
+  },
+  "stages": {
+    "station": {
+      "scene": "world-station",
+      "rooms": [
+        "world-station",
+        "world-walk",
+        "world-vault"
+      ],
+      "outcomes": {},
+      "hint": "Open a board, or explore the service walk."
+    },
+    "breakwater": {
+      "scene": "world-breakwater",
+      "rooms": [
+        "world-breakwater",
+        "world-tower"
+      ],
+      "outcomes": {
+        "relay": {
+          "name": "Coast relay restored",
+          "destination": "map",
+          "grant": {
+            "unlock": [
+              "boiler"
+            ]
+          }
+        },
+        "lookout": {
+          "name": "Secret lookout",
+          "kind": "secret",
+          "clear": false,
+          "destination": "map",
+          "grant": {
+            "unlock": [
+              "reef"
+            ],
+            "flags": {
+              "lookout": true
+            }
+          }
+        }
+      },
+      "hint": "Find the relay beyond the tower door."
+    },
+    "arcade-breakwater": {
+      "scene": "world-breakwater",
+      "rooms": [
+        "world-breakwater",
+        "world-tower"
+      ],
+      "outcomes": {
+        "relay": {
+          "name": "Coast relay restored",
+          "destination": "map",
+          "grant": {
+            "unlock": [
+              "boiler"
+            ]
+          }
+        },
+        "lookout": {
+          "name": "Secret lookout",
+          "kind": "secret",
+          "clear": false,
+          "destination": "map",
+          "grant": {
+            "unlock": [
+              "reef"
+            ],
+            "flags": {
+              "lookout": true
+            }
+          }
+        }
+      },
+      "hint": "Find the relay beyond the tower door."
+    },
+    "reef": {
+      "scene": "world-reef",
+      "rooms": [
+        "world-reef"
+      ],
+      "outcomes": {
+        "reef": {
+          "name": "Reef charted",
+          "destination": "map"
+        }
+      },
+      "attempt": "fresh",
+      "hint": "Cross the decks and signal the discovery."
+    },
+    "boiler": {
+      "scene": "world-boiler",
+      "rooms": [
+        "world-boiler"
+      ],
+      "outcomes": {
+        "boiler": {
+          "name": "Ion weapon recovered",
+          "destination": "hub",
+          "node": "station",
+          "entry": "service",
+          "grant": {
+            "weapon": "power:ion"
+          }
+        },
+        "blackout": {
+          "name": "Boiler blackout",
+          "kind": "failure",
+          "clear": false,
+          "destination": "map"
+        }
+      },
+      "attempt": "fresh",
+      "failure": "blackout",
+      "refillLives": 4,
+      "refillHp": 6,
+      "hint": "Defeat the warden to reclaim the Ion weapon."
+    },
+    "runway": {
+      "scene": "world-runway",
+      "rooms": [
+        "world-runway"
+      ],
+      "outcomes": {
+        "finish": {
+          "name": "Trial finished",
+          "destination": "map",
+          "grant": {
+            "unlock": [
+              "follow-up"
+            ],
+            "add": {
+              "trials": 1
+            }
+          }
+        }
+      },
+      "hint": "Cross the runway and step onto the finish goal."
+    }
+  },
+  "conditions": {
+    "relay-clear": {
+      "kind": "any",
+      "terms": [
+        {
+          "kind": "outcome",
+          "id": "breakwater",
+          "outcome": "relay"
+        },
+        {
+          "kind": "outcome",
+          "id": "arcade-breakwater",
+          "outcome": "relay"
+        }
+      ]
+    },
+    "trial-clear": {
+      "kind": "stageCleared",
+      "id": "runway"
+    },
+    "ion-owned": {
+      "kind": "all",
+      "terms": [
+        {
+          "kind": "weapon",
+          "id": "power:ion",
+          "scope": "controlled"
+        }
+      ]
+    }
+  },
+  "discoveries": {
+    "survey": {
+      "flags": {
+        "surveyed": true
+      }
+    }
+  }
+}

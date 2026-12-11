@@ -71,6 +71,11 @@ internal sealed class TiledObject {
     return number == 0 ? (null, null) : (number, null);
   }
 
+  public void RequireProperties(params string[] allowed) {
+    foreach (string property in props.Keys)
+      Node.Require(property == "id" || allowed.Contains(property, StringComparer.Ordinal), $"unsupported property '{property}'");
+  }
+
   public string Required(string name) => Text(name) is { Length: > 0 } value ? value :
     throw new InvalidDataException($"{Node.Context}: missing property '{name}'.");
 

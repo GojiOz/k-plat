@@ -1,0 +1,39 @@
+{
+  "id": "k-plat:sandbox",
+  "rules": "world-rules.json",
+  "input": "world-input.json",
+  "art": "art",
+  "entry": "world-station",
+  "scenes": {
+    "world-station": "tiled/world-station.json",
+    "world-walk": "tiled/world-walk.json",
+    "world-vault": "tiled/world-vault.json",
+    "world-breakwater": "tiled/world-breakwater.json",
+    "world-tower": "tiled/world-tower.json",
+    "world-reef": "tiled/world-reef.json",
+    "world-boiler": "tiled/world-boiler.json",
+    "world-runway": "tiled/world-runway.json"
+  },
+  "profiles": [
+    "precise.json",
+    "momentum.json",
+    "combat/hybrid.json",
+    "traversal/agile.json",
+    "traversal/river.json",
+    "traversal/aerial.json",
+    "traversal/all.json",
+    "exotic/grappler.json",
+    "exotic/puller.json",
+    "exotic/gravity.json",
+    "exotic/crawler.json",
+    "exotic/lab.json"
+  ],
+  "combat": "combat/power-catalog.json",
+  "environment": "environment/power-catalog.json",
+  "physical": "physical/catalog.json",
+  "characters": "party-characters.json",
+  "loadout": "loadout-catalog.json",
+  "vehicles": "vehicle-catalog.json",
+  "party": "world-party.json",
+  "world": "world.json"
+}

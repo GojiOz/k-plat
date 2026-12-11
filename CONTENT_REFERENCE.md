@@ -624,3 +624,75 @@ The controlled member receives pickup effects and grants. Weapon, equipment, for
 For `checkpoint` or `permanent`, a controlled defeat decrements one finite life and can hand control to an eligible living member. If the life pool is exhausted or no eligible member can take control, the run ends. For `respawn`, the leader uses ordinary combat respawn. Defeated companions stay down for the run under `permanent` and `respawn`. Movement-only rooms use the existing scene restart and death accounting. A checkpoint activation or Interact at the active checkpoint under `checkpoint` restores downed members' HP if safe space exists. Ammo and attack recovery are retained. Escort defeat is indicated in HUD/F1. AI allies do not consume shared lives.
 
 `party.travel` and Exit `party` accept `follow` (default), `park` or `reject`. Exit wins over destination scene and game. Follow respects local terrain checks and reserves nonoverlapping supported placements before commit. Explicit per-entry anchors can author a different formation. Movement-only or companion-disabled destinations keep accompanying allies dormant. Park keeps the body in its origin with frozen clocks, and retained rooms reuse that body when returning. Rebuilt rooms recreate eligible parked members at safe formation slots under Follow. Reject refuses live accompaniment. Live followers cannot travel with an occupied vehicle or carried entity. Held and mounted exit rules still apply to a solo leader. F2 clears the run and scene cache.
+
+## Optional world catalog (6A)
+
+A manifest may reference a relative `world` JSON file. It supplies the following objects. IDs are case-sensitive and use the same stable content ID syntax as other catalogs. The world loader validates disabled data and rejects unknown JSON fields, duplicate keys, explicit null and unresolved references. Optional fields below can be omitted.
+
+| Catalog field | Type and behavior |
+| --- | --- |
+| `available`, `enabled` | Booleans, both default true. Availability belongs to the catalog. An unavailable catalog must also specify `enabled: false`. Game rules, stage and scene may override the enabled default when available. |
+| `start` | Required ID of an initially unlocked node with no condition. Its stage entry room must match the manifest's `entry` scene. |
+| `openAtStart` | Boolean, default false. Opens the start node's list, grid or map at boot. Direct start uses the stage's named entry. |
+| `regions`, `nodes`, `stages` | Required nonempty dictionaries keyed by stable IDs. |
+| `conditions`, `discoveries` | Optional named condition and grant dictionaries. `Progression` markers reference `discoveries`. |
+| `flags`, `counters` | Optional lists of declared run IDs. Flags start false and counters start at zero. |
+
+Game and scene rules may contain `world: { "enabled": false, "showHud": false }` with either field omitted. Effective values resolve from catalog/engine defaults through game rules, then stage, then scene. Global `showHud` also controls the in-play world overlay. Selectors and results remain available with the gameplay HUD hidden.
+
+### Regions, nodes and stages
+
+A region requires `name` and `presentation`. Supported presentations are `direct`, `hub`, `list`, `grid` and `map`. Direct and hub regions run through authored room exits and stage portals. The selector presentations open through a `WorldMenu` marker, at boot or as an outcome destination. `background` is an optional path to a PNG, stretched to the 1920×1080 virtual target with nearest sampling. Background and node icon paths are relative to the world catalog and must stay underneath its directory. PNG sides are 1–16384 pixels.
+
+A node requires `name`, `region`, `stage` and integer `x` and `y` in virtual pixels. Centers are constrained to X 120–1800 and Y 165–820. Map positions are authored and list/grid positions are computed. `kind` is `stage` by default or `hub`. A hub uses a stage definition to give its rooms an entry and a lifecycle. Optional `icon` supplies a PNG. `order` is an integer defaulting to 0 for list/grid ordering, with ordinal ID as a tie-break. `links` is an ordered list of unique directed node references, including cross-region links. Keyboard map movement follows visible links in the input direction, preferring angular alignment, then distance along the axis, then ordinal ID. Author a reverse link for travel in both directions. Hidden endpoints conceal their connectors. A mouse can select a visible node in the current panel. Selection and activation always use the same run conditions.
+
+`unlocked` and `hidden` default false. Unlocked nodes start discovered. Visible locked nodes may specify `hint` and `condition` (a named condition ID). Discovery reveals a hidden node. Unlock grants also discover their targets. An unlocked node can still require its condition before entry. Locks, discovery and completion are independent. An authored outcome to an explicit destination is a direct route defined in the catalog.
+
+| Stage field | Type and behavior |
+| --- | --- |
+| `scene`, `rooms`, `entry` | Required starting scene ID and unique member room IDs, plus optional named entry defaulting to `default`. Every room uses enabled scene travel. Ordinary exits in those rooms must stay within the stage. |
+| `outcomes` | Required dictionary, which can be empty for hubs. Keys are IDs scoped to this stage. Each outcome has a marker or is the configured failure outcome. |
+| `attempt` | `retain` (default) keeps the room cache under its ordinary lifecycle. `fresh` rebuilds renewable room contents and local clocks. Rooms shared by distinct stage definitions may only use retain. Shared retained rooms use one cache by scene ID. |
+| `replay`, `retry` | Booleans default true. `replay: false` denies further selection after the first attempt. `retry: false` disables deliberate current-stage retry. |
+| `records` | Boolean default true. Track best clear time, score delta and fewest deaths per stage. First clear and named outcomes are tracked independently. |
+| `enabled`, `showHud`, `hint` | Optional rule overrides and stage guidance. |
+| `failure` | Optional ID of a `kind: "failure"` outcome emitted on combat game-over. With no failure route, existing death/game-over behavior applies. |
+| `held`, `mounted`, `party` | Named arrival policies. Held defaults to `reject` and accepts `drop` and `transfer`. Mounted defaults to `reject` and accepts `leave` and `transfer`. Party inherits the destination policy by default, with explicit `follow`, `park` or `reject`. Live followers with attachments use the existing travel restrictions. Restarting the same room requires releasing transferred attachments. A fresh rebuild of the current room also requires empty hands and an unoccupied seat. |
+| `refillHp`, `refillAmmo`, `refillLives`, `refillAbilities` | Optional values applied at stage start, replay or retry. HP is a number above zero up to 100000, clamped by the current controller's maximum. Ammo and lives are integers 0–9999. Ammo is legacy finite ammo. `refillAbilities` defaults false and refills the active member's ability pools and charges. A defeated combat pilot requires applicable explicit HP/life refills. An exhausted party additionally requires positive HP and lives and restores only its controller. |
+
+An outcome requires `name`. `kind` is `normal` (default), `secret`, `bonus` or `failure`. `clear` defaults true. Set it false to record a secret or bonus without clearing the node/stage. Failure requires `clear: false`. `destination` is `stay` (default), `map`, `stage`, `hub`, `retry` or `end`. `map` opens the reporting node's selector region unless `region` names another list, grid or map. `stage` and `hub` require a `node`, with optional named `entry` to override that stage's usual entry. `hub` requires a hub node. `retry` is for failure outcomes and routes back to the reporting stage start. `end` freezes the run at the result. The `results` boolean defaults true. `grant` is optional. `repeatReward` defaults false and permits repeat grants only when explicitly enabled.
+
+### Conditions and grants
+
+A condition has a `kind` and the applicable fields below. A marker or node references a named condition. Evaluation reads live state. An absent optional subsystem fails its positive tests. `not` inverts the result, including a false from an absent subsystem.
+
+| Kind | Other fields |
+| --- | --- |
+| `all`, `any`, `not` | `terms`: nested conditions. ALL and ANY require 1–32 terms, NOT exactly one. Nesting is limited to 12 levels. |
+| `stageCleared`, `nodeCleared`, `discovered`, `unlocked` | `id`: the applicable stage or node. |
+| `outcome` | `id`: stage. `outcome`: stage-local outcome ID. |
+| `flag`, `counter` | `id`: declared run ID. Counter also takes `minimum`, a nonnegative integer. |
+| `goal`, `signal`, `key` | Goal takes no other fields. Signal and key take local `id`. The room must author the referenced local source when used on a room marker. Conditions never spend keys. |
+| `form`, `activeForm`, `ability`, `effectiveAbility`, `weapon`, `equipment`, `member` | `id`: corresponding catalog ID. Optional `scope`: `controlled` (default) or `any` eligible member, including eligible reserves. Ownership survives scene suppression. `activeForm` requires the active, usable form. `effectiveAbility` requires an enabled active form action binding with ownership or an active loadout grant. It checks availability independently of momentary costs and cooldowns. |
+
+A grant may include `discover` and `unlock` lists of node IDs, a `flags` object of boolean assignments, and an `add` object of signed integer counter deltas. Counter totals clamp to the nonnegative 32-bit range. Optional `form`, `ability` and `weapon` grant owned IDs to the eligible controlled character. If the controlled character cannot receive the entire grant, activation is denied before travel. One-shot stage grants are scoped to stage/outcome. One-shot marker grants are scoped to scene/placement. Both claim scopes are shared across the run and the party.
+
+For example, a secret can reveal a route without marking the stage cleared:
+
+```json
+{
+  "name": "Secret lookout",
+  "kind": "secret",
+  "destination": "map",
+  "clear": false,
+  "grant": { "unlock": ["reef"], "flags": { "lookout": true } }
+}
+```
+
+Structural validation follows authored links, portals, outcome destinations and reachable selectors. It rejects unreachable nodes, missing unlock sources and some impossible flag/counter conditions. It does not solve movement challenges or prove all conditional branches playable.
+
+### Time and reset scope
+
+Attempts begin only after acceptance, with tick, score and death baselines. The first active room counts as a visit. Named room travel preserves the attempt. Time uses active 60 Hz fixed ticks across the stage's active rooms. Pause, focus suspension, menus, hit stop, blocked respawn and inactive rooms do not advance it. Stage score is the nonnegative delta from entry and stage deaths use the same baseline scheme. Original combat death/checkpoint rules continue within each attempt. No repeat life charge is introduced by waiting on a blocked route or recovery.
+
+Fresh attempts reset renewable local state and rebuild inactive member rooms when next entered. They preserve global unlocks, named outcomes, shared claims, one-shot pickups, permanent defeats, persistent key/gate state and travelled prop/vehicle provenance. Retain uses the scene's ordinary `retain` or `resetOnReentry` lifecycle. Returning through a portal is a stage entry. Declaring refill fields can intentionally refill specified resources at any successful entry, replay or retry. F2 replaces the complete run and all room caches. There is no disk persistence in 6A.
