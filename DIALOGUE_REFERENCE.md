@@ -99,3 +99,19 @@ Use Interact or Context near a candidate. A manual save post wins if both are in
 Within dialogue, use Up/Down to select, Jump or Interact to confirm, and Grab, Context or Pause to cancel when permitted. Launcher requests explicitly close dialogue before opening the menu. Modal time freezes gameplay, including physics, combat, party AI, environment and world clocks. Opening, closing and focus transitions suppress held inputs until released. F1 shows scene/placement, graph, entry branch, active node, selected choice, history summary and feedback.
 
 Conversation visits and NPC visits count successful openings, capped at a signed 32-bit maximum. Seen nodes and chosen choices are stable sets. The same NPC can share identity history across different conversations and rooms. The overlap latch is local to the room and is primed at arrival. History and claims survive death, stage retry, fresh room builds and member changes. F2 starts a fresh run. Save-enabled games persist run history at authored posts and events. See [the save contract](SAVE_REFERENCE.md#narrative-state).
+
+## Quest and shop actions
+
+Use an optional `action` object with required `kind` and `id` on an individual choice or a line without choices. The kinds are `acceptQuest` and `turnInQuest` with a quest ID, and `openShop` with a shop ID. Actions run on explicit confirm, after the final text page. A choice or line has either an action or a grant. A shop action ends its conversation and cannot have a choice `target` or line `next`.
+
+```json
+{
+  "id": "submit",
+  "label": "Submit the survey",
+  "condition": { "kind": "questStatus", "id": "wind-survey", "status": "ready" },
+  "action": { "kind": "turnInQuest", "id": "wind-survey" },
+  "target": "finished"
+}
+```
+
+Choices also check inherent action eligibility. An ineligible action hides the choice unless an authored `locked` explanation is present. Confirm rechecks eligibility and all reward costs. A refused action leaves the line or choice open with feedback and writes no choice history or reward claim. A successful choice is recorded before entering its target. Use `questStatus` or `questObjective` conditions in routing, visibility or placement gates. A shop opens only with usable RPG inventory, and closing returns to play with held inputs suppressed. Quest and shop entry reuse existing dialogue markers and safety checks. [Quest and shop fields and conditions](CONTENT_REFERENCE.md#quests-and-shops-7c1)

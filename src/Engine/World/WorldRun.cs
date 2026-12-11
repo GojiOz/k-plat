@@ -110,6 +110,15 @@ public sealed partial class WorldRun(WorldCatalog catalog, LoadoutClaims? shared
       "flag" => world?.flags.Contains(id) ?? narrative?.Flag(id) == true,
       "counter" => (world?.counters.GetValueOrDefault(id) ?? narrative?.Counter(id)) >= condition.Minimum,
       "talked" or "talkedNpc" or "seen" or "chosen" => narrative?.History(condition.Kind, id) == true,
+      "questStatus" => narrative?.Quests is { } quests && quests.Catalog.Quests.ContainsKey(id) &&
+        (condition.Status == "completed" ? quests.Completed(id) : quests.Status(id, narrative, world, scene, actor, party) == condition.Status),
+      "questObjective" => narrative?.Quests is { } objectives &&
+        objectives.Catalog.Quests.GetValueOrDefault(id)?.Objectives.FirstOrDefault(o => o.Id == condition.Objective) is { } objective &&
+        objectives.Objective(id, objective, narrative, world, scene, actor, party),
+      "visit" => scene.Definition.Id == id,
+      "defeated" => id.StartsWith(scene.Definition.Id + "/", StringComparison.Ordinal) &&
+        scene.Combat?.Spawns.Any(s => s.Definition.Policy.Respawn == "never" && s.Defeated &&
+          id == $"{scene.Definition.Id}/{s.Definition.Id}") == true,
       "goal" => scene.Environment?.Won == true || scene.Combat?.Won == true,
       "signal" => scene.Environment?.Signals.Contains(id) == true,
       "key" => scene.Environment?.CountKey(id) > 0,

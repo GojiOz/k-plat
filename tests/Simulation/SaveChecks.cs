@@ -12,7 +12,7 @@ internal static class SaveChecks {
 
   private static void Discovery() {
     var library = new GameLibrary(Content);
-    Require(library.Errors.Count == 0 && library.Games.Count == 12);
+    Require(library.Errors.Count == 0 && library.Games.Count == 13);
     Require(library.Find("arcade").Descriptor.SavePolicy == "none");
     using var temp = new TemporaryDirectory();
     string games = Path.Combine(temp.Path, "games");

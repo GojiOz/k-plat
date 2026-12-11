@@ -1,0 +1,253 @@
+{
+  "conversations": {
+    "rivet": {
+      "entry": [
+        {
+          "target": "return",
+          "condition": {
+            "kind": "chosen",
+            "id": "rivet/intro/recruit"
+          }
+        },
+        {
+          "target": "intro"
+        }
+      ],
+      "nodes": {
+        "intro": {
+          "text": "I can ride in reserve. Three Brass will cover my tools.",
+          "speaker": "npc",
+          "choices": [
+            {
+              "id": "recruit",
+              "label": "Invite Rivet for 3 Brass",
+              "target": "joined",
+              "grant": {
+                "rpg": {
+                  "recruit": "rivet",
+                  "currency": -3
+                }
+              }
+            },
+            {
+              "id": "leave",
+              "label": "Maybe later"
+            }
+          ]
+        },
+        "joined": {
+          "text": "Tools packed. Switch to me when you need another pair of hands.",
+          "speaker": "npc"
+        },
+        "return": {
+          "text": "My tools are already on board.",
+          "speaker": "npc"
+        }
+      }
+    },
+    "sensor": {
+      "entry": [
+        {
+          "target": "read"
+        }
+      ],
+      "nodes": {
+        "read": {
+          "text": "Wind sensor online. Confirm to log this reading.",
+          "speaker": "named",
+          "name": "Annex instrument",
+          "grant": {
+            "add": {
+              "wind-readings": 1
+            }
+          },
+          "repeat": true
+        }
+      }
+    },
+    "dispatch": {
+      "entry": [
+        {
+          "target": "ready",
+          "condition": {
+            "kind": "questStatus",
+            "id": "wind-survey",
+            "status": "ready"
+          }
+        },
+        {
+          "target": "active",
+          "condition": {
+            "kind": "questStatus",
+            "id": "wind-survey",
+            "status": "active"
+          }
+        },
+        {
+          "target": "desk"
+        }
+      ],
+      "nodes": {
+        "desk": {
+          "text": "Have a look at the supply counter, or take a reading at our annex. The survey door is at the far end of the platform.",
+          "speaker": "npc",
+          "choices": [
+            {
+              "id": "accept",
+              "label": "Accept the wind survey",
+              "condition": {
+                "kind": "questStatus",
+                "id": "wind-survey",
+                "status": "available"
+              },
+              "action": {
+                "kind": "acceptQuest",
+                "id": "wind-survey"
+              },
+              "target": "accepted"
+            },
+            {
+              "id": "submit",
+              "label": "Submit the reading and one copper ore",
+              "condition": {
+                "kind": "questStatus",
+                "id": "wind-survey",
+                "status": "ready"
+              },
+              "action": {
+                "kind": "turnInQuest",
+                "id": "wind-survey"
+              },
+              "target": "reward"
+            },
+            {
+              "id": "results",
+              "label": "Discuss the finished survey",
+              "condition": {
+                "kind": "questStatus",
+                "id": "wind-survey",
+                "status": "completed"
+              },
+              "target": "finished"
+            },
+            {
+              "id": "supplies",
+              "label": "Take one-time field supplies (ore and 5 Brass)",
+              "condition": {
+                "kind": "not",
+                "terms": [
+                  {
+                    "kind": "chosen",
+                    "id": "dispatch/desk/supplies"
+                  }
+                ]
+              },
+              "target": "packed",
+              "grant": {
+                "rpg": {
+                  "items": {
+                    "ore": 1
+                  },
+                  "currency": 5
+                }
+              }
+            },
+            {
+              "id": "shop",
+              "label": "Browse the supply counter",
+              "action": {
+                "kind": "openShop",
+                "id": "mara"
+              }
+            },
+            {
+              "id": "later",
+              "label": "Leave"
+            }
+          ]
+        },
+        "ready": {
+          "text": "The reading is filed and you have the copper ore. We can finish the survey.",
+          "speaker": "npc",
+          "next": [
+            {
+              "target": "desk"
+            }
+          ]
+        },
+        "active": {
+          "text": "Confirm the reading at the wind sensor in the annex and bring back one copper ore.",
+          "speaker": "npc",
+          "next": [
+            {
+              "target": "desk"
+            }
+          ]
+        },
+        "accepted": {
+          "text": "The survey door is open. Confirm the instrument reading in the annex. You can check the journal at any time.",
+          "speaker": "npc"
+        },
+        "reward": {
+          "text": "Survey complete. I have paid you 8 Brass and entered 25 XP in the station log.",
+          "speaker": "npc"
+        },
+        "packed": {
+          "text": "The field allotment is on your account. Keep one ore for submitting the survey.",
+          "speaker": "npc"
+        },
+        "finished": {
+          "text": "The station crew can now use your wind readings to plan their work.",
+          "speaker": "npc"
+        }
+      }
+    },
+    "annex": {
+      "entry": [
+        {
+          "target": "intro"
+        }
+      ],
+      "nodes": {
+        "intro": {
+          "text": "The wind sensor is just west of here. Confirm its reading to send it to the station log.",
+          "speaker": "npc"
+        }
+      }
+    },
+    "board": {
+      "entry": [
+        {
+          "target": "sign"
+        }
+      ],
+      "nodes": {
+        "sign": {
+          "text": "WIND SURVEY - Speak to Mara for work and supplies. Save at the Station Post.",
+          "speaker": "narrator"
+        }
+      }
+    }
+  },
+  "npcs": {
+    "mara": {
+      "name": "Mara",
+      "sprite": "art/mara.png",
+      "portrait": "mara",
+      "conversation": "dispatch"
+    },
+    "rivet": {
+      "name": "Rivet",
+      "sprite": "art/rivet.png",
+      "portrait": "rivet",
+      "conversation": "rivet",
+      "facing": -1
+    }
+  },
+  "portraits": {
+    "mara": "art/mara-portrait.png",
+    "smile": "art/mara-smile.png",
+    "rivet": "art/rivet-portrait.png",
+    "traveler": "art/traveler-portrait.png"
+  }
+}

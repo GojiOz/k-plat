@@ -34,6 +34,8 @@ Display text must be nonblank and excludes control characters. Individual descri
 | `environment` | string | Optional path to an environment archetype dictionary. |
 | `physical` | string | Optional path to a prop archetype dictionary. |
 | `dialogue` | string | Optional path to a dialogue catalog, relative to the manifest. |
+| `quests` | string | Optional path to a quest catalog, relative to the manifest. |
+| `shops` | string | Optional path to a shop catalog, relative to the manifest. |
 
 A game rules document has optional `showHud` (boolean), `camera` (object), `movement` (object), `combat` (object), `environment` (object) and `physical` (object). A scene patch document has optional `rules` (same structure as game rules) `placement` (movement object for the sandbox's controlled actor), and `map` (relative Tiled .tmj or .json path). A profile has required `id` (unique nonempty string), `name` (nonempty display string), and `movement` (object, possibly empty).
 
@@ -771,7 +773,7 @@ A party member's optional `candidate` bool defaults to false. The fixed leader s
 
 World conditions add `level`, `experience`, `currency` (no `id`, use `minimum`), `rank` and `item` (ID plus `minimum`), and `learned` (learn ID). Scope defaults to `controlled`, with `any` checking eligible recruited members. Absent or suppressed systems return false for their positive checks. Existing `not` negates that result. The existing `member` condition requires actual recruited, eligible membership.
 
-XP, ranks, points, learned IDs, inventories, equipment, currency and recruitment live for one run, including retries, travel and ordinary death. Room/stage restrictions suppress use while preserving ownership. F2 creates fresh state. No disk persistence, shops, discard, crafting, respec, dismissal or revive items are provided.
+XP, ranks, points, learned IDs, inventories, equipment, currency and recruitment live for one run, including retries, travel and ordinary death. Room/stage restrictions suppress use while preserving ownership. F2 creates fresh state. Save-enabled descriptors persist this RPG state at authored posts and events. Shops can trade eligible inventory items. Discard, crafting, respec, dismissal and revive items are outside the supported RPG schema.
 
 ## Authored save points (7A.2)
 
@@ -781,3 +783,59 @@ Use the descriptor policy to activate scene markers. The native scene patch supp
 ## Optional NPCs and dialogue (7B)
 
 The optional dialogue catalog owns NPC definitions, expression artwork and conversation graphs. Game and scene `dialogue` rules resolve activation and prompts independently of world, RPG and combat. Native scene `dialogue` arrays and Tiled `Npc` and `DialogueTrigger` objects share the same marker shape. Dialogue uses existing typed progression conditions and grants plus `talked`, `talkedNpc`, `seen` and `chosen` history conditions. See [DIALOGUE_REFERENCE.md](DIALOGUE_REFERENCE.md) for field limits, defaults and examples, and [SAVE_REFERENCE.md](SAVE_REFERENCE.md#narrative-state) for save behavior.
+
+## Quests and shops (7C.1)
+
+Set `quests` and/or `shops` on the manifest. Stable quest, objective, shop and offer IDs follow the dialogue ID syntax and 64-character limit. These catalogs use case-sensitive camel-case keys. Omit absent fields. Disabled catalogs go through the same definition and reference validation. Quest state has no RPG, combat or world graph dependency. An authored offer or turn-in uses the existing dialogue markers and [typed dialogue actions](DIALOGUE_REFERENCE.md#quest-and-shop-actions).
+
+### Quest catalog
+
+| Field | Type and behavior |
+| --- | --- |
+| `quests` | Required map of 1–128 quest IDs to definitions. |
+| `available` | Boolean, defaults true. False prevents runtime quest state and actions. |
+| `journal` | Boolean, defaults false. True enables the remappable `Journal` action and requires availability. |
+| `flags`, `counters` | Optional lists of up to 128 distinct IDs each. These declarations are allowed only when both world and dialogue catalogs are absent. Otherwise declare shared IDs in the world catalog, or in dialogue for a standalone narrative. |
+
+A quest definition requires `name` (1–80 characters), `description` (1–300 characters), and an ordered `objectives` array of 1–16 records. Each objective has a unique `id`, `text` (1–120 characters), a typed `condition` and optional `latch` (false). All objectives must pass together for readiness. `prerequisite` is an optional typed condition for offering and accepting the quest. `scenes` optionally lists one or more distinct scene IDs. With a restriction, availability, live checks, latched sampling and turn-in are limited to those rooms. Completed status and already latched objectives remain readable elsewhere. Local key/signal/goal references must exist in every room in which the quest can evaluate them. `reward` is an optional existing progression grant. Signed RPG item and currency deltas combine costs and rewards, with XP, unlocks and flags committed only after the whole grant passes.
+
+```json
+{
+  "journal": true,
+  "quests": {
+    "wind-survey": {
+      "name": "Wind survey",
+      "description": "Take an annex reading and bring copper ore.",
+      "objectives": [
+        { "id": "wind", "text": "Confirm a wind reading.", "condition": { "kind": "counter", "id": "wind-readings", "minimum": 1 }, "latch": true },
+        { "id": "ore", "text": "Bring one ore.", "condition": { "kind": "item", "id": "ore", "minimum": 1 } }
+      ],
+      "reward": { "rpg": { "items": { "ore": -1 }, "currency": 8, "experience": 25 } }
+    }
+  }
+}
+```
+
+Existing conditions support inventory, rank, ability, recruited member, choice history, stages/outcomes, flags/counters and ordinary local state. The following conditions also work in shared conditions, including dialogue, shop offers and named exit gates. Positive quest conditions fail when the catalog is unavailable.
+
+| Kind | Fields and meaning |
+| --- | --- |
+| `questStatus` | `id` is a quest ID and `status` is `locked`, `available`, `active`, `ready` or `completed`. Each tests the exact status. An accepted quest with unmet objectives or outside its eligible rooms is active. |
+| `questObjective` | `id` is a quest ID and `objective` is its objective ID. Tests the current or latched objective of an accepted quest. All objectives of a completed quest count as achieved. |
+| `visit` | `id` is a scene ID. Tests whether that scene is current at the committed check. Use a latched objective for credit that survives leaving. |
+| `defeated` | `id` is `scene/placement` for a never-respawn combat spawn. Tests the permanent defeat in that room. Use a latched objective to record it for turn-in elsewhere. |
+
+Objectives cannot reference quest status or other quest objectives. Prerequisites can test another quest's `completed` status. Exit conditions can reference a named world condition or a named dialogue condition. An authored exit with a world condition follows existing world activation rules.
+
+Live conditions reflect current state, such as carrying ore now. Latches start sampling on acceptance, then on committed gameplay ticks, arrivals and progression actions. State or durable history that already satisfies a condition at acceptance counts. A visit from before acceptance counts only if still in that room or represented by existing durable flags, counters or world/dialogue history. Use `chosen` for an interact objective tied to a confirmed dialogue choice, or existing authored flag/counter grants with their stable provenance. For count targets use a declared counter and `minimum`. Only deliberately repeatable source grants can advance a counter more than once. Reopening the journal, shop or a saved run does not execute those grants. Completion and reward are one-time. Failed quests, abandonment, quest timers and repeatable turn-ins are outside this schema.
+
+### Shop catalog
+
+| Field | Type and behavior |
+| --- | --- |
+| `shops` | Required map of 1–64 shops. Each shop needs a nonblank `name` (1–80 characters) and an `offers` map of 1–64 stable offer IDs. |
+| `available` | Boolean, defaults true. False prevents opening or creating stock state. A shop catalog requires RPG inventory definitions, and an available shop catalog requires available RPG. |
+
+Each offer requires `item` (an existing RPG item ID) and at least one of `buy` or `sell`. These are integer unit prices from zero to the RPG currency cap. A missing price disables that direction. `stock` optionally limits purchases to 0–1,000,000 units and requires a buy price. Omission means unlimited. A sale never restocks an offer. An optional typed `condition` applies to both directions. See `content/shops/station.json` for an example.
+
+Ordinary materials and consumables can be bought or sold. Key items cannot be offered. Equipment can be bought only with finite stock, by an eligible member who can equip it in the current form and room. The same unique gear cannot be bought again while owned by the active character or party. Equipment sales are unavailable. Acquisition puts gear in inventory for the existing RPG sheet to equip. Trade quantity is an integer from one to the item stack cap. On confirm the engine rechecks stock, the active member's storage, ownership, item counts, final occupied slots, wallet and currency cap. Insufficient funds, full inventory, unavailable stock or exceeding the wallet cap leaves both stock and RPG state unchanged. Quantity, unit price, total, wallet, stock, owned count and trade feedback appear in the shop. Prices and purchase counts apply to the stable offer ID across visits and stage retries. [Durable state](SAVE_REFERENCE.md#quest-and-shop-state)

@@ -217,8 +217,10 @@ internal sealed partial class SandboxContent {
     LoadRpg(path);
     LoadParty(path);
     ReadDialogue(path);
+    ReadAdventure(path);
     LoadWorld(path);
     ValidateDialogue();
+    ValidateAdventure();
     ValidateSavePolicy("none");
     foreach (var scene in Definitions.Values.Where(_ => Manifest.Characters is null)) {
       foreach (var exit in scene.Markers?.Exits ?? [])

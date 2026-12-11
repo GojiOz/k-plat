@@ -14,10 +14,9 @@ internal sealed partial class SandboxSession {
 
   public void OpenLauncherMenu() {
     CloseDialogue();
-    CancelInput();
-    gameplay.SuppressHeld();
-    commands.SuppressHeld();
-    clock.Reset();
+    OpenShop = null;
+    JournalOpen = false;
+    SuppressModalInput();
   }
 
   private void RequireMovementSave() {

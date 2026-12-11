@@ -81,6 +81,7 @@ internal sealed partial class SandboxSession {
     ApplyArrival(arrival);
     movementRespawnPending = false;
     world.Visit(sceneId, entryId);
+    ObserveQuests(Scene, Actor);
   }
 
   private void CompleteWorldOutcome(string id, bool failure = false) {
@@ -104,6 +105,7 @@ internal sealed partial class SandboxSession {
     } else if ((outcome.Destination is "map" or "end" || outcome.Results) && !CanLeaveStage()) return;
 
     world.Complete(id, outcome, score, deaths, arrival?.Actor ?? Actor, Party, arrival?.Scene ?? Scene);
+    ObserveQuests(Scene, Actor);
     failurePending = null;
     if (arrival is not null) CommitNode(destination!, arrival);
     resultRegion = outcome.Destination == "map" ? outcome.Region ?? region : null;
@@ -117,9 +119,14 @@ internal sealed partial class SandboxSession {
     }
   }
 
-  private string? GateExit(SceneInstance room, Motor actor, SceneExit exit) =>
-    World is { } world && WorldActive(room.Definition.Id) && !world.Check(exit.Condition, room, actor, Party)
-      ? exit.Hint ?? $"Requirement '{exit.Condition}' is unmet." : null;
+  private string? GateExit(SceneInstance room, Motor actor, SceneExit exit) {
+    ObserveQuests(room, actor);
+    if (exit.Condition is not { } id) return null;
+    bool allowed = content.World?.Conditions?.ContainsKey(id) == true
+      ? World is not { } world || !WorldActive(room.Definition.Id) || world.Check(id, room, actor, Party)
+      : Narrative?.Evaluate(World, content.DialogueCondition(id), room, actor, Party) == true;
+    return allowed ? null : exit.Hint ?? $"Requirement '{id}' is unmet.";
+  }
 
   private void HandleGameOver() {
     if (World is not { InAttempt: true } world || !WorldActive(sceneId) || world.Stage.Failure is not { } failure)
@@ -191,6 +198,7 @@ internal sealed partial class SandboxSession {
 
   private void ProgressMarker(SceneInstance scene, Motor actor, WorldMarker marker) {
     var world = World!;
+    ObserveQuests(scene, actor);
     if (scene.Combat is null) movementCache[sceneId] = movementActor = actor;
     WorldError = null;
     if (marker.Goal && scene.Environment?.Won != true && scene.Combat?.Won != true ||
@@ -230,7 +238,7 @@ internal sealed partial class SandboxSession {
     travel.ActiveTick = World is { } world ? () => {
       if (WorldActive(sceneId) && !movementRespawnPending) world.Advance();
     } : null;
-    travel.ExitGate = World is null ? null : GateExit;
+    travel.ExitGate = World is null && Narrative is null ? null : GateExit;
     travel.Progression = World is null ? null : ProgressMarker;
     travel.ProgressionEnabled = World is null ? null : (room, marker) =>
       WorldActive(room.Definition.Id) &&
@@ -247,6 +255,7 @@ internal sealed partial class SandboxSession {
     World.Begin(World.Node, WorldScore, WorldDeaths);
     if (Character is { Rpg: not null } run) AttachCharacter(content.CharacterTarget(sceneId, run.Form));
     World.Visit(sceneId, entryId);
+    ObserveQuests(Scene, Actor);
     if (World.Catalog.OpenAtStart && !SelectingCharacter && WorldActive(sceneId)) OpenWorld(World.Catalog.Nodes[World.Node].Region);
   }
 

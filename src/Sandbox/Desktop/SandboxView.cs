@@ -194,6 +194,7 @@ internal sealed class SandboxView : IDisposable {
     }
     worldView.Draw(session);
     dialogueView.Draw(session);
+    AdventureView.Draw(session);
     EndTextureMode();
 
     Box fit = TrackingCamera.Letterbox(GetScreenWidth(), GetScreenHeight());

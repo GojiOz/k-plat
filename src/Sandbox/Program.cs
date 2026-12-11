@@ -46,7 +46,7 @@ try {
 
   if (legacy is not null || validate && game is null) {
     var content = new SandboxContent(Path.Combine(root, legacy ?? "game.json"));
-    var input = new DesktopInput(content.InputPath);
+    var input = new DesktopInput(content.InputPath, content.JournalEnabled);
     if (validate) {
       Console.WriteLine($"Validated {legacy ?? "game.json"}.");
       return 0;
