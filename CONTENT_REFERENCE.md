@@ -696,3 +696,61 @@ Structural validation follows authored links, portals, outcome destinations and 
 Attempts begin only after acceptance, with tick, score and death baselines. The first active room counts as a visit. Named room travel preserves the attempt. Time uses active 60 Hz fixed ticks across the stage's active rooms. Pause, focus suspension, menus, hit stop, blocked respawn and inactive rooms do not advance it. Stage score is the nonnegative delta from entry and stage deaths use the same baseline scheme. Original combat death/checkpoint rules continue within each attempt. No repeat life charge is introduced by waiting on a blocked route or recovery.
 
 Fresh attempts reset renewable local state and rebuild inactive member rooms when next entered. They preserve global unlocks, named outcomes, shared claims, one-shot pickups, permanent defeats, persistent key/gate state and travelled prop/vehicle provenance. Retain uses the scene's ordinary `retain` or `resetOnReentry` lifecycle. Returning through a portal is a stage entry. Declaring refill fields can intentionally refill specified resources at any successful entry, replay or retry. F2 replaces the complete run and all room caches. There is no disk persistence in 6A.
+
+## Optional RPG progression
+
+Set the game manifest's `rpg` string to a JSON file, relative to the manifest. A character catalog is required. The game and scene rules can set `rpg` to a bool. A world stage can also set `rpg` to a bool. Effective activation uses the first specified value in scene, stage, game order, with true as the fallback. Catalog `available: false` disables the RPG layer and forbids true overrides. The absent catalog creates no RPG state. Validation includes disabled catalogs and rules. Fields use the existing strict JSON reader with case-sensitive keys and no duplicate, unknown or null fields.
+
+### Catalog fields
+
+| Field | Type and default | Meaning |
+| --- | --- | --- |
+| `thresholds` | Required array of 1–1000 Int32 values | Cumulative XP for levels 1 through the cap. First value is 0. Subsequent values strictly increase. Excess XP is capped at the final threshold. |
+| `available`, `experience`, `attributes`, `inventory`, `recruitment` | Bool, each true | Game-wide availability and independent subsystem switches. Rank prerequisites require attributes. Level changes and XP rewards require experience. Recruitment requires a party. Inventory controls items, currency and RPG equipment. |
+| `showHud` | Bool, true | RPG HUD also requires the gameplay HUD and effective RPG activation. The sheet has its own binding. |
+| `sharedInventory` | Bool, true | One shared pouch, or a separate pouch for each member when false. Currency remains shared. |
+| `slots` | Int32 0–9999, omitted for unlimited | Capacity by distinct item ID with positive count. Stack merging uses the existing slot. A signed mixed transaction checks the final counts and slot total before changing anything. |
+| `currencyName`, `currencyCap` | Nonblank string `Currency`, Int32 0–1,000,000,000 (999999) | Run-wide balance starts at 0. A transaction exceeding the cap or available balance is denied. |
+| `attributePoints`, `skillPoints`, `abilityPoints` | Int32 0–1000, each 0 | Grants on each threshold crossed. Attribute and skill points require attributes. Ability points can fund learning independently of attribute allocation. |
+| `levelHeal`, `levelRefills` | Int32 0–100000 (0); map of pool IDs to Int32 0–1,000,000 (empty) | Optional grants per level. HP waits for a living combat body and clamps to effective max. Pool grants wait until the member's resources advance with abilities enabled and skip incompatible pools. |
+| `ranks`, `items`, `learn`, `starts`, `defeats` | Maps, omitted for empty | Definition records below. IDs use the engine's existing ID rules, except defeats use `scene/placement`. |
+| `mappings` | Array, omitted for empty | Ordered derived-stat rules. |
+
+Each rank has a nonblank `name`, optional `description` (empty), `kind` (`attribute`, default, or `skill`), `min` (0), `max` (10) and `initial` (0), with 0 ≤ min ≤ initial ≤ max ≤ 1000. `automatic` adds 0–1000 ranks per level (0), up to the cap. Automatic gains are independent of purchase prerequisites. `cost` defaults to 1 and accepts 0–1000. Optional `costs` supplies one cost per source rank from min through max−1 and overrides the flat cost. `requires` maps other rank IDs to valid minimum ranks. `order` is an Int32 for display (0), with ordinal ID breaking ties. An allocation changes one rank and spends that rank's point family after every check succeeds.
+
+`starts` keys are character definition IDs. Each record may set `level` (1 through cap, default 1) and a `ranks` map within the definition's ranges. Starting at a higher level seeds its cumulative XP. Starting ranks and current point balances come from initialization, so starting levels do not replay earlier level grants.
+
+A learn record has a nonblank `name`, `kind` (`form`, `ability`, `weapon`), a compatible existing `target` ID, `level` (1 through cap, default 1), `cost` (0–1000 ability points, default 0), optional `requires` rank minima and optional `prior` learn ID. Prior chains must be acyclic. A purchase grants existing character/loadout ownership and records the learn ID once for the member. Already-owned, blocked or incompatible grants leave points untouched. Use the existing form or weapon selection and bound actions to use the grant.
+
+### Effective stats
+
+A mapping requires `rank` and `target`. Optional `threshold` (0, through that rank's maximum) gates the mapping. `coefficient` (1) and `offset` (0) are finite floats within ±100000. The term is offset + rank × coefficient. `operation` is `add` (default), `multiply` or `override`. Each mapping clamps after application in written order. Untouched targets retain their existing values.
+
+| Target | Effective range and resolution |
+| --- | --- |
+| `walk`, `run`, `jump` | 0–2400 world units/sec. Resolve form and existing gear/effects first, then RPG. F1 session overrides take precedence. Walk is capped at run. Existing carry, traversal and companion movement limits apply in their normal paths. |
+| `hp` | 1–100000 HP. Starts at the resolved form's HP. One-hit mode always uses 1 HP. Increasing max never heals by itself. Decreases clamp current HP. |
+| `damage` | 0–10000. Starts at the move including gear and effects. Melee and projectile attacks snapshot their move when started. Stomp/slam use the same damage mapping after their authored base. |
+| `resistance` | Incoming damage factor 0–100 after resolved combat-type resistance and loadout effects. Existing immunity, invulnerability, lethal and one-hit handling retain priority. |
+| `lift` | 0–10000, after the existing physical strength policy. Existing lift permission, weight classes and shape checks still apply. |
+| `pool/<id>` | 1–1,000,000 units, truncated toward zero. Starts at authored max. Lower capacity clamps stored units. Raising capacity leaves current units unchanged. |
+
+### Items, equipment and rewards
+
+An item requires a nonblank `name`; optional `description` defaults to empty. `category` is `material` (default), `key`, `consumable` or `equipment`. `stack` is 1–1,000,000 (99), and `icon` is an optional PNG path relative to the RPG catalog. `level` defaults to 1; optional `requires` uses rank minima. The category controls which payload is allowed.
+
+- Consumables need at least one payload. Use `heal` (0–100000 HP, 0), `experience` (nonnegative Int32, 0), one `pool` or `ammo` ID with `refill` (1–1,000,000), an `effect` loadout ID, or a compatible `form`, `ability` or `weapon` unlock. All authored payloads must pass their eligibility checks. Full resources, unavailable effects and duplicate ownership deny the whole use. No item is taken when a use fails. HP targets require a live combat body. Scene/form rules still apply.
+- Equipment uses `stack: 1` and an `equipment` ID from the existing loadout catalog. Use a distinct gear ID reserved for that inventory item. Starting gear and ordinary equipment pickups cannot grant the same ID. RPG gear uses the existing slots, gear modifiers and reserve-capacity rules. A shared item can occupy one member's slot. A transfer checks target compatibility before releasing the source slot. Replaced gear remains owned, and a restricted item is suppressed until compatible again. Character-owned gear stays individual. Existing weapon selection and automatic loadout pickup equip remain intact.
+- Key and material items store counts, with no implicit conversion into environment keys, ammunition, world flags or brass. Authored costs can remove item counts. Equipment counts cannot be removed with a reward transaction.
+
+The `rpg` field on a loadout pickup or world progression grant contains `experience` (nonnegative Int32, default 0), `currency` (signed Int32 within the game cap, default 0), `items` (optional item-ID to nonzero signed count map within the stack limit) and `recipient` (`controlled` by default, `credited`, `active` or `recruited`). Available currency and final stacks/slots are checked together. `recruit` is an optional candidate member ID on world grants. A pickup uses its existing renewal and claim rules, including block and enemy-drop provenance. A world marker or outcome uses its existing stable claim, and a transporting outcome validates the reward before attempting arrival.
+
+Use `defeats["scene/placement"]` to attach `experience`, `currency`, `items` and `recipient` to a particular enemy or boss placement. The defeat default recipient is `credited`. A lethally hit enemy grants the configured payload once per run, or once per actual enemy lifetime with `renewable: true` (default false). A defeat payload that does not fit is denied. Use a separate typed enemy drop to leave items available on the floor independently of XP. Falls without a lethal hit do not award this payload. Melee, projectile, slam/stomp and throw credits follow their source member, including a projectile that survives a party switch. A defeat with no member credit falls back to the controller. `active` shares XP across the controller and eligible live allies in ordinal member ID order. `recruited` shares across all recruited members, including reserves and downed members. Division uses integer quotients with one remainder point per earliest recipient. The total is independent of score. Item and currency delivery use the controlled member for party-wide awards, or the credited member for credited defeats.
+
+### Recruitment and world conditions
+
+A party member's optional `candidate` bool defaults to false. The fixed leader starts recruited. Candidates start unrecruited and do not count toward `maxSize` until they join. A candidate with `companion: false` joins in reserve and must be controllable. With `companion: true`, an active join requires a grounded, clear position in the current combat room. The runtime first uses an authored `Companion` marker if present; otherwise it tries six positions at alternating 96-unit offsets from the controller. `reserveFallback: true` (false by default) permits a controllable companion candidate to join in reserve when no live position is safe. That fallback stays in reserve until used as a controller. A party restriction, repeat recruitment, full roster or unavailable safe position rejects the grant before any item or currency cost. Transporting stage outcomes cannot recruit. Use a `Progression` marker or a `stay` outcome. Optional cost is expressed as negative `items` and/or `currency` on the same reward.
+
+World conditions add `level`, `experience`, `currency` (no `id`, use `minimum`), `rank` and `item` (ID plus `minimum`), and `learned` (learn ID). Scope defaults to `controlled`, with `any` checking eligible recruited members. Absent or suppressed systems return false for their positive checks. Existing `not` negates that result. The existing `member` condition requires actual recruited, eligible membership.
+
+XP, ranks, points, learned IDs, inventories, equipment, currency and recruitment live for one run, including retries, travel and ordinary death. Room/stage restrictions suppress use while preserving ownership. F2 creates fresh state. No disk persistence, shops, discard, crafting, respec, dismissal or revive items are provided.

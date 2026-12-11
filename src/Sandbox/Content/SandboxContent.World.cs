@@ -61,6 +61,7 @@ internal sealed partial class SandboxContent {
     foreach (var (id, stage) in world.Stages) {
       Id(id);
       Unique(stage.Rooms);
+      Require(stage.Rpg != true || Rpg is { Available: true }, "Stage cannot enable unavailable RPG.");
       Require(stage.Scene is not null && StageEntry(stage, stage.Entry) && stage.Rooms?.Contains(stage.Scene) == true &&
         stage.Rooms.All(room => Definitions.ContainsKey(room) && travel.Enabled(Definitions[room])) &&
         stage.Outcomes is not null && stage.Attempt is "retain" or "fresh" &&
@@ -87,6 +88,8 @@ internal sealed partial class SandboxContent {
           (outcome.Kind != "failure" || !outcome.Clear && outcome.Destination != "stay") &&
           (outcome.Destination != "retry" || outcome.Kind == "failure"),
           $"Stage '{id}/{name}' has an invalid outcome or destination.");
+        Require(outcome.Grant?.Rpg?.Recruit is null || outcome.Destination == "stay",
+          "Recruitment outcomes must stay in the current room.");
         Grant(outcome.Grant);
       }
       var markers = stage.Rooms!.SelectMany(room => Definitions[room].Markers?.Progression ?? []).ToArray();
@@ -158,12 +161,12 @@ internal sealed partial class SandboxContent {
         foreach (var child in c.Terms!) Condition(child, depth + 1);
         return;
       }
-      bool partyScope = c.Kind is "form" or "activeForm" or "ability" or "effectiveAbility" or "weapon" or "equipment" or "member";
+      bool partyScope = c.Kind is "form" or "activeForm" or "ability" or "effectiveAbility" or "weapon" or "equipment" or "member" or "experience" or "currency" or "level" or "rank" or "item" or "learned";
       Require(c.Terms is null && (c.Scope is null || partyScope && c.Scope is "any" or "controlled") &&
-        (c.Kind == "counter" ? c.Minimum is >= 0 : c.Minimum is null) &&
+        (c.Kind is "counter" or "level" or "experience" or "currency" or "rank" or "item" ? c.Minimum is >= 0 : c.Minimum is null) &&
         (c.Kind == "outcome" ? c.Outcome is not null : c.Outcome is null), "Invalid condition fields.");
       var id = c.Id ?? "";
-      if (c.Kind != "goal") Id(id);
+      if (c.Kind is not ("goal" or "level" or "experience" or "currency")) Id(id);
       Require(c.Kind switch {
         "stageCleared" => world.Stages.ContainsKey(id),
         "outcome" => world.Stages.TryGetValue(id, out var stage) && stage.Outcomes.ContainsKey(c.Outcome!),
@@ -174,6 +177,12 @@ internal sealed partial class SandboxContent {
         "ability" or "effectiveAbility" => Characters?.Abilities?.ContainsKey(id) == true,
         "weapon" => Loadout?.Weapons?.ContainsKey(id) == true,
         "equipment" => Loadout?.Equipment?.ContainsKey(id) == true,
+        "level" => c.Id is null && Rpg is { } levels && c.Minimum >= 1 && c.Minimum <= levels.Thresholds.Count,
+        "experience" => c.Id is null && Rpg is { } xp && c.Minimum <= xp.Thresholds[^1],
+        "currency" => c.Id is null && Rpg is { } purse && c.Minimum <= purse.CurrencyCap,
+        "rank" => Rpg?.Ranks?.GetValueOrDefault(id) is { } rank && c.Minimum >= rank.Min && c.Minimum <= rank.Max,
+        "item" => Rpg?.Items?.GetValueOrDefault(id) is { } item && c.Minimum >= 1 && c.Minimum <= item.Stack,
+        "learned" => Rpg?.Learn?.ContainsKey(id) == true,
         "member" => Party?.Members.Any(m => m.Id == id) == true,
         "goal" => c.Id is null,
         "signal" or "key" => Definitions.Values.Any(s => HasLocal(s, c)),
@@ -183,6 +192,7 @@ internal sealed partial class SandboxContent {
 
     void Grant(ProgressionGrant? grant) {
       if (grant is null) return;
+      if (grant.Rpg is { } reward) ValidateRpgReward(Rpg, reward);
       Unique(grant.Discover);
       Unique(grant.Unlock);
       Require((grant.Discover ?? []).Concat(grant.Unlock ?? []).All(world.Nodes.ContainsKey) &&

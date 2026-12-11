@@ -1,0 +1,36 @@
+{
+  "id": "k-plat:sandbox",
+  "rules": "world-rules.json",
+  "input": "rpg-input.json",
+  "art": "art",
+  "entry": "rpg-hub",
+  "scenes": {
+    "rpg-hub": "tiled/rpg-hub.json",
+    "rpg-path": "tiled/rpg-path.json",
+    "rpg-field": "tiled/rpg-field.json",
+    "rpg-vault": "tiled/rpg-vault.json"
+  },
+  "profiles": [
+    "precise.json",
+    "momentum.json",
+    "combat/hybrid.json",
+    "traversal/agile.json",
+    "traversal/river.json",
+    "traversal/aerial.json",
+    "traversal/all.json",
+    "exotic/grappler.json",
+    "exotic/puller.json",
+    "exotic/gravity.json",
+    "exotic/crawler.json",
+    "exotic/lab.json"
+  ],
+  "combat": "combat/rpg-catalog.json",
+  "environment": "environment/power-catalog.json",
+  "physical": "physical/catalog.json",
+  "characters": "party-characters.json",
+  "loadout": "rpg-loadouts.json",
+  "vehicles": "vehicle-catalog.json",
+  "party": "rpg-party.json",
+  "world": "rpg-world.json",
+  "rpg": "rpg.json"
+}

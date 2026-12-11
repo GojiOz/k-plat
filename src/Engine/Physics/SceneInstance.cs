@@ -300,8 +300,11 @@ public sealed class SceneInstance {
   }
 
   public void BindCharacter(Motor motor, CharacterRun run, PhysicalSettings? physical = null) {
+    run.Loadout?.BindRpg(run.Rpg);
     run.Loadout?.Configure(run.Form);
     motor.Character = run;
+    run.Resources.Configure(run.Rpg);
+    Combat?.RefreshRpg();
     motor.CharacterPhysical = physical;
   }
 

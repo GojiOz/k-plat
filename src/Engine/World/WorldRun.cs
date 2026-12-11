@@ -48,10 +48,11 @@ public sealed class WorldRun(WorldCatalog catalog, LoadoutClaims? sharedClaims =
     InAttempt = true;
   }
 
-  public bool CanGrant(ProgressionGrant? grant, Motor actor) {
+  public bool CanGrant(ProgressionGrant? grant, Motor actor, PartyRun? party = null, SceneInstance? scene = null) {
     if (grant is null) return true;
     var run = actor.Character;
-    return (grant.Form is null || run is not null && (run.IsUnlocked(grant.Form) || run.CanGrantForm(grant.Form))) &&
+    return (grant.Rpg is null || run?.Rpg?.Run.CanGrant(run, grant.Rpg, party, scene) == true) &&
+      (grant.Form is null || run is not null && (run.IsUnlocked(grant.Form) || run.CanGrantForm(grant.Form))) &&
       (grant.Ability is null || run is { Available: true } && (run.Resources.Owned(grant.Ability) || run.CanGrantAbility(grant.Ability))) &&
       (grant.Weapon is null || run?.Loadout?.CanOwnWeapon(grant.Weapon) == true);
   }
@@ -63,7 +64,7 @@ public sealed class WorldRun(WorldCatalog catalog, LoadoutClaims? sharedClaims =
 
   public bool Cleared(string node) => clearedNodes.Contains(node);
 
-  public void Complete(string id, StageOutcome outcome, long score, int deaths, Motor actor) {
+  public void Complete(string id, StageOutcome outcome, long score, int deaths, Motor actor, PartyRun? party = null, SceneInstance? scene = null) {
     string stage = StageId;
     long delta = Math.Max(0, score - ScoreBaseline);
     int losses = Math.Max(0, deaths - DeathBaseline);
@@ -78,7 +79,7 @@ public sealed class WorldRun(WorldCatalog catalog, LoadoutClaims? sharedClaims =
           BestScore = Math.Max(first.BestScore, delta), FewestDeaths = Math.Min(first.FewestDeaths, losses) };
       }
     }
-    Grant($"outcome:{stage}/{id}", outcome.Grant, actor, outcome.RepeatReward);
+    Grant($"outcome:{stage}/{id}", outcome.Grant, actor, outcome.RepeatReward, party, scene);
     Result = (stage, id, outcome, Ticks, delta, losses);
     InAttempt = outcome.Destination == "stay";
   }
@@ -118,6 +119,12 @@ public sealed class WorldRun(WorldCatalog catalog, LoadoutClaims? sharedClaims =
         "ability" => run.Resources.Owned(id),
         "effectiveAbility" => run.EffectiveAbility(id),
         "weapon" => run.Loadout?.OwnsWeapon(id) == true,
+        "level" => run.Rpg is { Enabled: true, Catalog.Experience: true } level && level.Level >= condition.Minimum,
+        "experience" => run.Rpg is { Enabled: true, Catalog.Experience: true } xp && xp.Experience >= condition.Minimum,
+        "currency" => run.Rpg is { Enabled: true, Catalog.Inventory: true } purse && purse.Run.Currency >= condition.Minimum,
+        "rank" => run.Rpg is { Enabled: true, Catalog.Attributes: true } stats && stats.Rank(id) >= condition.Minimum,
+        "item" => run.Rpg is { Enabled: true, Catalog.Inventory: true } inventory && inventory.Inventory.Count(id) >= condition.Minimum,
+        "learned" => run.Rpg is { Enabled: true } learned && learned.Learned(id),
         "equipment" => run.Loadout?.OwnsEquipment(id) == true,
         _ => false
       })
@@ -130,7 +137,7 @@ public sealed class WorldRun(WorldCatalog catalog, LoadoutClaims? sharedClaims =
 
   public long? FirstClear(string stage) => firstClears.TryGetValue(stage, out long tick) ? tick : null;
 
-  public void Grant(string provenance, ProgressionGrant? grant, Motor actor, bool repeat = false) {
+  public void Grant(string provenance, ProgressionGrant? grant, Motor actor, bool repeat = false, PartyRun? party = null, SceneInstance? scene = null) {
     if (!claims.Add(provenance) && !repeat || grant is null) return;
     discovered.UnionWith(grant.Discover ?? []);
     discovered.UnionWith(grant.Unlock ?? []);
@@ -142,6 +149,7 @@ public sealed class WorldRun(WorldCatalog catalog, LoadoutClaims? sharedClaims =
     foreach (var (id, value) in grant.Add ?? new Dictionary<string, int>())
       counters[id] = (int)Math.Clamp((long)counters.GetValueOrDefault(id) + value, 0, int.MaxValue);
     var run = actor.Character;
+    if (grant.Rpg is { } reward) run!.Rpg!.Run.Commit(run, reward, party, provenance, repeat, scene);
     if (grant.Form is { } form && !run!.IsUnlocked(form)) run.CommitWorldUnlock(new(UnlockKind.Form, form));
     if (grant.Ability is { } ability) run!.CommitWorldUnlock(new(UnlockKind.Ability, ability));
     if (grant.Weapon is { } weapon) run!.Loadout!.GrantWeapon(weapon);

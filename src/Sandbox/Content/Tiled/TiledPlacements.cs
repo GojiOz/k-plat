@@ -83,6 +83,9 @@ internal sealed partial class TiledImporter {
             obj.Text("hint"), obj.Bool("goal", false), obj.Text("boss")));
           break;
         case "Pickup" when obj.Has("pickup"):
+        case "RpgPickup":
+          obj.RequireProperties("pickup", "activation");
+          goto case "PowerUp";
         case "PowerUp":
         case "Loadout":
           obj.Node.Require(!obj.Has("hp") && !obj.Has("ammo"), "typed pickup cannot also specify hp or ammo");
@@ -90,7 +93,7 @@ internal sealed partial class TiledImporter {
           CombatValidation.Id(pickup);
           string activationMode = obj.Text("activation") ?? "overlap";
           obj.Node.Require(activationMode is "overlap" or "interact", "invalid pickup activation");
-          loadout.Add(new(obj.Id, Area(obj), pickup, activationMode));
+          loadout.Add(new(obj.Id, Area(obj), pickup, activationMode, RequiresRpg: obj.Kind == "RpgPickup"));
           break;
         case "Unlock":
           string kind = obj.Required("kind");

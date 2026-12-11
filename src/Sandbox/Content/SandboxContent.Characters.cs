@@ -20,7 +20,7 @@ internal sealed partial class SandboxContent {
   public FormTarget? CharacterTarget(string scene, string form) => forms.GetValueOrDefault((scene, form));
 
   public CharacterRun CreateCharacter(string id, LoadoutClaims? claims = null,
-    HashSet<(string Scene, string Placement)>? unlocks = null) {
+    HashSet<(string Scene, string Placement)>? unlocks = null, RpgRun? rpg = null) {
     var catalog = Characters!;
     var spec = catalog.Characters[id];
     var definitions = spec.Forms.Select(form => catalog.Forms[form].Policy(form));
@@ -35,6 +35,7 @@ internal sealed partial class SandboxContent {
     }
     return new(id, spec.BaseForm, spec.StartingForm ?? spec.BaseForm, definitions,
       spec.UnlockedForms ?? [], resources, spec.RetainOnDeath, Ammo(spec.StartingForm ?? spec.BaseForm) ?? Ammo(spec.BaseForm), unlocks) {
+      Rpg = rpg is null ? null : new(rpg, id),
       Loadout = Loadout is null ? null : new(Loadout, spec.Loadout,
         spec.Forms.ToDictionary(form => form, form => catalog.Forms[form].Loadout),
         spec.StartingWeapons ?? [], spec.StartingEquipment ?? [], claims)
@@ -165,7 +166,7 @@ internal sealed partial class SandboxContent {
           if (CombatRules[scene].Enabled)
             spawn = new("player", definition.Entry, actor!, policy!, effectiveMovement, physical, settings);
           forms.Add((scene, id), new(size, settings, spawn, physical,
-            policy is null ? null : policy.Damage == "oneHit" ? 1 : policy.Hp));
+            policy is null ? null : policy.Damage == "oneHit" ? 1 : policy.Hp, policy?.Damage == "oneHit"));
           var probe = new SceneInstance(definition);
           if (spawn is not null) probe.EnableCombat(Catalog!, CombatRules[scene], Enemies[scene], spawn);
           ValidateEntries(probe, size, $"{scene}/{id}");

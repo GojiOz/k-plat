@@ -4,7 +4,7 @@ namespace KPlat.Engine;
 
 public sealed class PartyRun(IReadOnlyList<PartyMember> members, PartyMember leader, string defeat,
   Func<string, string, FormTarget?> resolve, Func<string, PartyRules> rules,
-  Action<SceneInstance, Motor, CharacterRun, FormTarget?> bind) {
+  Action<SceneInstance, Motor, CharacterRun, FormTarget?> bind, int maxSize = 8) {
   public IReadOnlyList<PartyMember> Members { get; } = members;
   public PartyMember Active { get; private set; } = leader;
   public string DefeatPolicy => defeat;
@@ -50,7 +50,7 @@ public sealed class PartyRun(IReadOnlyList<PartyMember> members, PartyMember lea
     old.Body = null;
     Vector2 fallback = combat.Checkpoint is { } checkpoint
       ? new(checkpoint.X, checkpoint.Y) : scene.Arrival ?? combat.Player.Spawn.Feet;
-    var next = rules(scene.Definition.Id).AllowSwitch == false ? null : Members.FirstOrDefault(m => m.Controllable && !m.Downed && !m.Parked && !m.Character.PendingReturn &&
+    var next = rules(scene.Definition.Id).AllowSwitch == false ? null : Members.FirstOrDefault(m => m.Recruited && m.Controllable && !m.Downed && !m.Parked && !m.Character.PendingReturn &&
       Target(scene, m)?.Combat is not null && (m.Body?.Alive == true ||
         scene.SafeArrival(fallback, Target(scene, m)!.Size)));
     if (next is null || combat.Rules.Lives > 0 && combat.Lives <= 0) {
@@ -78,8 +78,8 @@ public sealed class PartyRun(IReadOnlyList<PartyMember> members, PartyMember lea
     }
   }
 
-  public bool Eligible(SceneInstance scene, PartyMember member) => !member.Downed &&
-    (member.Controllable || member.Companion) &&
+  public bool Eligible(SceneInstance scene, PartyMember member) => member.Recruited && !member.Downed &&
+    (member.Controllable || member.Follows) &&
     (member == Active || rules(scene.Definition.Id).Enabled != false && Target(scene, member) is not null);
 
   internal void ReviveLeader() {
@@ -92,7 +92,7 @@ public sealed class PartyRun(IReadOnlyList<PartyMember> members, PartyMember lea
     if (scene.Combat is null || rules(scene.Definition.Id).Enabled == false) return;
     foreach (var marker in scene.Definition.Markers?.PartySpawns ?? []) {
       var member = Members.Single(m => m.Id == marker.Member);
-      if (!member.Companion || member == Active || member.Downed || member.Parked || member.Body is not null) continue;
+      if (!member.Recruited || !member.Follows || member == Active || member.Downed || member.Parked || member.Body is not null) continue;
       if (Target(scene, member) is { Combat: { } spawn } target &&
           scene.SafeArrival(marker.Feet, target.Size) && !scene.Combat.Player.Motor.Collider.Overlaps(Body(marker.Feet, target.Size)))
         Restore(scene, member, scene.Combat.CreatePartyActor(Spawn(member, spawn, marker.Feet)), target);
@@ -114,7 +114,7 @@ public sealed class PartyRun(IReadOnlyList<PartyMember> members, PartyMember lea
     error = null;
     string mode = exit.Party ?? rules(room.Definition.Id).Travel ?? "follow";
     var followers = Allies(source.Definition.Id).ToArray();
-    var dormant = Members.Where(m => m != Active && m.Companion && !m.Downed && !m.Parked && m.Body is null)
+    var dormant = Members.Where(m => m != Active && m.Recruited && m.Follows && !m.Downed && !m.Parked && m.Body is null)
       .OrderBy(m => m.Id, StringComparer.Ordinal);
     if (mode == "reject" && followers.Length > 0 ||
         followers.Length > 0 && (source.Vehicles?.Occupied is not null || source.Physical?.Carrier == actor)) {
@@ -199,6 +199,47 @@ public sealed class PartyRun(IReadOnlyList<PartyMember> members, PartyMember lea
     };
   }
 
+  public bool CanRecruit(SceneInstance scene, string id) => RecruitmentDenial(scene, id) is null;
+
+  public string? RecruitmentDenial(SceneInstance scene, string id) {
+    if (rules(scene.Definition.Id).Enabled == false) return "The party is unavailable here.";
+    if (Members.FirstOrDefault(m => m.Id == id) is not { } member) return "Unknown candidate.";
+    if (member.Recruited) return "This candidate already joined.";
+    if (Members.Count(m => m.Recruited) >= maxSize) return "The party is full.";
+    if (Target(scene, member) is null) return "This candidate is restricted here.";
+    if (member.Companion && !member.ReserveFallback && RecruitmentPosition(scene, member) is null)
+      return "No safe position for the companion.";
+    return null;
+  }
+
+  internal void Recruit(SceneInstance scene, string id) {
+    var member = Members.Single(m => m.Id == id);
+    member.Recruited = true;
+    if (!member.Companion) return;
+    if (RecruitmentPosition(scene, member) is not { } feet) {
+      member.WaitingInReserve = true;
+      return;
+    }
+    var target = Target(scene, member)!;
+    var combat = scene.Combat!;
+    Restore(scene, member, combat.CreatePartyActor(Spawn(member, target.Combat!, feet)), target);
+    scene.TravelOccupancy(combat.Player.Motor);
+  }
+
+  private Vector2? RecruitmentPosition(SceneInstance scene, PartyMember member) {
+    if (scene.Combat is not { } combat || scene.Vehicles?.Occupied is not null || scene.Physical?.Carried is not null ||
+        Target(scene, member) is not { Combat: not null } target) return null;
+    var player = combat.Player.Motor;
+    var anchor = scene.Definition.Markers?.PartySpawns?.FirstOrDefault(m => m.Member == member.Id);
+    IEnumerable<Vector2> choices = anchor is null
+      ? Enumerable.Range(1, 6).Select(i => player.Feet + new Vector2((i % 2 == 0 ? 1 : -1) * ((i + 1) / 2) * 96, 0))
+      : [anchor.Feet];
+    foreach (var position in choices)
+      if (scene.SafeArrival(position, target.Size) && scene.Spawn(target.Size, position).Grounded &&
+          !player.Collider.Overlaps(Body(position, target.Size))) return position;
+    return null;
+  }
+
   internal void Recover(SceneInstance scene) {
     if (defeat != "checkpoint" || rules(scene.Definition.Id).Enabled == false || scene.Combat?.Checkpoint is not { } checkpoint) return;
     foreach (var member in Members.Where(m => m.Downed && m != Active)) {
@@ -217,7 +258,7 @@ public sealed class PartyRun(IReadOnlyList<PartyMember> members, PartyMember lea
       member.Downed = false;
       // A checkpoint restores HP only. Captured ammo and recovery remain unchanged.
       member.State = member.State is { } previous ? previous with { Hp = spawn.Policy.Hp } : null;
-      if (member.Companion) Restore(scene, member, scene.Combat.CreatePartyActor(Spawn(member, spawn, arrival.Value)), target);
+      if (member.Follows) Restore(scene, member, scene.Combat.CreatePartyActor(Spawn(member, spawn, arrival.Value)), target);
     }
     scene.TravelOccupancy(scene.Combat.Player.Motor);
   }
@@ -241,7 +282,7 @@ public sealed class PartyRun(IReadOnlyList<PartyMember> members, PartyMember lea
     int index = Members.ToList().IndexOf(Active);
     var next = Enumerable.Range(1, Members.Count - 1)
       .Select(step => Members[(index + direction * step + Members.Count) % Members.Count])
-      .FirstOrDefault(m => m.Controllable && !m.Downed && !m.Parked && !m.Character.PendingReturn && Target(scene, m) is not null);
+      .FirstOrDefault(m => m.Recruited && m.Controllable && !m.Downed && !m.Parked && !m.Character.PendingReturn && Target(scene, m) is not null);
     if (next is null) return Reject("No eligible party member.");
     var target = Target(scene, next)!;
     var body = next.Body;
@@ -261,7 +302,7 @@ public sealed class PartyRun(IReadOnlyList<PartyMember> members, PartyMember lea
     combat?.CancelInput();
     old.Character.CancelInput();
     scene.Physical?.DetachForTravel(actor);
-    if (!live || !old.Companion || config.BlockedMembers?.Contains(old.Id) == true) {
+    if (!live || !old.Follows || config.BlockedMembers?.Contains(old.Id) == true) {
       old.Body = null;
       actor.Character = null;
     }
@@ -274,7 +315,7 @@ public sealed class PartyRun(IReadOnlyList<PartyMember> members, PartyMember lea
       nextMotor = body!.Motor;
     } else {
       Active = next;
-      travel.UseMemberState(next.State, target.MaxHp, next.Character.InitialFiniteAmmo);
+      travel.UseMemberState(next.State, target.EffectiveHp(next.Character), next.Character.InitialFiniteAmmo);
       nextMotor = scene.Spawn(target.Size, actor.Feet, target.Traversal);
       scene.ConfigureArrival(nextMotor, next.Facing);
       nextMotor.Locomotion?.InheritPartyLimits(next.PriorMotor?.Locomotion, nextMotor.Grounded);

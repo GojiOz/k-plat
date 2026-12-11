@@ -10,6 +10,7 @@ public sealed class CombatProjectile(string owner, string team, Vector2 origin, 
   public Vector2 Previous { get; internal set; } = origin;
   public Vector2 Velocity { get; } = velocity;
   public int Remaining { get; internal set; } = spec.Lifetime;
+  internal CharacterRun? Credit { get; init; }
   internal int Born { get; set; }
   public ProjectileSpec Spec { get; } = spec;
   public MoveSpec Move { get; } = move;

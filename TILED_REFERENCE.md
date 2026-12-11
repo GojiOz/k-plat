@@ -170,3 +170,17 @@ Each class accepts `activation` (string, `overlap` by default or `interact`), `p
 To add a route, create or reuse an editable room, register its scene sidecar in the manifest and include the scene ID in the stage's `rooms`. A stage can include multiple rooms connected with ordinary exits. Define the node and its region, then link it from a map node or point a `StagePortal` at it. For a secret path, start the destination hidden and locked and give a `StageOutcome` at the alternate exit a grant to unlock the destination. Configure retry in the stage record. Use fresh attempts only for stages with exclusive room ownership. To author a connected capability gate, define the condition in the world catalog and reference it on the ordinary exit. Use a second door or traversal route for backtracking if appropriate.
 
 The demo files are in `content/tiled/maps/world-*.tmj`. Open `content/tiled/k-plat.tiled-project` to use the class definitions. The region layouts live in `content/world.json`. Tiled's world-file format is unnecessary. Run the world manifest with `--validate-content` after an edit to check types, destinations, references and PNG headers.
+
+## RPG Lab markers
+
+Open `maps/rpg-hub.tmj`, `maps/rpg-path.tmj`, `maps/rpg-field.tmj` and `maps/rpg-vault.tmj` in the included Tiled project. Keep the editable Gameplay rectangles and points separate from the decorative sign image layers.
+
+| Class | Placement and required fields | Optional fields |
+| --- | --- | --- |
+| `RpgPickup` | Positive axis-aligned rectangle. String `pickup` references a loadout pickup that carries an `rpg` payload. | String `id` (defaults to `object:<number>`), string `activation` (default `overlap`, or `interact`). |
+| `Progression` | Positive rectangle. String `target` references a named world discovery/grant. Put XP, item or recruitment payloads in that grant. | Existing activation, priority, condition, hint, goal and boss fields apply. |
+| `Companion` | Point at a grounded, clear position. String `member` references the candidate/member. Active recruitment uses its position when authored in the current room. | Existing companion policy fields. |
+| `Actor` | Existing actor point. Give it a stable string `id` so the RPG catalog can reference `scene/placement` in `defeats`. | Existing actor placement fields. |
+| `StageOutcome` and `Exit` | Existing world outcome and named exit rectangles. Use a world outcome grant or condition referencing the RPG catalog. | Existing world and travel fields. |
+
+For a salve stack, place an `RpgPickup` rectangle on walkable ground and set `pickup = rpg:salve`. Add a `Progression` marker with `target = rivet` and `activation = interact` to send the same recruitment grant used in Copperline Station. Move the actor or marker without changing its stable ID when preserving existing provenance. Rebuild and run the RPG manifest with `--validate-content` after editing.

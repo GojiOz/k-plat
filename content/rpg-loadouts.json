@@ -1,0 +1,176 @@
+{
+  "weapons": {
+    "power:standard": {
+      "name": "Arc Driver",
+      "category": "hand",
+      "replaceRanged": true,
+      "shot": "shot",
+      "icon": "power-standard"
+    },
+    "power:rapid": {
+      "name": "Reactor Repeater",
+      "category": "hand",
+      "replaceRanged": true,
+      "shot": "rapid-shot",
+      "icon": "power-rapid",
+      "reserve": "power:cells",
+      "charged": "power-shot",
+      "chargeTicks": 24
+    },
+    "power:ion": {
+      "name": "Ion Lance",
+      "category": "hand",
+      "replaceRanged": true,
+      "shot": "ion-shot",
+      "icon": "power-ion",
+      "reserve": "power:ion"
+    },
+    "power:axle": {
+      "name": "Axle Repeater",
+      "category": "axle",
+      "replaceRanged": true,
+      "shot": "rapid-shot",
+      "icon": "power-rapid",
+      "reserve": "power:cells",
+      "muzzleY": -32
+    },
+    "power:wing": {
+      "name": "Wing Lance",
+      "category": "wing",
+      "replaceRanged": true,
+      "shot": "ion-shot",
+      "icon": "power-ion",
+      "reserve": "power:ion"
+    }
+  },
+  "reserves": {
+    "power:cells": {
+      "max": 24,
+      "initial": 14
+    },
+    "power:ion": {
+      "max": 12,
+      "initial": 6
+    }
+  },
+  "equipment": {
+    "power:boots": {
+      "name": "Spring Boots",
+      "slot": "feet",
+      "category": "mobility",
+      "modifiers": {
+        "jump": 1.22
+      }
+    },
+    "power:plating": {
+      "name": "Laminate",
+      "slot": "body",
+      "category": "armor",
+      "modifiers": {
+        "resistance": 0.7
+      },
+      "reserveMax": {
+        "power:cells": 8
+      }
+    },
+    "rpg:treads": {
+      "name": "Copper Treads",
+      "slot": "feet",
+      "category": "gear",
+      "modifiers": {
+        "speed": 1.12
+      }
+    }
+  },
+  "effects": {
+    "power:surge": {
+      "lifetime": "timed",
+      "duration": 480,
+      "modifiers": {
+        "speed": 1.4,
+        "acceleration": 1.25
+      },
+      "ability": "burst"
+    },
+    "power:shield": {
+      "lifetime": "timed",
+      "duration": 360,
+      "invulnerable": [
+        "contact",
+        "impact",
+        "hazard"
+      ]
+    }
+  },
+  "pickups": {
+    "power:cells": {
+      "reserve": "power:cells",
+      "amount": 10,
+      "renewTicks": 600
+    },
+    "power:ion": {
+      "reserve": "power:ion",
+      "amount": 5,
+      "renewTicks": 600
+    },
+    "power:surge": {
+      "effect": "power:surge",
+      "renewTicks": 600
+    },
+    "power:shield": {
+      "effect": "power:shield",
+      "renewTicks": 600
+    },
+    "power:boots": {
+      "equipment": "power:boots"
+    },
+    "power:plating": {
+      "equipment": "power:plating"
+    },
+    "power:ion-grant": {
+      "weapon": "power:ion"
+    },
+    "power:tier": {
+      "form": "overdrive",
+      "activateForm": true
+    },
+    "power:dash-license": {
+      "ability": "burst"
+    },
+    "rpg:salve": {
+      "rpg": {
+        "items": {
+          "salve": 2
+        }
+      }
+    },
+    "rpg:treads": {
+      "rpg": {
+        "items": {
+          "treads": 1
+        }
+      }
+    },
+    "rpg:tonic": {
+      "rpg": {
+        "items": {
+          "tonic": 1
+        }
+      }
+    },
+    "rpg:cells": {
+      "rpg": {
+        "items": {
+          "cells": 1
+        }
+      }
+    },
+    "rpg:ore": {
+      "rpg": {
+        "items": {
+          "ore": 1
+        }
+      }
+    }
+  }
+}

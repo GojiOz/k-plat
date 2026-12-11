@@ -803,6 +803,28 @@
           "value": ""
         }
       ]
+    },
+    {
+      "id": 30,
+      "name": "RpgPickup",
+      "type": "class",
+      "color": "#ff8bcdb2",
+      "drawFill": true,
+      "useAs": [
+        "object"
+      ],
+      "members": [
+        {
+          "name": "pickup",
+          "type": "string",
+          "value": ""
+        },
+        {
+          "name": "activation",
+          "type": "string",
+          "value": "overlap"
+        }
+      ]
     }
   ]
 }

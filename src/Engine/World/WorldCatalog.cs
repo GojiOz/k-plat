@@ -28,7 +28,8 @@ public sealed record WorldCatalog(string Start, IReadOnlyDictionary<string, Worl
   private static ProgressionGrant? Grant(ProgressionGrant? grant) => grant is null ? null : grant with {
     Discover = List(grant.Discover), Unlock = List(grant.Unlock),
     Flags = grant.Flags?.ToFrozenDictionary(StringComparer.Ordinal),
-    Add = grant.Add?.ToFrozenDictionary(StringComparer.Ordinal)
+    Add = grant.Add?.ToFrozenDictionary(StringComparer.Ordinal),
+    Rpg = grant.Rpg is { } rpg ? rpg with { Items = rpg.Items?.ToFrozenDictionary(StringComparer.Ordinal) } : null
   };
 
   private static IReadOnlyList<string>? List(IReadOnlyList<string>? values) =>

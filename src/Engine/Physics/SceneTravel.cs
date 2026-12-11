@@ -78,7 +78,7 @@ public sealed class SceneTravel(TravelRules? game = null) {
       ? null : ProgressionEnabled;
     if (Enabled(scene.Definition) && scene.Combat is not ({ Freeze: > 0 } or { GameOver: true } or { RespawnPending: true }))
       CollectRecovery(scene);
-    if (actor.Character is { Loadout: { } loadout } run) tuning = loadout.Tune(run.Form, tuning, session);
+    if (actor.Character is { } run) tuning = run.Tune(tuning, session);
     if (scene.Combat is { } combat) {
       int before = combat.Deaths;
       int tick = combat.TickIndex;
@@ -117,7 +117,7 @@ public sealed class SceneTravel(TravelRules? game = null) {
       var next = controlled.Character!.ActivatePickup(scene, controlled, form, formTarget?.Invoke(form));
       if (next == controlled) return false;
       controlled = replacement = next;
-      if (scene.Combat is null) ClampDormantHp(formTarget?.Invoke(form)?.MaxHp);
+      if (scene.Combat is null) ClampDormantHp(formTarget?.Invoke(form)?.EffectiveHp(controlled.Character));
       return true;
     }
   }
@@ -300,7 +300,7 @@ public sealed class SceneTravel(TravelRules? game = null) {
     room.ArrivalId = entryName;
     room.ArrivalFacing = arriving.Facing;
     if (room.Combat is { } combat && target.Spawn is { } spawn) {
-      arriving = combat.Arrive(spawn with { Feet = feet }, resources, preCombatDeaths);
+      arriving = combat.Arrive(spawn with { Feet = feet }, resources, preCombatDeaths, actor.Character);
       room.ConfigureArrival(arriving, facing == 0 ? controller.Facing : facing);
       if (resources is null && actor.Character is { } run) combat.SeedCharacterAmmo(run);
       resources = combat.Capture(resources);

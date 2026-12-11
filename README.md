@@ -1,6 +1,6 @@
 # K-Plat
 
-K-Plat is a native, single-player 2D platformer framework. Milestone 1 ships a playable movement and physics sandbox with a labeled course and a practice variant. Milestone 2 adds a shared combat course with numeric-HP and one-hit arcade rules. Milestone 3A adds a dynamic environment course with external object placements. Milestone 3B adds a physical interaction course with props, carrying, throws, pressure plates and creature riding. Milestone 3C.1 adds a conventional locomotion course with profile-specific traversal. Milestone 3C.2 adds an exotic traversal lab for grappling, swinging, gravity reversal and surface crawling. Milestone 4A adds an editable Tiled introduction and feature gallery, with the same runtime as the eight legacy courses. Milestone 4B connects the Tiled courses and a new Pump Annex through named arrivals, run state and camera zones. Milestone 5A adds a separate character lab with a run-start roster, transformations and resource-limited abilities across two connected Tiled rooms. Milestone 5B adds a separate power-up and loadout lab with typed pickups, equipment, and the Switchback triple changer. Milestone 5C.1 adds the Vehicle Yard and Range Bay with independent possessable mounts and vehicles. Milestone 5C.2 adds the Expedition and Reserve Labs with AI companions, independent character state and playable party switching. Milestone 6A adds the World Lab with stage selections, branching routes and in-memory progression. All courses use original placeholder art.
+K-Plat is a native, single-player 2D platformer framework. Milestone 1 ships a playable movement and physics sandbox with a labeled course and a practice variant. Milestone 2 adds a shared combat course with numeric-HP and one-hit arcade rules. Milestone 3A adds a dynamic environment course with external object placements. Milestone 3B adds a physical interaction course with props, carrying, throws, pressure plates and creature riding. Milestone 3C.1 adds a conventional locomotion course with profile-specific traversal. Milestone 3C.2 adds an exotic traversal lab for grappling, swinging, gravity reversal and surface crawling. Milestone 4A adds an editable Tiled introduction and feature gallery, with the same runtime as the eight legacy courses. Milestone 4B connects the Tiled courses and a new Pump Annex through named arrivals, run state and camera zones. Milestone 5A adds a separate character lab with a run-start roster, transformations and resource-limited abilities across two connected Tiled rooms. Milestone 5B adds a separate power-up and loadout lab with typed pickups, equipment, and the Switchback triple changer. Milestone 5C.1 adds the Vehicle Yard and Range Bay with independent possessable mounts and vehicles. Milestone 5C.2 adds the Expedition and Reserve Labs with AI companions, independent character state and playable party switching. Milestone 6A adds the World Lab with stage selections, branching routes and in-memory progression. Milestone 6B adds the optional Copperline RPG Lab with per-member levels and ranks, inventory, manual equipment, learning and recruitment. All courses use original placeholder art.
 
 ## Build and run
 
@@ -18,6 +18,7 @@ dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --vehicles
 dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --party
 dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --party-reserve
 dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --world
+dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --rpg
 dotnet run --project tests/Simulation/Simulation.csproj --no-build
 dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --validate-content
 dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --characters --validate-content
@@ -26,6 +27,7 @@ dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --vehicles --valid
 dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --party --validate-content
 dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --party-reserve --validate-content
 dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --world --validate-content
+dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --rpg --validate-content
 dotnet publish src/Sandbox/Sandbox.csproj -c Release -r win-x64 --self-contained false
 ```
 
@@ -273,3 +275,28 @@ The selector and results screens freeze play, including party timers. Back close
 6. Open `content/tiled/k-plat.tiled-project` in Tiled, inspect the tower's normal and secret markers, and check the station's `condition` property. Validate edited content with `--world --validate-content`. Check that held confirm does not launch the next stage while leaving results, and test the controls with a physical gamepad.
 
 World progress lasts for the current process and resets with F2. The world model supports finite authored rooms, stage records, small boolean/counter conditions and explicit grants. Disk saves, RPG inventory and XP, recruitment, narrative scripting and procedural generation are outside 6A.
+
+## Copperline RPG Lab
+
+Launch with `--rpg`. Copperline Station connects to the movement-only Survey Path, Training Field and Copperline Vault. The sheet and HUD are specific to games that enable RPG progression. The default sandbox and all six previous lab launches keep their original controls and gameplay.
+
+| Action | Keyboard | Controller 1 |
+| --- | --- | --- |
+| Open or close the character sheet | P | Back + left face button |
+| Change the sheet's target member | A/D or Left/Right | Left stick or D-pad left/right |
+| Navigate sheet rows | W/S or Up/Down | Left stick or D-pad up/down |
+| Allocate, learn, use, equip or transfer selected row | K or Space | Bottom face button |
+| Close the sheet | P or Tab | Back + left face button or Start |
+| Interact with markers and doors | E | Right face button, when available |
+| Switch the controlled member in play | M/N | Back + right/left bumper |
+| Retry the current stage | F5 | Back + bottom face button |
+| Diagnostics / fresh run | F1 / F2 | Unbound |
+
+1. Walk east through Station. Collect the salves, Copper Treads, surge tonic and flux vial. The fifth distinct stack, ore, stays on the ground while the four-slot pouch is full. Open the sheet, equip the treads and compare movement with them unequipped. Consume the tonic and repeat while the surge is active and after transforming. The tonic frees one slot for the seal.
+2. Interact at the Survey Path door and then at the calibration beacon. It awards 25 XP and 5 brass in a movement-only room. Both level thresholds are crossed, Grit rises automatically and the sheet shows the new points. Spend an attribute point on Drive and a skill point on Ion Handling, then spend an ability point on Ion Training. Cycle your weapons with Z/X or Back + D-pad up/down. Check that the HP maximum rose without filling the new HP. Use a salve in combat and try it again at full health.
+3. Take the east door to the Training Field. A Drive rank lets an ordinary grounded slash defeat the sentry in one hit. The sentry awards XP and brass and drops copper ore. Compare the station shortcut before and after Ion Training. The west door through Survey Path remains open.
+4. Spend 3 brass at Rivet's station to recruit a playable reserve, or spend it at Beacon's station to recruit an active companion. Station supports two recruited members total, including Switchback. Try the other marker with enough brass after filling the party. With Rivet recruited, change the sheet target, transfer the treads and switch control in play. Compare individual levels and equipment with the shared inventory and brass.
+5. Enter the Vault using the station lift or the Training Field bypass. Attack the Warden during its open phase. Its defeat divides XP among recruited members. At the seal marker, check that there is room for the completion token, leave and re-enter the marker if it previously refused the reward, then interact to receive XP, brass and the seal and return to Station. Retry the Vault and revisit the Warden's placement and outcome. Check the one-shot rewards and F2's fresh run.
+6. Open and close the sheet while holding Jump or an attack. Check world clocks with F1 and test focus loss, native keyboard navigation and controller chords. Open `content/tiled/k-plat.tiled-project`, move a supply marker in `rpg-hub.tmj`, rebuild and validate the RPG manifest. See [TILED_REFERENCE.md](TILED_REFERENCE.md).
+
+The sheet uses keyboard/controller navigation. HP consumables require a living combat body. Reserve members can spend points and use compatible non-HP payloads. Active join needs a safe grounded position. Dismissal, respec, discard, revival items, shops, quests and disk saves are outside the playable lab.

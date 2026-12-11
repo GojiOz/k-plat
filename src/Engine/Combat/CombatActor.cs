@@ -7,8 +7,9 @@ public sealed class CombatActor {
   public Motor Motor { get; }
   public ActorSpec Spec => Spawn.Spec;
   public ResolvedActorPolicy Policy => Spawn.Policy;
-  public float MaxHp => Policy.Damage == "oneHit" ? 1 : Policy.Hp;
+  public float MaxHp => Policy.Damage == "oneHit" ? 1 : Motor.Character?.Rpg?.Resolve("hp", Policy.Hp, 1, 100000) ?? Policy.Hp;
   public float Hp { get; internal set; }
+  internal CharacterRun? DefeatedBy { get; set; }
   public bool Alive => Hp > 0;
   public int? Ammo { get; internal set; }
   public int Iframes { get; internal set; }

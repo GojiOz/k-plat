@@ -18,6 +18,7 @@ public sealed class LoadoutRun {
   private HashSet<string> blockedEquipment = new(StringComparer.Ordinal);
   private HashSet<string> blockedEffects = new(StringComparer.Ordinal);
   private int order;
+  private RpgMember? progression;
   public bool Enabled { get; set; } = true;
   public bool ShowHud { get; set; } = true;
   public bool ShowWeapon { get; set; } = true;
@@ -101,9 +102,14 @@ public sealed class LoadoutRun {
     }
   }
 
-  private IEnumerable<EquipmentSpec> ActiveEquipment(string form) {
-    return slots.OrderBy(pair => pair.Key, StringComparer.Ordinal)
-      .Where(pair => !blockedEquipment.Contains(pair.Value) && EquipmentCompatible(form, pair.Value))
+  private IEnumerable<EquipmentSpec> ActiveEquipment(string form, string? toggle = null) {
+    IEnumerable<KeyValuePair<string, string>> selectedSlots = slots;
+    if (toggle is not null && catalog.Equipment?.GetValueOrDefault(toggle) is { } item) {
+      selectedSlots = selectedSlots.Where(pair => pair.Key != item.Slot);
+      if (!IsEquipped(toggle)) selectedSlots = selectedSlots.Append(new(item.Slot, toggle));
+    }
+    return selectedSlots.OrderBy(pair => pair.Key, StringComparer.Ordinal)
+      .Where(pair => CanEquip(form, pair.Value))
       .Select(pair => catalog.Equipment![pair.Value]);
   }
 
@@ -151,6 +157,43 @@ public sealed class LoadoutRun {
     slots[catalog.Equipment![id].Slot] = id;
   }
 
+  internal bool CanApplyEffect(CharacterRun run, string id) =>
+    Enabled && !blockedEffects.Contains(id) && catalog.Effects?.GetValueOrDefault(id) is { } effect &&
+    (effect.Ability is null || run.CanGrantAbility(effect.Ability)) &&
+    (effect.Repeat is "replace" or "refresh" || effects.Count(e => e.Id == id) < effect.Cap);
+
+  internal void ApplyItemEffect(string id, string item) => Apply(id, catalog.Effects![id], $"item/{item}");
+
+  internal bool CanRefill(string id) => Enabled && reserves.CanGrant(id);
+
+  internal void Refill(string id, int amount) => reserves.Grant(id, amount);
+
+  public IEnumerable<string> OwnedEquipment => equipment.Order(StringComparer.Ordinal);
+
+  public bool IsEquipped(string id) => slots.ContainsValue(id);
+
+  internal void BindRpg(RpgMember? member) => progression = member;
+
+  public bool CanEquip(string form, string id) => Enabled && !blockedEquipment.Contains(id) &&
+    catalog.Equipment?.ContainsKey(id) == true && EquipmentCompatible(form, id) &&
+    (progression?.Catalog.Items?.Values.FirstOrDefault(item => item.Equipment == id) is not { } item ||
+      progression.Permits(item));
+
+  public bool ToggleEquipment(string form, string id) => ToggleEquipment(form, id, false);
+
+  internal bool ToggleEquipment(string form, string id, bool inventoryOwned) {
+    if ((!inventoryOwned && !equipment.Contains(id)) || catalog.Equipment?.GetValueOrDefault(id) is not { } spec)
+      return Reject("Equipment is not owned.");
+    if (slots.GetValueOrDefault(spec.Slot) == id) slots.Remove(spec.Slot);
+    else {
+      if (!CanEquip(form, id)) return Reject("Equipment is restricted in this form or scene.");
+      slots[spec.Slot] = id;
+    }
+    Configure(form);
+    Denied = null;
+    return true;
+  }
+
   public IEnumerable<string> ActiveEffects => effects.Where(e => !blockedEffects.Contains(e.Id)).Select(e => e.Spec.Lifetime == "timed"
     ? $"{e.Id}: {Math.Ceiling(Math.Min(e.Remaining, e.Spec.Duration) * FixedStep.Seconds)}s" : e.Id);
 
@@ -168,9 +211,9 @@ public sealed class LoadoutRun {
 
   private string? Intrinsic(string form) => forms.GetValueOrDefault(form)?.Intrinsic ?? character.Intrinsic;
 
-  public ModifierSpec Modifiers(string form) {
+  public ModifierSpec Modifiers(string form, string? previewToggle = null) {
     if (!Enabled) return new();
-    var modifiers = ActiveEquipment(form).Select(item => item.Modifiers)
+    var modifiers = ActiveEquipment(form, previewToggle).Select(item => item.Modifiers)
       .Concat(effects.Where(e => !blockedEffects.Contains(e.Id)).OrderBy(e => e.Spec.Priority).ThenBy(e => e.Id, StringComparer.Ordinal)
         .ThenBy(e => e.Order).Select(e => e.Spec.Modifiers));
     var result = new ModifierSpec();
@@ -203,10 +246,15 @@ public sealed class LoadoutRun {
     }
   }
 
+  internal bool CanLearnWeapon(string id) =>
+    !OwnsWeapon(id) && CanOwnWeapon(id) && forms.Keys.Any(form => Compatible(form, id));
+
+  public void ClearDenial() => Denied = null;
+
   internal bool CanOwnWeapon(string id) => OwnsWeapon(id) ||
     Enabled && catalog.Weapons?.ContainsKey(id) == true && !blockedWeapons.Contains(id);
 
-  internal void GrantWeapon(string id) => weapons.Add(id);
+  internal bool GrantWeapon(string id) => weapons.Add(id);
 
   public bool OwnsWeapon(string id) => weapons.Contains(id);
 
@@ -241,7 +289,8 @@ public sealed class LoadoutRun {
     var effect = pickup.Effect is { } id ? catalog.Effects![id] : null;
     bool duplicateWeapon = pickup.Weapon is { } weaponId && weapons.Contains(weaponId);
     string? duplicateReserve = duplicateWeapon && pickup.RefillDuplicate ? catalog.Weapons![pickup.Weapon!].Reserve : null;
-    bool eligible = (pickup.Weapon is null || !blockedWeapons.Contains(pickup.Weapon)) &&
+    bool eligible = (pickup.Rpg is null || run.Rpg?.Run.CanGrant(run, pickup.Rpg, combat?.Party, null) == true) &&
+      (pickup.Weapon is null || !blockedWeapons.Contains(pickup.Weapon)) &&
       (pickup.Equipment is null || !blockedEquipment.Contains(pickup.Equipment)) &&
       (pickup.Effect is null || !blockedEffects.Contains(pickup.Effect)) &&
       (pickup.Weapon is not { } grant || forms.Keys.Any(form => Compatible(form, grant))) &&
@@ -259,10 +308,13 @@ public sealed class LoadoutRun {
       (pickup.Lives == 0 || combat is { Rules.Lives: > 0 } && combat.Lives < 9999) &&
       (pickup.Score == 0 || combat is not null);
     if (eligible && pickup.ActivateForm) eligible = activateForm!(pickup.Form!);
-    if (!eligible && !pickup.ConsumeOnFailure) return Reject($"Pickup '{marker.Pickup}' is ineligible or full.");
+    if (!eligible && !pickup.ConsumeOnFailure) return Reject(
+      (pickup.Rpg is { } rpgPickup ? run.Rpg?.Run.Denial(run, rpgPickup, combat?.Party, null) : null) ??
+      $"Pickup '{marker.Pickup}' is ineligible or full.");
     ledger.Claims[key] = pickup.RenewTicks == 0 ? long.MaxValue : ledger.Tick + pickup.RenewTicks;
     if (pickup.Renew is "reentry" or "checkpoint") ledger.Renewals[key] = pickup.Renew;
     if (!eligible) return true;
+    if (pickup.Rpg is { } reward) run.Rpg!.Run.Commit(run, reward, combat?.Party, $"pickup:{scene}/{marker.Origin}/{marker.Id}", renewable: true);
     if (pickup.Weapon is { } weapon) weapons.Add(weapon);
     if (duplicateReserve is { } family) reserves.Grant(family, reserves.Max(family));
     if (pickup.Equipment is { } equipmentId) {

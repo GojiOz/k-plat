@@ -76,9 +76,10 @@ internal sealed partial class SandboxSession {
     if (target.Attempt == "fresh")
       foreach (var room in target.Rooms)
         if (room != arrival.Scene.Definition.Id) pendingRebuild.Add(room);
+    world.Begin(id, arrival.Scene.Combat?.Score ?? travel.State?.Score ?? 0,
+      arrival.Scene.Combat?.Deaths ?? travel.DormantDeaths);
     ApplyArrival(arrival);
     movementRespawnPending = false;
-    world.Begin(id, WorldScore, WorldDeaths);
     world.Visit(sceneId, entryId);
   }
 
@@ -90,8 +91,8 @@ internal sealed partial class SandboxSession {
     string region = world.Catalog.Nodes[world.Node].Region;
     WorldError = null;
     if ((!world.Claimed($"outcome:{world.StageId}/{id}") || outcome.RepeatReward) &&
-        !world.CanGrant(outcome.Grant, Actor)) {
-      WorldError = "The controlled character cannot receive the reward here.";
+        !world.CanGrant(outcome.Grant, Actor, Party, Scene)) {
+      WorldError = RpgDenial(outcome.Grant, Scene) ?? "The controlled character cannot receive the reward here.";
       return;
     }
     string? destination = outcome.Destination == "retry" ? world.Node : outcome.Node;
@@ -101,7 +102,7 @@ internal sealed partial class SandboxSession {
       if (arrival is null) return;
     } else if ((outcome.Destination is "map" or "end" || outcome.Results) && !CanLeaveStage()) return;
 
-    world.Complete(id, outcome, score, deaths, arrival?.Actor ?? Actor);
+    world.Complete(id, outcome, score, deaths, arrival?.Actor ?? Actor, Party, arrival?.Scene ?? Scene);
     failurePending = null;
     if (arrival is not null) CommitNode(destination!, arrival);
     resultRegion = outcome.Destination == "map" ? outcome.Region ?? region : null;
@@ -207,8 +208,8 @@ internal sealed partial class SandboxSession {
         string claim = Placement(scene, marker);
         var grant = world.Catalog.Discoveries![marker.Target];
         if (!world.Claimed(claim)) {
-          if (world.CanGrant(grant, actor)) world.Grant(claim, grant, actor);
-          else WorldError = "The controlled character cannot receive this grant here.";
+          if (world.CanGrant(grant, actor, Party, scene)) world.Grant(claim, grant, actor, party: Party, scene: scene);
+          else WorldError = RpgDenial(grant, scene) ?? "The controlled character cannot receive this grant here.";
         }
         break;
     }
@@ -239,6 +240,7 @@ internal sealed partial class SandboxSession {
       ApplyArrival(arrival);
     }
     World.Begin(World.Node, WorldScore, WorldDeaths);
+    if (Character is { Rpg: not null } run) AttachCharacter(content.CharacterTarget(sceneId, run.Form));
     World.Visit(sceneId, entryId);
     if (World.Catalog.OpenAtStart && !SelectingCharacter && WorldActive(sceneId)) OpenWorld(World.Catalog.Nodes[World.Node].Region);
   }

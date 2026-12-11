@@ -1,0 +1,23 @@
+{
+  "map": "maps/rpg-field.tmj",
+  "rules": {
+    "vehicles": {
+      "enabled": true
+    },
+    "environment": {
+      "enabled": true
+    },
+    "traversal": {
+      "enabled": true
+    },
+    "physical": {
+      "enabled": true
+    },
+    "travel": {
+      "enabled": true
+    },
+    "camera": {
+      "zoom": 0.92
+    }
+  }
+}
