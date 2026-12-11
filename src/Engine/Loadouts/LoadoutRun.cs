@@ -203,6 +203,15 @@ public sealed class LoadoutRun {
     }
   }
 
+  internal bool CanOwnWeapon(string id) => OwnsWeapon(id) ||
+    Enabled && catalog.Weapons?.ContainsKey(id) == true && !blockedWeapons.Contains(id);
+
+  internal void GrantWeapon(string id) => weapons.Add(id);
+
+  public bool OwnsWeapon(string id) => weapons.Contains(id);
+
+  public bool OwnsEquipment(string id) => equipment.Contains(id);
+
   public void Restrict(IEnumerable<string> weapons, IEnumerable<string> equipment, IEnumerable<string> effects) {
     blockedWeapons = new(weapons, StringComparer.Ordinal);
     blockedEquipment = new(equipment, StringComparer.Ordinal);

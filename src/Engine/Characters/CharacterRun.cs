@@ -140,6 +140,11 @@ public sealed class CharacterRun {
     return true;
   }
 
+  internal void CommitWorldUnlock(UnlockChange change) {
+    if (change.Kind == UnlockKind.Ability) Resources.SetOwned(change.Id, true);
+    else unlocked.Add(change.Id);
+  }
+
   internal bool Damage(bool oneHitOrLethal) {
     CancelInput();
     string policy = forms[Form].Damage;
@@ -149,6 +154,10 @@ public sealed class CharacterRun {
       downgrade = target;
     return policy == "absorb" && !oneHitOrLethal;
   }
+
+  public bool EffectiveAbility(string id) => Available && AbilitiesEnabled && !PendingReturn &&
+    !restrictedAbilities.Contains(id) && forms[Form].Actions?.ContainsValue(id) == true &&
+    (Resources.Owned(id) || Loadout?.Grants(id) == true);
 
   private void ForceReturn(string reason) {
     if (Form == BaseForm) return;

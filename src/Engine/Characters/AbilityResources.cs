@@ -75,6 +75,8 @@ public sealed class AbilityResources {
 
   public void Checkpoint() => Recharge(p => p.OnCheckpoint, a => a.ChargeOnCheckpoint);
 
+  internal void Refill() => Recharge(_ => true, _ => true);
+
   public void Death() => Recharge(p => p.OnDeath, a => a.ChargeOnDeath);
 
   public void Grant(string pool, int amount) {

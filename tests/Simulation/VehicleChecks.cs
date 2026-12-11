@@ -256,6 +256,16 @@ internal static class VehicleChecks {
     Require(returnTrip?.Scene == yard && yard.Vehicles.Occupied == cart &&
       !bay.Vehicles!.Vehicles.Contains(cart) && cart.Lifetime == 1, $"Return failed: {travel.Blocked}");
 
+    var transfer = yard.Definition.Markers!.Exits.Single(e => e.Mounted == "transfer");
+    var freshBay = Room(lab, Bay, new(155, 768));
+    var form = lab.CharacterTarget(Bay, "relay")!;
+    var rebuilt = travel.TryArrival(yard, returnTrip!.Actor, transfer,
+      (_, _) => new(freshBay, form.Size, form.Traversal, form.Combat, form.Physical), new(Fresh: true));
+    Require(rebuilt?.Scene == freshBay && freshBay.Vehicles!.Occupied == cart &&
+      !yard.Vehicles.Vehicles.Contains(cart) && !bay.Vehicles!.Vehicles.Contains(cart) &&
+      freshBay.Vehicles.Vehicles.Count(v => v.Origin == Yard) == 1,
+      $"Fresh stage vehicle routing duplicated the original lifetime: {travel.Blocked}");
+
     TravelTarget Destination(string id, bool _) {
       var room = id == Yard ? yard : bay;
       var form = lab.CharacterTarget(id, "relay")!;

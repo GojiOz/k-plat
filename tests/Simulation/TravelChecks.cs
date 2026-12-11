@@ -13,6 +13,7 @@ internal static class TravelChecks {
     ("Tiled named travel, interaction, pause/focus, and F2", ImportedSession),
     ("Tiled combat resources, checkpoint, permanent/reentry actors, and reset provenance", ImportedCombat),
     ("Tiled carry, transfer identity, return and blocked atomicity", ImportedProps),
+    ("fresh stage arrival preserves the travelled prop and suppresses its rebuilt origin", FreshProp),
     ("Tiled foreign prop recovery returns one lifetime to the origin", ImportedRecovery),
     ("Tiled drop door leaves the held prop settling in the source", ImportedDrop)
   ];
@@ -156,6 +157,29 @@ internal static class TravelChecks {
     Check(returned?.Scene == from.Scene && from.Scene.Physical.Carried == prop &&
       !to.Scene.Physical!.Targets.Contains(prop!) && from.Scene.Physical.Targets.Count(t => t.Id == prop!.Id) == 1,
       travel.Blocked ?? "Return duplicated or lost the transferred crate.");
+  }
+
+  private static void FreshProp() {
+    var content = Content();
+    const string Gallery = "tiled-gallery", Pump = "tiled-pump";
+    var profile = content.Profiles[0];
+    var travel = new SceneTravel(content.Rules.Travel);
+    var origin = Make(content, Gallery, profile, new(900, 1408));
+    var room = Make(content, Pump, profile, new(160, 640));
+    var controller = origin.Scene.Combat!.Player.Motor;
+    travel.Tick(origin.Scene, controller, new(), Actions.Grab, Actions.Grab,
+      Actions.None, (_, _) => View, (_, _) => room);
+    var prop = origin.Scene.Physical!.Carried!;
+    var outgoing = origin.Scene.Definition.Markers!.Exits.Single(e => e.Held == "transfer");
+    var arrived = travel.TryArrival(origin.Scene, controller, outgoing, (_, _) => room, new());
+    Check(arrived is not null && room.Scene.Physical!.Carried == prop, "Stage transfer lost the original prop.");
+    var rebuilt = Make(content, Gallery, profile, new(836, 1408));
+    var back = room.Scene.Definition.Markers!.Exits.Single(e => e.Held == "transfer");
+    var returned = travel.TryArrival(room.Scene, arrived!.Actor, back, (_, _) => rebuilt, new(Fresh: true));
+    Check(returned?.Scene == rebuilt.Scene && rebuilt.Scene.Physical!.Carried == prop &&
+      rebuilt.Scene.Physical.Targets.Count(p => p.Id == prop.Id) == 1 &&
+      !origin.Scene.Physical.Targets.Contains(prop) && !room.Scene.Physical!.Targets.Contains(prop),
+      travel.Blocked ?? "Fresh stage arrival duplicated or replaced the travelled prop.");
   }
 
   private static void ImportedRecovery() {

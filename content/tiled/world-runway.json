@@ -1,0 +1,23 @@
+{
+  "map": "maps/world-runway.tmj",
+  "rules": {
+    "combat": {
+      "enabled": false
+    },
+    "traversal": {
+      "enabled": true
+    },
+    "physical": {
+      "enabled": true
+    },
+    "travel": {
+      "enabled": true
+    },
+    "camera": {
+      "zoom": 0.94
+    },
+    "environment": {
+      "enabled": true
+    }
+  }
+}

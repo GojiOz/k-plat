@@ -23,6 +23,8 @@ internal sealed class SandboxView : IDisposable {
   private readonly string weaponHelp;
   private readonly string memberHelp;
   private readonly string orderHelp;
+  private readonly string worldHelp;
+  private readonly WorldView worldView = new();
   private readonly MapView mapView = new();
   private readonly EnvironmentView environmentView;
   private readonly CombatView? combatView;
@@ -54,10 +56,12 @@ internal sealed class SandboxView : IDisposable {
     environmentView = new(art, environmentArt, input);
     memberHelp = input.Help(Actions.PreviousMember, Actions.NextMember);
     orderHelp = input.Help(Actions.PartyOrder);
+    worldHelp = input.Help(Actions.Debug, Actions.Reset, Actions.WorldRetry, Actions.Fullscreen);
     if (combatSprites is not null) combatView = new(art, combatSprites, input);
   }
 
   public void Dispose() {
+    worldView.Dispose();
     mapView.Dispose();
     combatView?.Dispose();
     traversalView?.Dispose();
@@ -128,6 +132,7 @@ internal sealed class SandboxView : IDisposable {
       if (session.Map is not null) MapView.DrawWorldDebug(session.Scene.Definition, session.Viewport);
       DrawWorldDebug(session);
     }
+    worldView.Markers(session);
     EndMode2D();
     if (session.Rules.ShowHud) {
       if (combat is null) DrawHud(session);
@@ -165,6 +170,7 @@ internal sealed class SandboxView : IDisposable {
       DrawText("PAUSED", 873, 491, 42, Amber);
       DrawText("Use Pause to resume", 847, 545, 20, Ink);
     }
+    worldView.Draw(session);
     EndTextureMode();
 
     Box fit = TrackingCamera.Letterbox(GetScreenWidth(), GetScreenHeight());
@@ -337,7 +343,7 @@ internal sealed class SandboxView : IDisposable {
   private void DrawHud(SandboxSession session) {
     DrawRectangle(18, 952, 1884, 109, new Color(13, 24, 32, 235));
     DrawText($"PLATFORMING SANDBOX   /   {session.Profile.Name}", 35, 965, 21, Mint);
-    for (int i = 0; i < help.Length; i++) DrawText(help[i], 35, 992 + i * 20, 17, Ink);
+    for (int i = 0; i < help.Length; i++) DrawText(session.WorldControls && i == 2 ? worldHelp : help[i], 35, 992 + i * 20, 17, Ink);
   }
 
   private void DrawShape(Shape shape) {

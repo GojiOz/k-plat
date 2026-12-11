@@ -107,6 +107,16 @@
           "name": "party",
           "type": "string",
           "value": ""
+        },
+        {
+          "name": "condition",
+          "type": "string",
+          "value": ""
+        },
+        {
+          "name": "hint",
+          "type": "string",
+          "value": ""
         }
       ]
     },
@@ -602,6 +612,194 @@
         {
           "name": "patch",
           "type": "file",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "name": "StageOutcome",
+      "type": "class",
+      "color": "#ffdfb47b",
+      "drawFill": true,
+      "useAs": [
+        "object"
+      ],
+      "members": [
+        {
+          "name": "target",
+          "type": "string",
+          "value": ""
+        },
+        {
+          "name": "activation",
+          "type": "string",
+          "value": "overlap"
+        },
+        {
+          "name": "priority",
+          "type": "int",
+          "value": 0
+        },
+        {
+          "name": "condition",
+          "type": "string",
+          "value": ""
+        },
+        {
+          "name": "hint",
+          "type": "string",
+          "value": ""
+        },
+        {
+          "name": "goal",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "boss",
+          "type": "string",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "id": 27,
+      "name": "Progression",
+      "type": "class",
+      "color": "#ffdfb47b",
+      "drawFill": true,
+      "useAs": [
+        "object"
+      ],
+      "members": [
+        {
+          "name": "target",
+          "type": "string",
+          "value": ""
+        },
+        {
+          "name": "activation",
+          "type": "string",
+          "value": "overlap"
+        },
+        {
+          "name": "priority",
+          "type": "int",
+          "value": 0
+        },
+        {
+          "name": "condition",
+          "type": "string",
+          "value": ""
+        },
+        {
+          "name": "hint",
+          "type": "string",
+          "value": ""
+        },
+        {
+          "name": "goal",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "boss",
+          "type": "string",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "id": 28,
+      "name": "StagePortal",
+      "type": "class",
+      "color": "#ffdfb47b",
+      "drawFill": true,
+      "useAs": [
+        "object"
+      ],
+      "members": [
+        {
+          "name": "target",
+          "type": "string",
+          "value": ""
+        },
+        {
+          "name": "activation",
+          "type": "string",
+          "value": "overlap"
+        },
+        {
+          "name": "priority",
+          "type": "int",
+          "value": 0
+        },
+        {
+          "name": "condition",
+          "type": "string",
+          "value": ""
+        },
+        {
+          "name": "hint",
+          "type": "string",
+          "value": ""
+        },
+        {
+          "name": "goal",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "boss",
+          "type": "string",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "id": 29,
+      "name": "WorldMenu",
+      "type": "class",
+      "color": "#ffdfb47b",
+      "drawFill": true,
+      "useAs": [
+        "object"
+      ],
+      "members": [
+        {
+          "name": "target",
+          "type": "string",
+          "value": ""
+        },
+        {
+          "name": "activation",
+          "type": "string",
+          "value": "overlap"
+        },
+        {
+          "name": "priority",
+          "type": "int",
+          "value": 0
+        },
+        {
+          "name": "condition",
+          "type": "string",
+          "value": ""
+        },
+        {
+          "name": "hint",
+          "type": "string",
+          "value": ""
+        },
+        {
+          "name": "goal",
+          "type": "bool",
+          "value": false
+        },
+        {
+          "name": "boss",
+          "type": "string",
           "value": ""
         }
       ]

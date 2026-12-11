@@ -10,6 +10,7 @@ public sealed class SceneInstance {
   internal IEnumerable<Shape> Terrain => Environment is null ? Definition.Geometry :
     Definition.Geometry.Concat(Environment.Objects.Select(o => o.Collider).OfType<Shape>());
   public bool TravelEnabled { get; set; }
+  internal Func<SceneInstance, WorldMarker, bool>? WorldInteraction { get; set; }
   public bool TravelInteract { get; internal set; }
   public string? ArrivalId { get; internal set; }
   public int ArrivalFacing { get; internal set; } = 1;
@@ -59,8 +60,11 @@ public sealed class SceneInstance {
   internal Actions CarryContext(Motor actor, Actions pressed) {
     if (!TravelEnabled || Physical?.Carrier != actor || !pressed.HasFlag(Actions.Context) ||
         pressed.HasFlag(Actions.Grab)) return pressed;
-    return Definition.Markers?.Exits.Any(e => e.Activation == "interact" && e.Held != "reject" &&
-      (e.Facing == 0 || e.Facing == actor.Facing) && e.Area.Overlaps(actor.Collider)) == true
+    bool exit = Definition.Markers?.Exits.Any(e => e.Activation == "interact" && e.Held != "reject" &&
+      (e.Facing == 0 || e.Facing == actor.Facing) && e.Area.Overlaps(actor.Collider)) == true;
+    bool marker = WorldInteraction is { } enabled && Definition.Markers?.Progression?.Any(m =>
+      m.Activation == "interact" && m.Area.Overlaps(actor.Collider) && enabled(this, m)) == true;
+    return exit || marker
       ? (pressed & ~Actions.Context) | Actions.Interact : pressed;
   }
 

@@ -24,7 +24,8 @@ using System.Numerics;
   .. CharacterChecks.All,
   .. LoadoutChecks.All,
   .. VehicleChecks.All,
-  .. PartyChecks.All
+  .. PartyChecks.All,
+  .. WorldChecks.All
 ];
 int failed = 0;
 foreach (var test in checks) {

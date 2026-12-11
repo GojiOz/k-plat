@@ -78,6 +78,15 @@ public sealed class PartyRun(IReadOnlyList<PartyMember> members, PartyMember lea
     }
   }
 
+  public bool Eligible(SceneInstance scene, PartyMember member) => !member.Downed &&
+    (member.Controllable || member.Companion) &&
+    (member == Active || rules(scene.Definition.Id).Enabled != false && Target(scene, member) is not null);
+
+  internal void ReviveLeader() {
+    Active.Downed = false;
+    Exhausted = false;
+  }
+
   public void Enter(SceneInstance scene) {
     AttachLeader(scene);
     if (scene.Combat is null || rules(scene.Definition.Id).Enabled == false) return;
@@ -115,6 +124,13 @@ public sealed class PartyRun(IReadOnlyList<PartyMember> members, PartyMember lea
     if (rules(room.Definition.Id).BlockedMembers?.Contains(Active.Id) == true) {
       error = "The leader is restricted in the destination.";
       return null;
+    }
+    if (room == source) {
+      if (mode == "park" && followers.Length > 0) {
+        error = "This entry cannot park companions in the same room.";
+        return null;
+      }
+      return _ => AttachLeader(room);
     }
     List<(PartyMember Member, FormTarget Target, Vector2 Feet)> placements = [];
     List<Box> occupied = [Body(feet, controllerSize)];
