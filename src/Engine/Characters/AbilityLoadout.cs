@@ -2,7 +2,7 @@ namespace KPlat.Engine;
 
 public sealed record AbilityLoadout(Dictionary<string, PoolSpec> Pools, Dictionary<string, AbilitySpec> Abilities,
   Dictionary<AbilityAction, string> Actions) {
-  internal AbilityResources Create() {
+  public AbilityResources Create() {
     CombatValidation.Require(Pools is not null && Abilities is not null && Actions is not null,
       "Ability loadout requires pools, abilities and actions.");
     foreach (var (action, id) in Actions!)

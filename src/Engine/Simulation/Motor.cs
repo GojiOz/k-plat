@@ -87,6 +87,14 @@ public sealed class Motor(Vector2 entry, Vector2 size, TraversalSettings? traver
     SpecialImpulse(velocity);
   }
 
+  internal void ResetTravelMotion() {
+    drops.Clear();
+    StanceHeight = 0;
+    lostSupport = false;
+    Locomotion?.CancelMotion();
+    SpecialImpulse(Velocity);
+  }
+
   internal void SpecialImpulse(Vector2 velocity) {
     Velocity = velocity;
     Support = null;

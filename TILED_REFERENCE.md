@@ -137,3 +137,11 @@ For example, a Loadout object with `pickup = power:dash-license` and `activation
 On an Actor, use `catalog` to select an actor with a `dropPickup` field in the manifest's combat catalog. On an Environment reward block, use `catalog` to select a definition with `rewardPickup` and reference a Drop rectangle with the existing `drop` object property. Use the owning map or tileset for asset-relative paths and the manifest directory for the loadout catalog path.
 
 Validate with `dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --loadout --validate-content` after building.
+
+## Milestone 5C.1 vehicle placements
+
+Open `maps/vehicle-yard.tmj` and `maps/vehicle-bay.tmj` in the supplied project. The `Vehicle` class takes a feet point or a rectangle whose bottom center is the feet. Set `id` to a stable placement ID, `catalog` to a string key such as `yard:cart`, and optionally `patch` to a JSON file relative to the map. The boolean `transferable`, when explicitly authored, overrides the patch file. These properties also work in an ordinary gameplay object layer whose visibility is off.
+
+For example, add a `Vehicle` point on safe ground with `id="training-cart"`, `catalog="yard:cart"` and `transferable=true`. To restrict it to the Switchback base form, use a patch containing `{"characters":["relay"],"forms":["relay"]}`. Keep named arrival footprints clear. An exit with `mounted="transfer"` accepts a transferable vehicle when the destination enables the feature and the vehicle fits. Use `mounted="leave"` to require a safe source dismount or omit the field for `reject`. The destination entry uses the existing `scene` and `entry` strings.
+
+Native rooms can point their scene patch's `vehicleCourse` at a JSON array of placements. Use a single source for vehicles per room. Run `dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --vehicles --validate-content` after rebuilding.

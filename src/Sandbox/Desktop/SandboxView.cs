@@ -105,7 +105,8 @@ internal sealed class SandboxView : IDisposable {
       foreach (var sign in TraversalLayout.Signs) DrawText(sign.Text, sign.X, sign.Y, 23, Ink);
     if (session.Map is null && combat is null && session.Scene.Environment is null)
       foreach (var sign in Course.Signs) DrawText(sign.Text, sign.X, sign.Y, 23, Ink);
-    if (combat is null || combat.Player.Alive && !session.Debug && combat.Player.Attack is null && combat.Player.Charge == 0)
+    if (combat is null || (session.Scene.Vehicles?.Occupied is null && combat.Player.Alive && !session.Debug &&
+        combat.Player.Attack is null && combat.Player.Charge == 0))
       DrawActor(session);
     if (session.Scene.Environment is { } environment) {
       if (session.Scene.Definition.Id == "environment")
@@ -144,6 +145,15 @@ internal sealed class SandboxView : IDisposable {
     if (!session.Paused && session.Rules.ShowHud && session.ExitPrompt is { } door)
       DrawText(session.ExitError ?? (door.Activation == "interact" ? $"Interact   {door.Id}" : door.Id),
         700, 900, 23, Mint);
+    if (session.Debug && session.Scene.Vehicles is { } vehicles) {
+      var machine = vehicles.Occupied ?? vehicles.Candidate;
+      DrawText($"Controller {session.Scene.Combat?.Controller.Spawn.Id} | {vehicles.Denied ?? "ready"}", 35, 894, 18, Mint);
+      if (machine is not null)
+        DrawText($"{machine.Origin}/{machine.Definition.Body.Id} lifetime {machine.Lifetime} | " +
+          $"seat {machine.Seat} | {machine.Policy.Damage ?? "vehicle"} | " +
+          $"{machine.Policy.Renewal ?? "never"} | transfer {machine.Policy.Transferable == true} | " +
+          $"support {machine.Motor.Support?.Id ?? "-"}", 35, 918, 18, Mint);
+    }
     DrawCharacter(session);
     if (session.Paused) {
       DrawRectangle(774, 466, 372, 112, Sky);

@@ -569,3 +569,30 @@ A missing `reserve` gives unlimited weapon ammunition. `legacyCost: true` explic
 A form payload unlocks the form. `activateForm: true` also performs the checked transition, including authored restrictions, clearance, and activation cost. A pickup-activated form requires zero startup and uses its authored duration. Weapon and equipment grants can be dormant in the current form when another form is compatible. `dropPickup` on an enemy and `rewardPickup` on a reward or breakable block refer to one-shot pickup IDs. Block rewards use their authored Drop area. Defeat drops try the defeat location, then the actor's spawn point. A blocked drop can be omitted. Both use run provenance. Typed block rewards cannot combine with legacy reward counters, and form activation is supported on map markers.
 
 See the files in `content/loadout-*.json` for complete examples and [TILED_REFERENCE.md](TILED_REFERENCE.md) for marker authoring.
+
+## Controlled vehicles
+
+A manifest optionally specifies `vehicles`, a catalog path relative to the manifest. The game `vehicles.available` flag defaults to false and enables scene opt-in. `enabled` defaults to false. Scene `enabled` overrides the game activation and requires an active combat course. The independent `showHud` flag defaults to true and is subordinate to the global HUD. A native `vehicleCourse` is relative to its scene patch. Placements have `id`, `catalog`, world feet `x`/`y`, and an optional `patch`. Tiled content emits the same placements. Catalog data is validated even when activation is off.
+
+Catalog entries require `name`, `art` (three-frame combat sheet), and movement collider `width` and `height` from 8 to 512 world units. Optional fields are `health` (normal actor policy), `movement` (ordinary movement patch), `traversal` (ordinary traversal patch), `behavior` (`stationary` by default, `patrol` or bounded `airborne`), and `roam` (130 world units, 0–4096). `melee` references a volume move, `shot` references a projectile move, and `ammo` is an optional finite reserve from 0–9999. `abilities` uses the NPC ability-loadout shape and can bind `flight` to a pool drain. `dropPickup` is an optional typed loadout pickup. Vehicles without attacks or resources are valid.
+
+Policy precedence is game `defaults` → scene `defaults` → catalog `policy` → placement `patch` → explicitly authored Tiled `transferable`. Omitted values inherit. False and zero override. Vehicle sprites and parked actors always have one lifetime per live placement. Movement is configured separately from policy.
+
+| Field | Value and default |
+| --- | --- |
+| `enabled`, `priority` | Boolean true. Signed integer 0. Board candidates rank by priority, facing or overlap, gap and ordinal ID. |
+| `range` | Collider gap in world units. 24 by default, 0–512. |
+| `airBoard`, `airExit`, `automatic` | Booleans false. Automatic boarding requires overlap and latches until leaving the candidate. |
+| `characters`, `forms` | Optional nonempty arrays of compatible character and form IDs. Omit for unrestricted. |
+| `visibleRider`, `seatY` | Boolean false. Seat offset up from feet, half the vehicle height by default, explicitly 0–collider height. |
+| `allowFormChange` | Boolean false. A permitted manual target must fit inside the seated composite and meet aligned clearance. Pending forced reversion requests safe dismount. |
+| `exitGap`, `exitLift`, `exitImpulse` | Additional lateral gap (4 units), upward exit offset (0 units), upward launch speed (0 units/sec). Gap and lift 0–96, impulse 0–1200. |
+| `inheritVelocity`, `cooldown` | Release velocity fraction 0–1 (0), cooldown 0–3600 active ticks (12). |
+| `jump`, `reverse`, `brake` | Jump and backing input allowed by default. Brake false. With brake enabled, Down cancels grounded horizontal motion. Down + Jump still drops through one-way support. |
+| `attacks` | `none` default, `pilot`, `vehicle`, or `split`. Split assigns Secondary to the vehicle and Primary/Special to the pilot. Seated pilot attacks use the pilot form's muzzle relative to the seat. |
+| `damage` | `vehicle` default, `pilot`, or `both`. One vehicle target participates while seated. Normal HP mode, resistance, invulnerability and hit-stop apply to each routed target. |
+| `plate`, `plateMass` | Boolean true. Optional mass 0–10000 for plate thresholds. Omission uses regular actor occupancy. The pilot supplies no independent body while seated. |
+| `renewal`, `death` | `never` default, `checkpoint` with an active local checkpoint, or `timed` after 120 active ticks with clearance. Pilot death uses `park` by default or queues a safe `reset`. |
+| `transferable` | Boolean false. Requires a matching catalog in a vehicle-enabled destination and an exit with `mounted="transfer"`. |
+
+Exits support `mounted` of `reject` (default), `leave` (safe source dismount) and `transfer`. This is independent of `held`. Normal arrival state, carrier and key probes still apply. Transferred vehicles retain their lifetime, current HP, ammunition, resources and recovery. Destroyed transferred vehicles with renewal return to their origin when that room becomes active. F2 clears the vehicle run ledger. Vehicle data has no disk serialization.

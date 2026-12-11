@@ -43,7 +43,8 @@ public static class TravelValidation {
         CombatValidation.Require(!travel.Enabled(scene) || destination != scene && travel.Enabled(destination!),
           $"{label}: active exits must link to a different travel-enabled scene.");
         CombatValidation.Require(exit.Activation is "interact" or "overlap" && exit.Facing is >= -1 and <= 1 &&
-          exit.Held is "reject" or "drop" or "transfer" && (!exit.ConsumeKey || exit.Key is not null),
+          exit.Held is "reject" or "drop" or "transfer" &&
+          exit.Mounted is "reject" or "leave" or "transfer" && (!exit.ConsumeKey || exit.Key is not null),
           $"{label}: invalid exit policy.");
         var objects = scene.Environment?.Objects ?? [];
         CombatValidation.Require(exit.Signal is null || scene.Environment?.Enabled == true &&
@@ -56,6 +57,9 @@ public static class TravelValidation {
           $"{label}: goal gate requires a local goal.");
         CombatValidation.Require(exit.Held != "transfer" || scene.Physical?.Enabled == true &&
           destination?.Physical?.Enabled == true, $"{label}: transfer requires physical scenes.");
+        CombatValidation.Require(!travel.Enabled(scene) || exit.Mounted != "transfer" ||
+          scene.Vehicles is not null && destination?.Vehicles is not null,
+          $"{label}: mounted transfer requires vehicle-enabled scenes.");
       }
     }
   }

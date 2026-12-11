@@ -41,6 +41,7 @@ internal sealed partial class TiledImporter {
     List<CheckpointSpec> checkpoints = [];
     List<PickupSpec> pickups = [];
     List<EnvironmentPlacement> environment = [];
+    List<VehiclePlacement> vehicles = [];
     List<PhysicalPlacement> props = [];
     List<TraversalRegion> regions = [];
     List<GrapplePoint> grapples = [];
@@ -67,7 +68,7 @@ internal sealed partial class TiledImporter {
           exits.Add(new(obj.Id, Area(obj), destination, destinationEntry,
             obj.Text("activation") ?? "overlap", obj.Int("priority"), obj.Int("facing"), obj.Text("signal"),
             obj.Text("key"), obj.Bool("consumeKey", false), obj.Bool("goal", false),
-            obj.Text("held") ?? "reject", obj.Bool("preserveVelocity", false)));
+            obj.Text("held") ?? "reject", obj.Bool("preserveVelocity", false), obj.Text("mounted") ?? "reject"));
           break;
         case "Pickup" when obj.Has("pickup"):
         case "PowerUp":
@@ -113,6 +114,13 @@ internal sealed partial class TiledImporter {
           var actorPatch = Patch<TiledActorPatch>(obj);
           actors.Add(new(obj.Id, obj.Required("catalog"), actor.X, actor.Y,
             actorPatch?.Rules, actorPatch?.Movement, actorPatch?.Physical, actorPatch?.Traversal));
+          break;
+        case "Vehicle":
+          Vector2 feet = CheckedPosition(obj.Node, obj.Feet());
+          var vehiclePatch = Patch<VehiclePolicy>(obj);
+          if (obj.Has("transferable"))
+            vehiclePatch = (vehiclePatch ?? new()) with { Transferable = obj.Bool("transferable", false) };
+          vehicles.Add(new(obj.Id, obj.Required("catalog"), feet.X, feet.Y, vehiclePatch));
           break;
         case "Prop":
           Vector2 prop = CheckedPosition(obj.Node, obj.Feet());
@@ -180,6 +188,6 @@ internal sealed partial class TiledImporter {
     MapVisuals presentation = new(Path.GetRelativePath(root, path),
       new(map.At("parallaxoriginx").Number(), map.At("parallaxoriginy").Number()), visuals.AsReadOnly());
     return new(scene, presentation, combat, environment.Count == 0 ? null : new(environment.ToArray()),
-      props.ToArray(), regions.ToArray(), new(grapples.ToArray(), gravity.ToArray()), ids);
+      props.ToArray(), regions.ToArray(), new(grapples.ToArray(), gravity.ToArray()), ids, vehicles.ToArray());
   }
 }

@@ -14,12 +14,14 @@ public sealed class SceneInstance {
   public string? ArrivalId { get; internal set; }
   public int ArrivalFacing { get; internal set; } = 1;
   public Vector2? Arrival { get; internal set; }
+  public VehicleScene? Vehicles { get; }
   public CombatScene? Combat { get; private set; }
 
   public SceneInstance(SceneDefinition definition) {
     Definition = definition;
     if (definition.Physical is { Enabled: true } physical) Physical = new(this, physical);
     if (definition.Environment is { Enabled: true } environment) Environment = new(this, environment);
+    if (definition.Vehicles is { } vehicles) Vehicles = new(this, vehicles);
   }
 
   private bool BlocksRise(Motor actor, Box body, float floor) =>
@@ -299,7 +301,16 @@ public sealed class SceneInstance {
     motor.CharacterPhysical = physical;
   }
 
-  internal bool CanChangeForm(Motor motor, Vector2 size, bool forced, out string reason) {
+  internal bool CanChangeForm(Motor motor, Vector2 size, bool forced, out string reason, string? form = null) {
+    reason = "Dismount before changing form.";
+    if (Vehicles?.Occupied is { } vehicle) {
+      if (forced || vehicle.Policy.AllowFormChange != true || !vehicle.Policy.Allows(motor.Character, form) ||
+          Combat?.CanChangeForm == false) return false;
+      var body = vehicle.Motor.Collider;
+      reason = "Destination form does not fit the seat.";
+      return size.X <= body.Width && vehicle.Seat.Y - size.Y >= body.Y &&
+        SafeArrival(vehicle.Seat, size, exceptMotor: vehicle.Motor);
+    }
     reason = "Put down the held object or finish the physical interaction.";
     if (Physical?.Carrier == motor || Physical?.Grip is not null ||
         Physical?.Targets.Any(t => t.SeparatingFrom == motor || t.Id == motor.Support?.Id) == true) return false;
@@ -322,6 +333,7 @@ public sealed class SceneInstance {
     replacement.Locomotion?.InheritFormLimits(motor.Locomotion, motor.Grounded && replacement.Grounded);
     if (policy.KeepVelocity && replacement.GravitySign == motor.GravitySign && SafeArrivalMotion(replacement, motor.Velocity))
       replacement.Velocity = motor.Velocity;
+    if (Combat is { } seated) Vehicles?.Sync(seated.Player);
     TravelOccupancy(replacement);
     return replacement;
   }
@@ -351,14 +363,14 @@ public sealed class SceneInstance {
     var hazards = Environment?.Objects.Where(o => o.Definition.Damage &&
       o.Definition.Spec.Kind is "hazard" or "trap" or "crusher").Select(o => o.Area) ?? [];
     var solids = Terrain.Where(s => s.Surface == Surface.Solid).Select(s => s.Bounds);
-    return SafeArrival(motor.Feet + delta, motor.Size) &&
+    return SafeArrival(motor.Feet + delta, motor.Size, exceptMotor: motor) &&
       !solids.Concat(enemies).Concat(props).Concat(hazards)
         .Any(box => EnvironmentSweep.Time(motor.Collider, delta, box) <= 1);
   }
 
-  public bool SafeArrival(Vector2 feet, Vector2 size, PhysicalTarget? except = null) {
+  public bool SafeArrival(Vector2 feet, Vector2 size, PhysicalTarget? except = null, Motor? exceptMotor = null) {
     Box body = new(feet.X - size.X / 2, feet.Y - size.Y, size.X, size.Y);
-    return CombatValidation.Safe(Definition, feet, size) &&
+    return CombatValidation.Safe(Definition, feet, size) && Vehicles?.Blocks(body, exceptMotor) != true &&
       (Physical?.Targets.All(t => t == except || !t.Present || t.Held || !body.Overlaps(t.Motor.Collider)) ?? true) &&
       (Combat?.Spawns.All(s => s.Actor is not { Alive: true } actor ||
         actor == except?.Actor || Physical?.Excluded(actor.Motor) == true || !body.Overlaps(actor.Motor.Collider)) ?? true) &&
@@ -372,7 +384,10 @@ public sealed class SceneInstance {
     if (Environment is not { } environment) return;
     List<EnvironmentBody> bodies = Combat?.Spawns.Where(s => s.Actor is { Alive: true })
       .Select(s => new EnvironmentBody(s.Actor!.Motor, s.Actor.Spec.Team)).ToList() ?? [];
-    if (player is not null) bodies.Add(new(player, "player"));
+    if (player is not null && Vehicles?.Occupied is null) bodies.Add(new(player, "player"));
+    if (Vehicles is { } vehicles)
+      bodies.AddRange(vehicles.Vehicles.Where(v => v.Actor.Alive)
+        .Select(v => new EnvironmentBody(v.Motor, "player", Plate: v.Policy.Plate != false, PlateMass: v.Policy.PlateMass)));
     Physical?.AddBodies(bodies);
     environment.TravelOccupancy(bodies, motor => Physical?.Excluded(motor) != true);
   }
@@ -402,6 +417,20 @@ public sealed class SceneInstance {
       Math.Abs(direction > 0 ? s.Bounds.X - body.Right : s.Bounds.Right - body.X) < 0.05f);
   }
 
+  internal bool VehiclePath(Motor pilot, Vehicle vehicle) =>
+    GrappleVisible(pilot, pilot.Center, vehicle.Seat);
+
+  internal bool VehicleExitPath(Motor pilot, Vehicle vehicle, Vector2 feet) {
+    var start = new Box(vehicle.Motor.Feet.X - pilot.Size.X / 2, feet.Y - pilot.Size.Y, pilot.Size.X, pilot.Size.Y);
+    Vector2 delta = feet - new Vector2(vehicle.Motor.Feet.X, feet.Y);
+    var actors = Combat?.Spawns.Where(s => s.Actor is { Alive: true } actor && Physical?.Excluded(actor.Motor) != true)
+      .Select(s => s.Actor!.Motor.Collider) ?? [];
+    var vehicles = Vehicles?.Vehicles.Where(v => v != vehicle && v.Actor.Alive).Select(v => v.Motor.Collider) ?? [];
+    return GrappleVisible(pilot, vehicle.Seat, feet - new Vector2(0, pilot.Size.Y / 2)) &&
+      !GeometryFor(pilot).Where(s => s.Surface == Surface.Solid).Select(s => s.Bounds)
+        .Concat(actors).Concat(vehicles).Any(box => EnvironmentSweep.Time(start, delta, box) <= 1);
+  }
+
   public void TickVacant(Vector2 feet, Vector2 size) {
     Box reserve = new(feet.X - size.X / 2, feet.Y - size.Y, size.X, size.Y);
     Physical?.BeginVacant(reserve);
@@ -409,6 +438,10 @@ public sealed class SceneInstance {
       List<EnvironmentBody> bodies = Combat?.Spawns.Where(s => s.Actor is { Alive: true } &&
           Physical?.Excluded(s.Actor.Motor) != true)
         .Select(s => new EnvironmentBody(s.Actor!.Motor, s.Actor.Spec.Team)).ToList() ?? [];
+      if (Vehicles is { } vehicles)
+        bodies.AddRange(vehicles.Vehicles.Where(v => v.Actor.Alive)
+          .Select(v => new EnvironmentBody(v.Motor, v.Actor.Spec.Team, Plate: v.Policy.Plate != false,
+            PlateMass: v.Policy.PlateMass)));
       Physical?.AddBodies(bodies);
       environment.Begin(bodies.ToArray(), null);
       Physical?.Tick();

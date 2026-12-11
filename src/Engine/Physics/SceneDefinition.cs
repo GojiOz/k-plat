@@ -3,6 +3,9 @@ using System.Numerics;
 namespace KPlat.Engine;
 
 public sealed class SceneDefinition {
+  public IReadOnlyList<VehicleSpawn>? Vehicles { get; }
+  public IReadOnlySet<string> VehicleCatalog { get; }
+  public bool VehicleHud { get; }
   public TraversalDefinition? Traversal { get; }
   public string Id { get; }
   public SceneMarkers? Markers { get; }
@@ -16,8 +19,12 @@ public sealed class SceneDefinition {
 
   public SceneDefinition(string id, Box bounds, IEnumerable<Shape> geometry, Vector2 entry,
     CombatCourse? combat = null, EnvironmentDefinition? environment = null, PhysicalDefinition? physical = null,
-    TraversalDefinition? traversal = null, SceneMarkers? markers = null, TravelRules? travel = null) {
+    TraversalDefinition? traversal = null, SceneMarkers? markers = null, TravelRules? travel = null,
+    IEnumerable<VehicleSpawn>? vehicles = null, bool vehicleHud = true, IReadOnlySet<string>? vehicleCatalog = null) {
     Id = id;
+    Vehicles = vehicles is null ? null : Array.AsReadOnly(vehicles.ToArray());
+    VehicleHud = vehicleHud;
+    VehicleCatalog = vehicleCatalog ?? new HashSet<string>(StringComparer.Ordinal);
     Bounds = bounds;
     Geometry = Array.AsReadOnly(geometry.ToArray());
     Entry = entry;

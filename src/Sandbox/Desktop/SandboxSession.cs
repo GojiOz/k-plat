@@ -11,6 +11,7 @@ internal sealed class SandboxSession {
   public bool Debug { get; private set; }
   public SceneInstance Scene { get; private set; } = null!;
   public Motor Actor => Scene.Combat?.Player.Motor ?? movementActor!;
+  public Motor Controller => Scene.Combat?.Controller.Motor ?? Actor;
   public Box Viewport => zoneCamera.Viewport;
   public CharacterRun? Character { get; private set; }
   public Profile Profile => Character is { } run ? content.FormProfile(run.Form) : content.Profiles[profileIndex];
@@ -35,7 +36,7 @@ internal sealed class SandboxSession {
     _ => Rules.Sources[setting]
   };
   public SceneExit? ExitPrompt => !Scene.TravelEnabled ? null : Scene.Definition.Markers?.Exits
-    .Where(e => e.Area.Overlaps(Actor.Collider) && (e.Facing == 0 || e.Facing == Actor.Facing))
+    .Where(e => e.Area.Overlaps(Controller.Collider) && (e.Facing == 0 || e.Facing == Controller.Facing))
     .OrderByDescending(e => e.Priority).ThenBy(e => e.Id, StringComparer.Ordinal).FirstOrDefault();
   public string TravelDebug => $"{entryId}  visits {travel.Visits(sceneId)}  {travel.Lifecycle(Scene.Definition)} [{travel.LifecycleSource(Scene.Definition)}]  " +
     $"exit {travel.Candidate ?? ExitPrompt?.Id ?? "-"} {travel.Blocked}";
@@ -103,7 +104,7 @@ internal sealed class SandboxSession {
   internal void Advance(double elapsed, Actions held, Actions taps, bool hasFocus) {
     const Actions gameplayActions = Actions.Left | Actions.Right | Actions.Up | Actions.Down | Actions.Jump | Actions.Run |
       Actions.Primary | Actions.Secondary | Actions.Special | Actions.Interact | Actions.Grab | Actions.Context | Actions.Dash | Actions.Traversal |
-      Actions.Grapple | Actions.GravityFlip | Actions.Transform | Actions.NextForm | Actions.PreviousWeapon | Actions.NextWeapon;
+      Actions.Grapple | Actions.GravityFlip | Actions.Transform | Actions.NextForm | Actions.PreviousWeapon | Actions.NextWeapon | Actions.Board;
     gameplay.Sample(held & gameplayActions, taps & gameplayActions);
     commands.Sample(held & ~gameplayActions, taps & ~gameplayActions);
     Actions pressed = commands.Consume().Pressed;
@@ -184,7 +185,7 @@ internal sealed class SandboxSession {
       var snapshot = gameplay.ConsumeEdges();
       if (Character is { } run && !movementRespawnPending && !Actor.Beyond(Scene.Definition.Bounds) &&
           Scene.Combat is not ({ Freeze: > 0 } or { GameOver: true } or { RespawnPending: true })) {
-        run.Advance(Actor.Grounded);
+        run.Advance(Scene.Combat?.Controller.Motor.Grounded ?? Actor.Grounded);
         Motor old = Actor;
         var replacement = run.TickForm(Scene, old, snapshot.Pressed, id => content.CharacterTarget(sceneId, id));
         if (replacement != old) {
@@ -198,18 +199,20 @@ internal sealed class SandboxSession {
         }
         if (run.PendingReturn) {
           Scene.Combat?.CancelInput();
-          Actions allowed = Actions.Jump | Actions.Interact;
+          Actions allowed = Actions.Jump | Actions.Interact | Actions.Board;
           if (Scene.Physical?.Carrier == Actor) allowed |= Actions.Grab | Actions.Context;
           snapshot = (snapshot.Held & ~Actions.Traversal, snapshot.Pressed & allowed, Actions.None);
         }
       }
       var tuning = Character is { PendingReturn: true } returning
         ? content.FormRules(sceneId, returning.BaseForm).Movement : Rules.Movement;
+      var previousSeat = Scene.Vehicles?.Occupied;
       var outcome = travel.Tick(Scene, Actor, tuning, snapshot.Held, snapshot.Pressed,
         snapshot.Released, (snap, tick) => {
           Track(snap, tick);
           return Viewport;
         }, TravelDestination, session: patch, formTarget: id => content.CharacterTarget(sceneId, id));
+      if (previousSeat != Scene.Vehicles?.Occupied) gameplay.SuppressHeld();
       if (outcome.Replacement is { } pickupForm) {
         if (Scene.Combat is null) movementCache[sceneId] = movementActor = pickupForm;
         Rules = Effective();
@@ -451,7 +454,7 @@ internal sealed class SandboxSession {
   }
 
   private void Track(bool snap, bool tick = false) =>
-    zoneCamera.Update(Scene.Definition, Actor, Rules.Camera, zoom, snap, tick);
+    zoneCamera.Update(Scene.Definition, Controller, Rules.Camera, zoom, snap, tick);
 
   private void ApplyArrival(TravelArrival arrival) {
     if (Character is not null) movementCache.Remove(sceneId);

@@ -97,6 +97,11 @@
           "name": "preserveVelocity",
           "type": "bool",
           "value": false
+        },
+        {
+          "name": "mounted",
+          "type": "string",
+          "value": "reject"
         }
       ]
     },
@@ -529,6 +534,38 @@
           "name": "activation",
           "type": "string",
           "value": "overlap"
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "name": "Vehicle",
+      "type": "class",
+      "color": "#ffa192de",
+      "drawFill": true,
+      "useAs": [
+        "object"
+      ],
+      "members": [
+        {
+          "name": "id",
+          "type": "string",
+          "value": ""
+        },
+        {
+          "name": "catalog",
+          "type": "string",
+          "value": ""
+        },
+        {
+          "name": "patch",
+          "type": "file",
+          "value": ""
+        },
+        {
+          "name": "transferable",
+          "type": "bool",
+          "value": false
         }
       ]
     }
