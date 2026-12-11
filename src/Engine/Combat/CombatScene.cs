@@ -3,6 +3,8 @@ using System.Numerics;
 namespace KPlat.Engine;
 
 public sealed class CombatScene {
+  public PartyRun? Party { get; internal set; }
+  public IEnumerable<PartyMember> Allies => Party?.Allies(scene.Definition.Id) ?? [];
   public CombatRules Rules { get; }
   public CombatActor Player { get; private set; }
   public CombatActor Controller => scene.Vehicles?.Occupied?.Actor ?? Player;
@@ -19,7 +21,7 @@ public sealed class CombatScene {
   public bool RespawnPending { get; private set; }
   public Func<CombatSpawn>? CharacterRespawn { get; set; }
   internal bool CanChangeForm => Player.Alive && Player.Hitstun == 0 && !GameOver && !RespawnPending;
-  public bool GameOver => Rules.Lives > 0 && Lives == 0;
+  public bool GameOver => Party?.Exhausted == true || Rules.Lives > 0 && Lives == 0;
   public bool GoalOpen => Spawns.Where(s => s.Definition.Spec.Phases is not null).All(s => s.Defeated);
   public bool Won { get; private set; }
   private readonly SceneInstance scene;
@@ -58,8 +60,15 @@ public sealed class CombatScene {
 
   internal ControlledState Capture(ControlledState? prior) => new(Player.Hp,
     Player.Ammo ?? Player.StoredAmmo ?? prior?.Ammo,
-    Rules.Lives == 0 ? prior?.Lives ?? 0 : Lives, Score, Deaths, Player.Iframes, Player.Motor.Character?.Loadout is null ? 0 : RemainingRecovery(Player),
+    Rules.Lives == 0 ? prior?.Lives ?? 0 : Lives, Score, Deaths, Player.Iframes, Party is null && Player.Motor.Character?.Loadout is null ? 0 : RemainingRecovery(Player),
     Player.Motor.Character?.Loadout is not null || prior?.LoadoutLives == true);
+
+  internal static ControlledState CaptureMember(CombatActor actor, ControlledState? prior) =>
+    new(actor.Hp, actor.Ammo ?? actor.StoredAmmo ?? prior?.Ammo, 0, 0, 0, actor.Iframes, RemainingRecovery(actor));
+
+  internal CombatActor CreatePartyActor(CombatSpawn spawn) => new(scene, spawn, spawn.Feet);
+
+  internal void SetPartyPlayer(CombatActor actor) => Player = actor;
 
   public void SeedCharacterAmmo(CharacterRun run) {
     Player.StoredAmmo = run.InitialFiniteAmmo;
@@ -107,6 +116,7 @@ public sealed class CombatScene {
 
   private bool CanTarget(string owner, string team, string targets, CombatActor actor) =>
     actor.Alive && owner != actor.Spawn.Id &&
+    !(Party is not null && owner.StartsWith("party/", StringComparison.Ordinal) && team == actor.Spec.Team) &&
     !(scene.Vehicles?.Occupied is { } occupied && actor == occupied.Actor && owner == Player.Spawn.Id) &&
     (targets == "all" || (targets == "allies") == (team == actor.Spec.Team));
 
@@ -170,6 +180,10 @@ public sealed class CombatScene {
     CancelInput();
     scene.Physical?.RequestReset();
     scene.Environment?.RequestReset();
+    if (Party?.DefeatLeader(scene, this) == true) {
+      scene.TravelOccupancy(Player.Alive ? Player.Motor : null);
+      return;
+    }
     if (GameOver) {
       Player.Motor.Character?.Loadout?.Death();
       return;
@@ -195,12 +209,15 @@ public sealed class CombatScene {
 
     ActorSpec spec = actor.Spec;
     string behavior = actor.Boss?.Behavior ?? spec.Behavior;
-    Vector2 offset = Controller.Motor.Feet - actor.Motor.Feet;
+    var target = Allies.Where(m => Party!.Policy(scene, m).EnemyTarget == true)
+      .Select(m => m.Body!).Prepend(Controller).Where(a => a.Alive && a.Spec.Team != actor.Spec.Team)
+      .OrderBy(a => Vector2.DistanceSquared(actor.Motor.Feet, a.Motor.Feet)).FirstOrDefault() ?? Controller;
+    Vector2 offset = target.Motor.Feet - actor.Motor.Feet;
     float distance = offset.Length();
     actor.Aggro = distance <= (actor.Aggro ? spec.Deaggro : spec.Sight);
     int toward = offset.X < 0 ? -1 : 1;
     if (actor.Aggro && behavior != "patrol" && actor.Attack is null) actor.Direction = toward;
-    if (actor.Aggro && distance <= spec.Range && Player.Alive)
+    if (actor.Aggro && distance <= spec.Range && target.Alive)
       Start(actor, actor.Boss?.Attack ?? spec.Attack, actor.Direction, Actions.None);
     if (actor.Hitstun > 0) {
       actor.Motor.Locomotion?.Exotic.Advance(actor.Motor);
@@ -209,9 +226,9 @@ public sealed class CombatScene {
       return;
     }
     if (behavior == "airborne") {
-      Vector2 target = actor.Spawn.Feet + new Vector2(
+      Vector2 roamTarget = actor.Spawn.Feet + new Vector2(
         MathF.Sin(TickIndex / 42f), MathF.Sin(TickIndex / 21f) * 0.35f) * spec.Roam;
-      actor.Motor.Velocity = Vector2.Clamp((target - actor.Motor.Feet) * 4, new(-1200), new(1200));
+      actor.Motor.Velocity = Vector2.Clamp((roamTarget - actor.Motor.Feet) * 4, new(-1200), new(1200));
       scene.Move(actor.Motor, Dt);
       return;
     }
@@ -417,6 +434,7 @@ public sealed class CombatScene {
     if (character is not null && scene.Arrival is Vector2 arrival) definition = definition with { Feet = arrival };
     Player = new(scene, definition, feet) { Iframes = Rules.SpawnIframes == 0 ? 0 : Rules.SpawnIframes + 1, Cooldown = recovery };
     Player.Motor.Character = character;
+    Party?.AttachLeader(scene);
     if (scene.Arrival.HasValue) scene.ConfigureArrival(Player.Motor, scene.ArrivalFacing);
 
     bool Fits(Vector2 position) => (scene.Arrival.HasValue ? scene.SafeArrival(position, size) : scene.Safe(position, size)) &&
@@ -484,11 +502,13 @@ public sealed class CombatScene {
     actor.Attack = new(id, move, Vector2.Normalize(new Vector2(x, y)), facing) { Weapon = weapon };
   }
 
-  internal Motor ChangeForm(CombatSpawn definition, int iframes) {
-    CombatActor old = Player;
-    if (scene.Arrival is Vector2 arrival) definition = definition with { Feet = arrival };
-    var resources = Capture(null);
-    Player = new(scene, definition, old.Motor.Feet) {
+  internal Motor ChangeForm(CombatSpawn definition, int iframes, Motor motor) {
+    var member = Party?.Owner(motor);
+    CombatActor old = member?.Body ?? Player;
+    if (member is not null) definition = PartyRun.Spawn(member, definition, motor.Feet);
+    if (old == Player && scene.Arrival is Vector2 arrival) definition = definition with { Feet = arrival };
+    var resources = CaptureMember(old, null);
+    var replacement = new CombatActor(scene, definition, old.Motor.Feet) {
       Hp = Math.Min(old.Hp, definition.Policy.Damage == "oneHit" ? 1 : definition.Policy.Hp),
       StoredAmmo = resources.Ammo,
       Iframes = Math.Max(old.Iframes, iframes == 0 ? 0 : iframes + 1),
@@ -496,8 +516,10 @@ public sealed class CombatScene {
       Hitstun = old.Hitstun,
       Flash = old.Flash
     };
-    if (Player.Ammo.HasValue) Player.Ammo = resources.Ammo ?? 0;
-    return Player.Motor;
+    if (replacement.Ammo.HasValue) replacement.Ammo = resources.Ammo ?? 0;
+    if (member is not null) Party!.ReplaceBody(member, replacement);
+    if (old == Player) Player = replacement;
+    return replacement.Motor;
   }
 
   public bool SwitchPlayer(CombatSpawn definition) {
@@ -553,7 +575,9 @@ public sealed class CombatScene {
     }
     CombatActor[] enemies = Spawns.Select(s => s.Actor).OfType<CombatActor>().Where(a => a.Alive).ToArray();
     CombatActor[] machines = vehicles?.Vehicles.Where(v => v.Actor.Alive).Select(v => v.Actor).ToArray() ?? [];
-    CombatActor[] actors = [Player, ..enemies, ..machines];
+    var companions = Allies.ToArray();
+    foreach (var member in companions) Party!.AdvanceAlly(scene, member);
+    CombatActor[] actors = [Player, ..companions.Select(m => m.Body!), ..enemies, ..machines];
     foreach (CombatActor actor in actors) {
       actor.PreviousHurtbox = actor.Hurtbox;
       if (scene.Physical?.Excluded(actor.Motor) == true) continue;
@@ -568,7 +592,10 @@ public sealed class CombatScene {
       .Where(a => (occupied is null || a != Player) && physical?.Excluded(a.Motor) != true)
       .Select(a => {
         var policy = vehicles?.Vehicles.FirstOrDefault(v => v.Actor == a)?.Policy;
-        return new EnvironmentBody(a.Motor, a.Spec.Team, Plate: policy?.Plate != false, PlateMass: policy?.PlateMass);
+        var member = companions.FirstOrDefault(m => m.Body == a);
+        var allyPolicy = member is null ? null : Party!.Policy(scene, member);
+        return new EnvironmentBody(a.Motor, a.Spec.Team, Plate: (policy?.Plate ?? allyPolicy?.Plate) != false,
+          PlateMass: policy?.PlateMass ?? allyPolicy?.PlateMass);
       }).ToList();
     Vector2 safeFeet = Rules.Death == "checkpoint" && Checkpoint is { } safe
       ? new(safe.X, safe.Y) : Player.Spawn.Feet;
@@ -617,6 +644,15 @@ public sealed class CombatScene {
         if (parked.Actor.Spec.Behavior != "stationary") EnemyInput(parked.Actor);
         else parked.Motor.Tick(scene, parked.Actor.Spawn.Movement, Actions.None, Actions.None);
       }
+    foreach (var member in companions) {
+      var ally = member.Body!;
+      var policy = Party!.Policy(scene, member);
+      var movement = member.Character.Loadout?.Tune(member.Character.Form, ally.Spawn.Movement, null) ?? ally.Spawn.Movement;
+      float walk = Math.Min(movement.WalkSpeed, policy.Speed!.Value);
+      movement = movement with { WalkSpeed = walk };
+      var (aiHeld, aiPressed) = CompanionInput.Decide(scene, member, Controller, enemies, policy, movement, TickIndex);
+      PlayerInput(ally, movement, aiHeld, aiPressed, Actions.None);
+    }
     foreach (CombatActor actor in enemies.Where(a => !Rides(a)))
       if (Active(actor)) EnemyInput(actor);
     physical?.Tick((throwable, target, power) => {
@@ -627,6 +663,13 @@ public sealed class CombatScene {
     environment?.TickSurfaces(Alive);
     CombatActor[] contacts = enemies.Where(Active).ToArray();
     ResolveContact(contacts);
+    foreach (var member in companions) {
+      var ally = member.Body!;
+      foreach (var enemy in contacts)
+        if (enemy.Alive && ally.Spec.Team != enemy.Spec.Team && ally.Hurtbox.Overlaps(enemy.Hurtbox))
+          Damage(ally, enemy.Spec.Contact, "contact",
+            new(ally.Motor.Feet.X < enemy.Motor.Feet.X ? -300 : 300, -240), 0);
+    }
     CombatActor[] hittable = actors.Where(a => (occupied is null || a != Player) && physical?.Excluded(a.Motor) != true).ToArray();
     foreach (CombatActor actor in actors) {
       if (physical?.Excluded(actor.Motor) != true) actor.Hitstun = Math.Max(0, actor.Hitstun - 1);
@@ -634,7 +677,7 @@ public sealed class CombatScene {
       MoveAttack(actor, hittable);
       if (actor.Attack is { } attack && ++attack.Age >= attack.Spec.Startup + attack.Spec.Active + attack.Spec.Recovery) {
         actor.Attack = null;
-        if (attack.ChainQueued) Start(actor, attack.Spec.Chain, attack.Facing, held, weapon: attack.Weapon);
+        if (attack.ChainQueued) Start(actor, attack.Spec.Chain, attack.Facing, actor == Controller ? held : Actions.None, weapon: attack.Weapon);
         if (actor.Attack is null) actor.Cooldown = attack.Spec.Cooldown + 1;
       }
 
@@ -718,15 +761,16 @@ public sealed class CombatScene {
       }
       vehicles.Recover(Player, Checkpoint is not null);
     }
+    Party?.DefeatAllies(scene);
     if (!Player.Alive || Player.Motor.Beyond(scene.Definition.Bounds)) Die();
-    else UpdateTriggers();
+    else UpdateTriggers(pressed);
     if (occupied != vehicles?.Occupied) scene.TravelOccupancy(Player.Alive ? Player.Motor : null);
     Box view = updateView();
     if (!GameOver) Renew(view);
     physical?.Finish(Controller.Motor);
   }
 
-  private void UpdateTriggers() {
+  private void UpdateTriggers(Actions pressed) {
     if (Rules.Checkpoints)
       foreach (CheckpointSpec checkpoint in course.Checkpoints ?? [])
         if (Controller.Motor.Collider.Overlaps(checkpoint.Area) && scene.Safe(new(checkpoint.X, checkpoint.Y), Player.Motor.Size)) {
@@ -734,7 +778,9 @@ public sealed class CombatScene {
             Player.Motor.Character?.Checkpoint(scene.Definition.Id);
             Controller.Motor.LocalResources?.Checkpoint();
           }
+          bool activated = Checkpoint != checkpoint;
           Checkpoint = checkpoint;
+          if (activated || pressed.HasFlag(Actions.Interact)) Party?.Recover(scene);
         }
     foreach (PickupSpec pickup in course.Pickups ?? []) {
       bool heals = pickup.Hp > 0 && Player.Hp < Player.MaxHp;

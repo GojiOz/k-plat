@@ -12,13 +12,11 @@ public sealed class LoadoutRun {
   private readonly Dictionary<string, string> slots = new(StringComparer.Ordinal);
   private readonly Dictionary<string, string> selected = new(StringComparer.Ordinal);
   private readonly List<Effect> effects = [];
-  private readonly Dictionary<(string Scene, string Marker), long> claims = [];
-  private readonly Dictionary<(string Scene, string Marker), string> renewals = [];
-  private readonly Dictionary<(string Scene, string Actor), LoadoutMarker> drops = [];
+  private readonly LoadoutClaims ledger;
+  private readonly bool advanceLedger;
   private HashSet<string> blockedWeapons = new(StringComparer.Ordinal);
   private HashSet<string> blockedEquipment = new(StringComparer.Ordinal);
   private HashSet<string> blockedEffects = new(StringComparer.Ordinal);
-  private long tick;
   private int order;
   public bool Enabled { get; set; } = true;
   public bool ShowHud { get; set; } = true;
@@ -31,10 +29,12 @@ public sealed class LoadoutRun {
     .Concat(equipment.Order(StringComparer.Ordinal).Select(id => $"Owned equipment {id}"))
     .Concat(slots.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => $"{p.Key}: {p.Value}"))
     .Concat(effects.Select(e => $"{e.Id}: {e.Remaining} ticks, {e.Uses} uses ({e.Source})")).Concat(reserves.PoolStatus)
-    .Concat(claims.Keys.Select(key => $"Claim: {key.Scene}/{key.Marker}"));
+    .Concat(ledger.Claims.Keys.Select(key => $"Claim: {key.Scene}/{key.Marker}"));
 
   public LoadoutRun(LoadoutCatalog catalog, LoadoutPolicy? character,
-    IReadOnlyDictionary<string, LoadoutPolicy?> forms, IEnumerable<string> weapons, IEnumerable<string> equipment) {
+    IReadOnlyDictionary<string, LoadoutPolicy?> forms, IEnumerable<string> weapons, IEnumerable<string> equipment, LoadoutClaims? sharedClaims = null) {
+    ledger = sharedClaims ?? new();
+    advanceLedger = sharedClaims is null;
     this.catalog = catalog;
     this.character = character ?? new();
     this.forms = forms;
@@ -45,7 +45,7 @@ public sealed class LoadoutRun {
 
   public void Advance(bool supported) {
     if (!Enabled) return;
-    tick++;
+    if (advanceLedger) ledger.Advance();
     reserves.Tick(supported);
     for (int i = effects.Count - 1; i >= 0; i--) {
       var effect = effects[i];
@@ -138,13 +138,13 @@ public sealed class LoadoutRun {
   }
 
   internal void Drop(string scene, string actor, string pickup, Box area) =>
-    drops.TryAdd((scene, actor), new(actor, area, pickup, Origin: "drop"));
+    ledger.Drops.TryAdd((scene, actor), new(actor, area, pickup, Origin: "drop"));
 
   public IEnumerable<LoadoutMarker> Drops(string scene) =>
-    drops.Where(pair => pair.Key.Scene == scene).Select(pair => pair.Value);
+    ledger.Drops.Where(pair => pair.Key.Scene == scene).Select(pair => pair.Value);
 
   public bool AvailableAt(string scene, string id, string origin = "marker") =>
-    Enabled && claims.GetValueOrDefault((scene, $"{origin}/{id}")) <= tick;
+    Enabled && ledger.Claims.GetValueOrDefault((scene, $"{origin}/{id}")) <= ledger.Tick;
 
   private void Equip(string id) {
     equipment.Add(id);
@@ -197,9 +197,9 @@ public sealed class LoadoutRun {
   }
 
   private void Renew(string scene, string policy) {
-    foreach (var key in renewals.Where(p => p.Value == policy && p.Key.Scene == scene).Select(p => p.Key).ToArray()) {
-      claims.Remove(key);
-      renewals.Remove(key);
+    foreach (var key in ledger.Renewals.Where(p => p.Value == policy && p.Key.Scene == scene).Select(p => p.Key).ToArray()) {
+      ledger.Claims.Remove(key);
+      ledger.Renewals.Remove(key);
     }
   }
 
@@ -227,7 +227,7 @@ public sealed class LoadoutRun {
 
   internal bool Take(CharacterRun run, CombatScene? combat, string scene, LoadoutMarker marker, Func<string, bool>? activateForm = null) {
     var key = (scene, $"{marker.Origin}/{marker.Id}");
-    if (!Enabled || claims.GetValueOrDefault(key) > tick) return false;
+    if (!Enabled || ledger.Claims.GetValueOrDefault(key) > ledger.Tick) return false;
     var pickup = catalog.Pickups![marker.Pickup];
     var effect = pickup.Effect is { } id ? catalog.Effects![id] : null;
     bool duplicateWeapon = pickup.Weapon is { } weaponId && weapons.Contains(weaponId);
@@ -251,8 +251,8 @@ public sealed class LoadoutRun {
       (pickup.Score == 0 || combat is not null);
     if (eligible && pickup.ActivateForm) eligible = activateForm!(pickup.Form!);
     if (!eligible && !pickup.ConsumeOnFailure) return Reject($"Pickup '{marker.Pickup}' is ineligible or full.");
-    claims[key] = pickup.RenewTicks == 0 ? long.MaxValue : tick + pickup.RenewTicks;
-    if (pickup.Renew is "reentry" or "checkpoint") renewals[key] = pickup.Renew;
+    ledger.Claims[key] = pickup.RenewTicks == 0 ? long.MaxValue : ledger.Tick + pickup.RenewTicks;
+    if (pickup.Renew is "reentry" or "checkpoint") ledger.Renewals[key] = pickup.Renew;
     if (!eligible) return true;
     if (pickup.Weapon is { } weapon) weapons.Add(weapon);
     if (duplicateReserve is { } family) reserves.Grant(family, reserves.Max(family));

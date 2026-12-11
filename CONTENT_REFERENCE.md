@@ -596,3 +596,31 @@ Policy precedence is game `defaults` → scene `defaults` → catalog `policy` �
 | `transferable` | Boolean false. Requires a matching catalog in a vehicle-enabled destination and an exit with `mounted="transfer"`. |
 
 Exits support `mounted` of `reject` (default), `leave` (safe source dismount) and `transfer`. This is independent of `held`. Normal arrival state, carrier and key probes still apply. Transferred vehicles retain their lifetime, current HP, ammunition, resources and recovery. Destroyed transferred vehicles with renewal return to their origin when that room becomes active. F2 clears the vehicle run ledger. Vehicle data has no disk serialization.
+
+## Milestone 5C.2 parties
+
+A manifest may reference a `party` catalog relative to the manifest. It requires a character catalog and game `party.available: true`. Game `party.enabled: false` launches the original solo path and still validates authored party data. A scene can set `party.enabled: false` to disable switching and live companion arrivals. `allowSwitch` defaults to true and can be false for a fixed protagonist. `showHud` defaults to true and operates independently of global `showHud`. `blockedMembers` is a list of member IDs combined across game and scene. Availability belongs to the game. Other policy fields resolve scene over game.
+
+The catalog has `leader` (a controllable member ID), `members` (ordered array), `maxSize` (integer 1–8, default 4), `defeat` (`checkpoint`, `permanent` or `respawn`, default `checkpoint`), and optional `characters` (companion policies by character ID). Each member has unique stable `id`, `character` reference, `controllable` and `companion` booleans (both default true), and optional `policy`. Reserve-only playable members set `companion: false`. Escorts set `controllable: false`. Party membership is the authored roster. No general recruitment system is required.
+
+Companion policy resolves engine defaults, game policy, scene policy, character patch, member patch, then placement sidecar. Explicit false and zero override inherited values.
+
+| Field | Default | Range or behavior |
+| --- | --- | --- |
+| `followDistance` | 150 | 0–1,000 world units |
+| `leash` | 650 | 0–4,000 units from the controller for enemy engagement |
+| `attackRange` | 130 | 0–2,000 units; actual hit/projectile geometry still applies |
+| `reaction` | 12 | 0–600 fixed ticks; zero permits consideration every tick |
+| `speed` | 240 | 0–2,400 units/s, capped by the member's resolved walk speed |
+| `formation` | 0 | Signed distance behind leader facing, −1,000 to 1,000 units |
+| `aggressive` | true | Enables combat in Follow and Engage |
+| `ranged` | false | Uses Special instead of Primary for AI attack |
+| `enemyTarget` | true | Allows hostile AI to select the companion as a pursuit target |
+| `plate` | true | Participates in existing plate team filters |
+| `plateMass` | 1 | 0–1,000, compared to the plate's existing minimum |
+
+The controlled member receives pickup effects and grants. Weapon, equipment, form, ability, resource and combat state belong to each member. Pickup claims and enemy drops are shared across the party. Timed pickup claim renewals use the shared active tick, while member timers freeze in reserve or when parked. Combat lives, score, deaths, existing environment claims and origin ledgers remain shared. Reserve switches require ordinary grounded stance, no hitstun, no pending form return, no seat or active physical relationship, and full incoming clearance. Active switching hands off the body in place. Other members do not obstruct regular motor movement.
+
+For `checkpoint` or `permanent`, a controlled defeat decrements one finite life and can hand control to an eligible living member. If the life pool is exhausted or no eligible member can take control, the run ends. For `respawn`, the leader uses ordinary combat respawn. Defeated companions stay down for the run under `permanent` and `respawn`. Movement-only rooms use the existing scene restart and death accounting. A checkpoint activation or Interact at the active checkpoint under `checkpoint` restores downed members' HP if safe space exists. Ammo and attack recovery are retained. Escort defeat is indicated in HUD/F1. AI allies do not consume shared lives.
+
+`party.travel` and Exit `party` accept `follow` (default), `park` or `reject`. Exit wins over destination scene and game. Follow respects local terrain checks and reserves nonoverlapping supported placements before commit. Explicit per-entry anchors can author a different formation. Movement-only or companion-disabled destinations keep accompanying allies dormant. Park keeps the body in its origin with frozen clocks, and retained rooms reuse that body when returning. Rebuilt rooms recreate eligible parked members at safe formation slots under Follow. Reject refuses live accompaniment. Live followers cannot travel with an occupied vehicle or carried entity. Held and mounted exit rules still apply to a solo leader. F2 clears the run and scene cache.

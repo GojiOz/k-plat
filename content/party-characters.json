@@ -1,0 +1,346 @@
+{
+  "protagonist": "relay",
+  "characters": {
+    "dockhand": {
+      "name": "Dockhand",
+      "baseForm": "dockhand",
+      "forms": [
+        "dockhand"
+      ],
+      "portrait": "forms-dockhand-portrait"
+    },
+    "relay": {
+      "name": "Switchback",
+      "baseForm": "relay",
+      "forms": [
+        "relay",
+        "wheels",
+        "kite",
+        "bulwark",
+        "overdrive"
+      ],
+      "unlockedForms": [
+        "wheels",
+        "kite",
+        "bulwark"
+      ],
+      "unlockedAbilities": [
+        "pulse",
+        "morph",
+        "thrusters",
+        "winch"
+      ],
+      "pools": {
+        "flux": {
+          "max": 360,
+          "initial": 245,
+          "regen": 2,
+          "delay": 70
+        }
+      },
+      "portrait": "forms-relay-portrait",
+      "startingWeapons": [
+        "power:standard",
+        "power:rapid",
+        "power:axle"
+      ]
+    },
+    "rivet": {
+      "name": "Rivet",
+      "baseForm": "rivet",
+      "forms": [
+        "rivet"
+      ],
+      "portrait": "party-rivet-portrait",
+      "startingEquipment": [
+        "power:boots"
+      ]
+    },
+    "beacon": {
+      "name": "Beacon",
+      "baseForm": "beacon",
+      "forms": [
+        "beacon"
+      ],
+      "portrait": "party-beacon-portrait"
+    }
+  },
+  "forms": {
+    "dockhand": {
+      "name": "Dockhand",
+      "profile": "k-plat:precise",
+      "art": "forms-dockhand",
+      "width": 44,
+      "height": 104,
+      "physical": {
+        "strength": 3,
+        "range": 70
+      }
+    },
+    "relay": {
+      "name": "Walker",
+      "profile": "hybrid",
+      "art": "power-walker",
+      "width": 46,
+      "height": 98,
+      "traversal": {
+        "groundDash": true,
+        "airDashes": 1
+      },
+      "physical": {
+        "strength": 3,
+        "range": 70
+      },
+      "actions": {
+        "Dash": "burst",
+        "ChargedShot": "pulse"
+      },
+      "actor": "sandbox:hybrid",
+      "loadout": {
+        "categories": [
+          "hand"
+        ],
+        "default": "power:standard"
+      }
+    },
+    "bulwark": {
+      "name": "Armored Tier",
+      "profile": "hybrid",
+      "art": "forms-bulwark",
+      "width": 83,
+      "height": 150,
+      "rules": {
+        "hp": 10
+      },
+      "damage": "absorb",
+      "movement": {
+        "walkSpeed": 190,
+        "runSpeed": 390,
+        "jumpSpeed": 730
+      },
+      "traversal": {
+        "slam": true,
+        "slamDamage": 5
+      },
+      "physical": {
+        "strength": 9,
+        "range": 80,
+        "carrySpeed": 0.95
+      },
+      "activation": "morph",
+      "startup": 6,
+      "effect": 26,
+      "cooldown": 38,
+      "resistance": {
+        "contact": 0.75
+      },
+      "hurt": {
+        "x": -36,
+        "y": -144,
+        "width": 72,
+        "height": 144
+      },
+      "actor": "sandbox:hybrid",
+      "melee": "bulwark-breaker",
+      "rangedEnabled": false,
+      "loadout": {
+        "categories": [
+          "hand"
+        ]
+      }
+    },
+    "kite": {
+      "name": "Flyer",
+      "profile": "hybrid",
+      "art": "power-flight",
+      "actor": "sandbox:gunner",
+      "width": 54,
+      "height": 88,
+      "movement": {
+        "runSpeed": 580
+      },
+      "traversal": {
+        "flight": true,
+        "flightTicks": 165,
+        "flightSpeed": 590,
+        "grapplePull": true,
+        "grappleNeutralUp": true,
+        "grappleAttack": true,
+        "grappleRange": 760,
+        "grappleUses": 2,
+        "airJumps": 1
+      },
+      "physical": {
+        "enabled": false
+      },
+      "actions": {
+        "Grapple": "winch",
+        "Flight": "thrusters",
+        "ChargedShot": "pulse"
+      },
+      "activation": "morph",
+      "duration": 960,
+      "effect": 19,
+      "cooldown": 35,
+      "keepVelocity": true,
+      "revertOnDepletion": true,
+      "loadout": {
+        "intrinsic": "power:wing",
+        "switching": false
+      }
+    },
+    "wheels": {
+      "name": "Wheeler",
+      "profile": "hybrid",
+      "actor": "sandbox:hybrid",
+      "art": "power-wheels",
+      "width": 70,
+      "height": 60,
+      "hurt": {
+        "x": -31,
+        "y": -57,
+        "width": 62,
+        "height": 55
+      },
+      "keepVelocity": true,
+      "movement": {
+        "walkSpeed": 430,
+        "runSpeed": 925,
+        "acceleration": 1600,
+        "deceleration": 1100,
+        "jumpSpeed": 565
+      },
+      "loadout": {
+        "categories": [
+          "axle"
+        ],
+        "default": "power:axle",
+        "equipment": [
+          "power:boots"
+        ]
+      }
+    },
+    "overdrive": {
+      "name": "Powered Tier",
+      "profile": "hybrid",
+      "art": "power-walker",
+      "width": 46,
+      "height": 98,
+      "traversal": {
+        "groundDash": true,
+        "airDashes": 1
+      },
+      "physical": {
+        "strength": 3,
+        "range": 70
+      },
+      "actions": {
+        "Dash": "burst",
+        "ChargedShot": "pulse"
+      },
+      "actor": "sandbox:hybrid",
+      "loadout": {
+        "categories": [
+          "hand"
+        ],
+        "default": "power:standard"
+      },
+      "damage": "revert",
+      "downgrade": "bulwark",
+      "movement": {
+        "runSpeed": 860
+      },
+      "from": [
+        "bulwark"
+      ]
+    },
+    "rivet": {
+      "name": "Shield",
+      "profile": "hybrid",
+      "actor": "sandbox:hybrid",
+      "art": "party-rivet",
+      "width": 72,
+      "height": 128,
+      "hurt": {
+        "x": -34,
+        "y": -124,
+        "width": 68,
+        "height": 124
+      },
+      "rules": {
+        "hp": 13
+      },
+      "melee": "bulwark-breaker",
+      "rangedEnabled": false,
+      "movement": {
+        "walkSpeed": 280,
+        "runSpeed": 380,
+        "jumpSpeed": 610
+      },
+      "resistance": {
+        "contact": 0.65
+      }
+    },
+    "beacon": {
+      "name": "Scout",
+      "profile": "hybrid",
+      "actor": "sandbox:gunner",
+      "art": "party-beacon",
+      "width": 42,
+      "height": 88,
+      "hurt": {
+        "x": -18,
+        "y": -84,
+        "width": 36,
+        "height": 84
+      },
+      "rules": {
+        "hp": 3
+      }
+    }
+  },
+  "abilities": {
+    "burst": {
+      "action": "dash",
+      "cost": {
+        "flux": 35
+      },
+      "cooldown": 38,
+      "charges": 2,
+      "recharge": 135
+    },
+    "winch": {
+      "action": "grapple",
+      "cost": {
+        "flux": 42
+      },
+      "cooldown": 26
+    },
+    "thrusters": {
+      "action": "flight",
+      "cost": {
+        "flux": 4
+      },
+      "drain": {
+        "flux": 3
+      },
+      "cooldown": 20
+    },
+    "pulse": {
+      "action": "chargedShot",
+      "cost": {
+        "flux": 68
+      },
+      "cooldown": 55,
+      "charges": 2,
+      "recharge": 145
+    },
+    "morph": {
+      "action": "transform",
+      "cost": {
+        "flux": 34
+      },
+      "cooldown": 40
+    }
+  }
+}

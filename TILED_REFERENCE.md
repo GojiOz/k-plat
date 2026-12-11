@@ -145,3 +145,11 @@ Open `maps/vehicle-yard.tmj` and `maps/vehicle-bay.tmj` in the supplied project.
 For example, add a `Vehicle` point on safe ground with `id="training-cart"`, `catalog="yard:cart"` and `transferable=true`. To restrict it to the Switchback base form, use a patch containing `{"characters":["relay"],"forms":["relay"]}`. Keep named arrival footprints clear. An exit with `mounted="transfer"` accepts a transferable vehicle when the destination enables the feature and the vehicle fits. Use `mounted="leave"` to require a safe source dismount or omit the field for `reject`. The destination entry uses the existing `scene` and `entry` strings.
 
 Native rooms can point their scene patch's `vehicleCourse` at a JSON array of placements. Use a single source for vehicles per room. Run `dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --vehicles --validate-content` after rebuilding.
+
+## Expedition and Reserve Labs
+
+The editable files are `maps/party-{hub,range,corridor}.tmj` and `maps/reserve-{hub,range,corridor}.tmj`. Their JSON wrappers select the combat, movement, environment and travel rules. The Expedition version uses Companion placements. The Reserve version starts with only the controller body in the room.
+
+Use a `Companion` point or a positive rectangle (bottom-center feet) in a gameplay layer. Set string `id` to the stable placement ID and string `member` to a party catalog member ID. The member must have a combat-capable form in this scene and allow companion participation. A scene may define at most one point per member. The optional Tiled file property `patch` references a JSON `CompanionPolicy` relative to the map. For example, `{"plate":true,"plateMass":2,"aggressive":false}` creates a passive ally with a minimum plate contribution of two units. Starting feet must clear terrain, environment bodies, vehicles, props, enemies and other companion points.
+
+An optional string `entry` names an entry marker in this map for this companion's authored formation slot. Omit it for a starting marker and let follow travel probe nearby supported positions. Set `party` on an Exit to `follow`, `park` or `reject`. An unset property inherits the destination and game policy. Run `dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --party --validate-content` after editing and check the route with F1.

@@ -141,3 +141,15 @@ The vehicle sheets in `content/art` use three horizontal frames for idle, startu
 | `vehicle-rig.png` | 312×130 | 104×130 | (52,130) |
 
 Both `content/tiled/art/vehicle-*-signs.png` files are 2560×896 RGBA image layers anchored at map origin. The Hopper composites the active pilot art as a scaled seat pose. The Cart, Skiff and Rig have enclosed cockpits. Replace a sheet with the same frame geometry or update `combat-sprites.json` and validate. Collision dimensions are in `vehicle-catalog.json`. `tools/generate_vehicle_lab.py` regenerates the original placeholders and initial room layouts. It writes the listed assets and maps, so preserve replacements before running it on edited content.
+
+## Expedition Lab placeholders
+
+Generated with `python tools/generate_party_lab.py` using Pillow. Replace a PNG of the same dimensions in place or update its frame/foot metadata in `content/art/combat-sprites.json` and the form or portrait key in `content/party-characters.json`. Generation also rewrites the six Expedition/Reserve maps, map wrappers and sign images, so preserve hand-edited versions before regenerating.
+
+| Path under `content/art` | Dimensions and anchor |
+| --- | --- |
+| `party-rivet.png` | 276×138 sheet, three 92×138 horizontal frames, feet at (46,134) |
+| `party-beacon.png` | 162×92 sheet, three 54×92 horizontal frames, feet at (27,88) |
+| `party-rivet-portrait.png`, `party-beacon-portrait.png` | 36×36 single frame, center anchor (18,18) |
+
+Frames use the existing idle/movement/action rendering contract. Switchback reuses the power lab forms and character portrait. `content/tiled/art/{party,reserve}-{hub,range,corridor}-signs.png` are 2560×896 transparent image layers at map origin. Collision and interactive objects live in the editable .tmj files.

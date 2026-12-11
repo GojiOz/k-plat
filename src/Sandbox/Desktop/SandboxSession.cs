@@ -13,7 +13,15 @@ internal sealed class SandboxSession {
   public Motor Actor => Scene.Combat?.Player.Motor ?? movementActor!;
   public Motor Controller => Scene.Combat?.Controller.Motor ?? Actor;
   public Box Viewport => zoneCamera.Viewport;
-  public CharacterRun? Character { get; private set; }
+  public CharacterRun? Character => Party?.Active.Character ?? solo;
+  public PartyRun? Party { get; private set; }
+  public string PartyRuleSource => content.Scenes[sceneId].Rules?.Party is not null ? "scene party policy" : "game party policy";
+  public bool PartyHud => Party is not null && content.PartyPolicy(sceneId).ShowHud != false;
+  public bool PartySwitch => Party?.Members.Count(m => m.Controllable) > 1 &&
+    content.PartyPolicy(sceneId) is not ({ Enabled: false } or { AllowSwitch: false });
+  public CharacterSpec PartyIdentity(PartyMember member) => content.Characters!.Characters[member.Character.Id];
+  private CharacterRun? solo;
+  private LoadoutClaims? partyClaims;
   public Profile Profile => Character is { } run ? content.FormProfile(run.Form) : content.Profiles[profileIndex];
   public bool SelectingCharacter { get; private set; }
   public CharacterSpec? Identity => Character is { } run ? content.Characters!.Characters[run.Id] : null;
@@ -90,7 +98,7 @@ internal sealed class SandboxSession {
     sceneIds = content.Scenes.Keys.ToArray();
     sceneId = content.Manifest.Entry;
     if (content.Characters is { } catalog) {
-      SelectingCharacter = catalog.Roster is not null;
+      SelectingCharacter = catalog.Roster is not null && !content.PartyEnabled;
       StartCharacter(catalog.Protagonist);
     } else {
       SelectProfile(false);
@@ -104,7 +112,8 @@ internal sealed class SandboxSession {
   internal void Advance(double elapsed, Actions held, Actions taps, bool hasFocus) {
     const Actions gameplayActions = Actions.Left | Actions.Right | Actions.Up | Actions.Down | Actions.Jump | Actions.Run |
       Actions.Primary | Actions.Secondary | Actions.Special | Actions.Interact | Actions.Grab | Actions.Context | Actions.Dash | Actions.Traversal |
-      Actions.Grapple | Actions.GravityFlip | Actions.Transform | Actions.NextForm | Actions.PreviousWeapon | Actions.NextWeapon | Actions.Board;
+      Actions.Grapple | Actions.GravityFlip | Actions.Transform | Actions.NextForm | Actions.PreviousWeapon | Actions.NextWeapon | Actions.Board |
+      Actions.NextMember | Actions.PreviousMember | Actions.PartyOrder;
     gameplay.Sample(held & gameplayActions, taps & gameplayActions);
     commands.Sample(held & ~gameplayActions, taps & ~gameplayActions);
     Actions pressed = commands.Consume().Pressed;
@@ -126,7 +135,7 @@ internal sealed class SandboxSession {
 
     if (content.Characters is { } catalog) {
       if (pressed.HasFlag(Actions.Reset)) {
-        SelectingCharacter = catalog.Roster is not null;
+        SelectingCharacter = catalog.Roster is not null && !content.PartyEnabled;
         RosterIndex = 0;
         StartCharacter(catalog.Protagonist);
         return;
@@ -185,6 +194,22 @@ internal sealed class SandboxSession {
       var snapshot = gameplay.ConsumeEdges();
       if (Character is { } run && !movementRespawnPending && !Actor.Beyond(Scene.Definition.Bounds) &&
           Scene.Combat is not ({ Freeze: > 0 } or { GameOver: true } or { RespawnPending: true })) {
+        int memberStep = (snapshot.Pressed.HasFlag(Actions.NextMember) ? 1 : 0) -
+          (snapshot.Pressed.HasFlag(Actions.PreviousMember) ? 1 : 0);
+        if (memberStep != 0 && Party?.Switch(Scene, Actor, memberStep, travel) is { } next) {
+          if (Scene.Combat is null) movementCache[sceneId] = movementActor = next;
+          Rules = Effective();
+          AttachCharacter(content.CharacterTarget(sceneId, Character!.Form));
+          Track(true);
+          gameplay.SuppressHeld();
+          snapshot = default;
+          run = Character!;
+        }
+        if (snapshot.Pressed.HasFlag(Actions.PartyOrder) && content.PartyPolicy(sceneId).Enabled != false) Party?.Order(Scene);
+        if (Party is { } party) {
+          party.AdvanceLeader();
+          partyClaims!.Advance();
+        }
         run.Advance(Scene.Combat?.Controller.Motor.Grounded ?? Actor.Grounded);
         Motor old = Actor;
         var replacement = run.TickForm(Scene, old, snapshot.Pressed, id => content.CharacterTarget(sceneId, id));
@@ -222,6 +247,8 @@ internal sealed class SandboxSession {
       else if (Scene.Combat?.GameOver != true) gameplay.SuppressHeld();
       if (outcome.Died) {
         Rules = Effective();
+        if (Party is not null && Scene.Combat is { GameOver: false })
+          AttachCharacter(content.CharacterTarget(sceneId, Character!.Form));
         respawn = true;
         gameplay.SuppressHeld();
       }
@@ -303,8 +330,18 @@ internal sealed class SandboxSession {
 
   private void AttachCharacter(FormTarget? target) {
     if (Character is not { } run) return;
-    run.Available = CharacterFlag(r => r.Enabled);
-    run.AbilitiesEnabled = CharacterFlag(r => r.Abilities);
+    BindMember(Scene, Actor, run, target);
+    if (Scene.Combat is { } combat)
+      combat.CharacterRespawn = () => {
+        var spawn = content.CharacterTarget(sceneId, run.Form)!.Combat!;
+        return Party is { } party ? PartyRun.Spawn(party.Active, spawn, spawn.Feet) : spawn;
+      };
+  }
+
+  private void BindMember(SceneInstance scene, Motor motor, CharacterRun run, FormTarget? target) {
+    string sceneId = scene.Definition.Id;
+    run.Available = content.CharacterFlag(sceneId, r => r.Enabled);
+    run.AbilitiesEnabled = content.CharacterFlag(sceneId, r => r.Abilities);
     run.Restrict(content.CharacterRestrictions(sceneId, r => r.BlockedForms),
       content.CharacterRestrictions(sceneId, r => r.BlockedAbilities));
     if (run.Loadout is { } loadout) {
@@ -318,13 +355,13 @@ internal sealed class SandboxSession {
       loadout.ShowEquipment = content.LoadoutHud(sceneId, r => r.ShowEquipment);
       loadout.ShowSelector = content.LoadoutHud(sceneId, r => r.ShowSelector);
     }
-    Scene.BindCharacter(Actor, run, target?.Physical);
-    if (Scene.Combat is { } combat)
-      combat.CharacterRespawn = () => content.CharacterTarget(sceneId, run.Form)!.Combat!;
+    scene.BindCharacter(motor, run, target?.Physical);
   }
 
   private void StartCharacter(string id) {
-    Character = content.CreateCharacter(id);
+    solo = content.PartyEnabled ? null : content.CreateCharacter(id);
+    partyClaims = content.PartyEnabled ? new() : null;
+    Party = travel.Party = partyClaims is null ? null : content.CreateParty(partyClaims, BindMember);
     sceneId = content.Manifest.Entry;
     travel.Reset();
     sceneCache.Clear();
@@ -335,10 +372,11 @@ internal sealed class SandboxSession {
     patch = null;
     zoom = null;
     Rules = Effective();
-    var target = content.CharacterTarget(sceneId, Character.Form)!;
+    var target = content.CharacterTarget(sceneId, Character!.Form)!;
     Scene = new(content.Definitions[sceneId]);
     Scene.TravelEnabled = travel.Enabled(Scene.Definition);
     if (target.Combat is { } spawn) {
+      if (Party is { } party) spawn = PartyRun.Spawn(party.Active, spawn, spawn.Feet);
       Scene.EnableCombat(content.Catalog!, content.CombatRules[sceneId], content.Enemies[sceneId], spawn);
       Scene.Combat!.SeedCharacterAmmo(Character);
     }
@@ -346,6 +384,7 @@ internal sealed class SandboxSession {
     sceneCache[sceneId] = Scene;
     entryId = Scene.Definition.Markers?.DefaultEntry ?? "default";
     AttachCharacter(target);
+    Party?.Enter(Scene);
     ActiveSeconds = 0;
     gameplay.SuppressHeld();
     clock.Reset();
@@ -442,6 +481,7 @@ internal sealed class SandboxSession {
     } else if (!content.Eligible(id, Profile)) return null;
     CombatSpawn? player = Character is null
       ? (content.CombatRules[id].Enabled ? content.Player(id, Profile) : null) : target?.Combat;
+    if (player is not null && Party is { } party) player = PartyRun.Spawn(party.Active, player, player.Feet);
     if (!sceneCache.TryGetValue(id, out var room) || travel.Lifecycle(definition) == "resetOnReentry") {
       room = new(definition) { TravelEnabled = travel.Enabled(definition) };
       if (player is not null)

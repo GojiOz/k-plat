@@ -3,7 +3,7 @@ namespace KPlat.Engine;
 public sealed class CharacterRun {
   private readonly Dictionary<string, FormPolicy> forms;
   private readonly HashSet<string> unlocked;
-  private readonly HashSet<(string Scene, string Placement)> claimed = [];
+  private readonly HashSet<(string Scene, string Placement)> claimed;
   private string? startupForm;
   private int startup;
   private string? returnReason;
@@ -41,7 +41,9 @@ public sealed class CharacterRun {
     startupForm is null ? $"Duration {Remaining} / cooldown {Cooldown}" : $"Starting {startupForm} in {startup} ticks";
 
   public CharacterRun(string id, string baseForm, string startingForm, IEnumerable<FormPolicy> forms,
-    IEnumerable<string> unlocked, AbilityResources resources, bool retainOnDeath = false, int? initialFiniteAmmo = null) {
+    IEnumerable<string> unlocked, AbilityResources resources, bool retainOnDeath = false, int? initialFiniteAmmo = null,
+    HashSet<(string Scene, string Placement)>? sharedUnlocks = null) {
+    claimed = sharedUnlocks ?? [];
     Id = id;
     BaseForm = baseForm;
     Form = Selected = startingForm;

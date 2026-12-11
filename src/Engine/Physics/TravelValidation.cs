@@ -44,6 +44,7 @@ public static class TravelValidation {
           $"{label}: active exits must link to a different travel-enabled scene.");
         CombatValidation.Require(exit.Activation is "interact" or "overlap" && exit.Facing is >= -1 and <= 1 &&
           exit.Held is "reject" or "drop" or "transfer" &&
+          exit.Party is null or "follow" or "park" or "reject" &&
           exit.Mounted is "reject" or "leave" or "transfer" && (!exit.ConsumeKey || exit.Key is not null),
           $"{label}: invalid exit policy.");
         var objects = scene.Environment?.Objects ?? [];

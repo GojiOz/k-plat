@@ -19,7 +19,8 @@ internal sealed partial class SandboxContent {
 
   public FormTarget? CharacterTarget(string scene, string form) => forms.GetValueOrDefault((scene, form));
 
-  public CharacterRun CreateCharacter(string id) {
+  public CharacterRun CreateCharacter(string id, LoadoutClaims? claims = null,
+    HashSet<(string Scene, string Placement)>? unlocks = null) {
     var catalog = Characters!;
     var spec = catalog.Characters[id];
     var definitions = spec.Forms.Select(form => catalog.Forms[form].Policy(form));
@@ -33,10 +34,10 @@ internal sealed partial class SandboxContent {
       return actor is null ? null : Catalog?.Actors.GetValueOrDefault(actor)?.Ammo;
     }
     return new(id, spec.BaseForm, spec.StartingForm ?? spec.BaseForm, definitions,
-      spec.UnlockedForms ?? [], resources, spec.RetainOnDeath, Ammo(spec.StartingForm ?? spec.BaseForm) ?? Ammo(spec.BaseForm)) {
+      spec.UnlockedForms ?? [], resources, spec.RetainOnDeath, Ammo(spec.StartingForm ?? spec.BaseForm) ?? Ammo(spec.BaseForm), unlocks) {
       Loadout = Loadout is null ? null : new(Loadout, spec.Loadout,
         spec.Forms.ToDictionary(form => form, form => catalog.Forms[form].Loadout),
-        spec.StartingWeapons ?? [], spec.StartingEquipment ?? [])
+        spec.StartingWeapons ?? [], spec.StartingEquipment ?? [], claims)
     };
   }
 
