@@ -56,6 +56,7 @@ internal sealed class DesktopInput {
         GamepadButton.LeftTrigger1 => "Left bumper",
         GamepadButton.RightTrigger1 => "Right bumper",
         GamepadButton.RightFaceUp => "Top face",
+        GamepadButton.RightFaceLeft => "Left face",
         GamepadButton.RightFaceRight => "Right face",
         GamepadButton.LeftFaceUp => "D-pad up",
         GamepadButton.LeftFaceDown => "D-pad down",

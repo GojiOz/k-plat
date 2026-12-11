@@ -81,7 +81,7 @@ internal sealed partial class SandboxContent {
           (pickup.Renew is null || pickup.RenewTicks == 0 && pickup.Renew is "once" or "reentry" or "checkpoint") &&
           (pickup.Weapon is not null || pickup.Equipment is not null || pickup.Effect is not null ||
           pickup.Reserve is not null || pickup.AbilityPool is not null || pickup.Form is not null || pickup.Ability is not null ||
-          pickup.Health > 0 || pickup.Lives > 0 || pickup.Score > 0), $"Invalid pickup '{id}'.");
+          pickup.Health > 0 || pickup.Lives > 0 || pickup.Score > 0 || pickup.Rpg is not null), $"Invalid pickup '{id}'.");
       }
     }
     foreach (var (id, actor) in Catalog?.Actors ?? [])
@@ -99,7 +99,8 @@ internal sealed partial class SandboxContent {
         LoadoutRestrictions(scene, r => r.BlockedEffects).All(id => Loadout?.Effects?.ContainsKey(id) == true),
         $"{scene}: unknown loadout restriction.");
       foreach (var marker in definition.Markers?.LoadoutPickups ?? [])
-        CombatValidation.Require(LoadoutEnabled(scene) && Loadout?.Pickups?.ContainsKey(marker.Pickup) == true,
+        CombatValidation.Require(LoadoutEnabled(scene) && Loadout?.Pickups?.TryGetValue(marker.Pickup, out var spec) == true &&
+          (!marker.RequiresRpg || spec.Rpg is not null),
           $"{scene}/{marker.Id}: disabled or unknown pickup '{marker.Pickup}'.");
     }
   }

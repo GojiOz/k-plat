@@ -24,6 +24,8 @@ internal sealed class SandboxView : IDisposable {
   private readonly string memberHelp;
   private readonly string orderHelp;
   private readonly string worldHelp;
+  private readonly string rpgHelp;
+  private readonly RpgView rpgView = new();
   private readonly WorldView worldView = new();
   private readonly MapView mapView = new();
   private readonly EnvironmentView environmentView;
@@ -56,12 +58,14 @@ internal sealed class SandboxView : IDisposable {
     environmentView = new(art, environmentArt, input);
     memberHelp = input.Help(Actions.PreviousMember, Actions.NextMember);
     orderHelp = input.Help(Actions.PartyOrder);
+    rpgHelp = input.Help(Actions.RpgMenu);
     worldHelp = input.Help(Actions.Debug, Actions.Reset, Actions.WorldRetry, Actions.Fullscreen);
     if (combatSprites is not null) combatView = new(art, combatSprites, input);
   }
 
   public void Dispose() {
     worldView.Dispose();
+    rpgView.Dispose();
     mapView.Dispose();
     combatView?.Dispose();
     traversalView?.Dispose();
@@ -165,6 +169,7 @@ internal sealed class SandboxView : IDisposable {
     }
     DrawCharacter(session);
     DrawParty(session);
+    rpgView.Draw(session, rpgHelp);
     if (session.Paused) {
       DrawRectangle(774, 466, 372, 112, Sky);
       DrawText("PAUSED", 873, 491, 42, Amber);

@@ -192,6 +192,7 @@ internal sealed partial class SandboxContent {
     LoadCharacters(path);
     ValidateLoadoutCharacters();
     ValidateVehicleEligibility(vehicleCatalog);
+    LoadRpg(path);
     LoadParty(path);
     LoadWorld(path);
     foreach (var scene in Definitions.Values.Where(_ => Manifest.Characters is null)) {

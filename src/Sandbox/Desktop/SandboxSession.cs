@@ -146,7 +146,7 @@ internal sealed partial class SandboxSession {
     if (pressed.HasFlag(Actions.Debug)) Debug = !Debug;
     if (pressed.HasFlag(Actions.Fullscreen)) ToggleBorderlessWindowed();
 
-    if (World is not null && (WorldActive(sceneId) || worldMode != "play")) {
+    if (World is not null && (WorldActive(sceneId) || worldMode != "play" || pressed.HasFlag(Actions.Reset))) {
       if (pressed.HasFlag(Actions.Reset)) {
         sceneId = content.Manifest.Entry;
         if (content.Characters is { } worldCharacters) StartCharacter(worldCharacters.Protagonist);
@@ -185,6 +185,8 @@ internal sealed partial class SandboxSession {
       }
       pressed &= ~(Actions.Scene | Actions.Profile);
     }
+
+    if (AdvanceRpg(pressed)) return;
 
     if (pressed.HasFlag(Actions.Pause)) {
       Paused = !Paused;
@@ -249,7 +251,7 @@ internal sealed partial class SandboxSession {
         if (replacement != old) {
           if (Scene.Combat is null) {
             movementCache[sceneId] = movementActor = replacement;
-            travel.ClampDormantHp(content.CharacterTarget(sceneId, run.Form)?.MaxHp);
+            travel.ClampDormantHp(content.CharacterTarget(sceneId, run.Form)?.EffectiveHp(run));
           }
           Rules = Effective();
           gameplay.SuppressHeld();
@@ -375,8 +377,7 @@ internal sealed partial class SandboxSession {
       };
   }
 
-  private void BindMember(SceneInstance scene, Motor motor, CharacterRun run, FormTarget? target) {
-    string sceneId = scene.Definition.Id;
+  private void ApplyMemberRules(string sceneId, CharacterRun run) {
     run.Available = content.CharacterFlag(sceneId, r => r.Enabled);
     run.AbilitiesEnabled = content.CharacterFlag(sceneId, r => r.Abilities);
     run.Restrict(content.CharacterRestrictions(sceneId, r => r.BlockedForms),
@@ -392,13 +393,22 @@ internal sealed partial class SandboxSession {
       loadout.ShowEquipment = content.LoadoutHud(sceneId, r => r.ShowEquipment);
       loadout.ShowSelector = content.LoadoutHud(sceneId, r => r.ShowSelector);
     }
+    if (run.Rpg is { } progression)
+      progression.Enabled = content.RpgEnabled(sceneId, World?.Stage);
+  }
+
+  private void BindMember(SceneInstance scene, Motor motor, CharacterRun run, FormTarget? target) {
+    ApplyMemberRules(scene.Definition.Id, run);
     scene.BindCharacter(motor, run, target?.Physical);
+    if (run.Rpg is not null && scene.Combat is null) travel.ClampDormantHp(target?.EffectiveHp(run));
   }
 
   private void StartCharacter(string id) {
-    solo = content.PartyEnabled ? null : content.CreateCharacter(id);
+    var rpg = content.Rpg is { Available: true } catalog ? new RpgRun(catalog) : null;
+    RpgOpen = false;
+    solo = content.PartyEnabled ? null : content.CreateCharacter(id, rpg: rpg);
     partyClaims = content.PartyEnabled ? new() : null;
-    Party = travel.Party = partyClaims is null ? null : content.CreateParty(partyClaims, BindMember);
+    Party = travel.Party = partyClaims is null ? null : content.CreateParty(partyClaims, BindMember, rpg);
     sceneId = content.Manifest.Entry;
     travel.Reset();
     sceneCache.Clear();
@@ -495,6 +505,9 @@ internal sealed partial class SandboxSession {
       if (cachedEnvironment || Scene.TravelEnabled) movementCache[sceneId] = movementActor;
     }
     entryId = Scene.ArrivalId ?? Scene.Definition.Markers?.DefaultEntry ?? "default";
+    if (content.Rpg is not null)
+      foreach (var member in Party?.Allies(sceneId) ?? [])
+        BindMember(Scene, member.Body!.Motor, member.Character, content.CharacterTarget(sceneId, member.Character.Form));
     ActiveSeconds = (Scene.Combat?.TickIndex ?? Scene.Environment?.TickIndex ?? Scene.Physical?.TickIndex ?? 0) * FixedStep.Seconds;
     gameplay.SuppressHeld();
     clock.Reset();
@@ -550,6 +563,9 @@ internal sealed partial class SandboxSession {
     zoom = null;
     Rules = Effective();
     if (Character is { } run) AttachCharacter(content.CharacterTarget(sceneId, run.Form));
+    if (content.Rpg is not null)
+      foreach (var member in Party?.Allies(sceneId) ?? [])
+        BindMember(Scene, member.Body!.Motor, member.Character, content.CharacterTarget(sceneId, member.Character.Form));
     ActiveSeconds = (Scene.Combat?.TickIndex ?? Scene.Environment?.TickIndex ?? Scene.Physical?.TickIndex ?? 0) * FixedStep.Seconds;
     gameplay.SuppressHeld();
     Track(true);

@@ -1,0 +1,29 @@
+{
+  "leader": "switchback",
+  "maxSize": 2,
+  "defeat": "respawn",
+  "members": [
+    {
+      "id": "switchback",
+      "character": "relay",
+      "companion": false
+    },
+    {
+      "id": "rivet",
+      "character": "rivet",
+      "companion": false,
+      "candidate": true
+    },
+    {
+      "id": "beacon",
+      "character": "beacon",
+      "companion": true,
+      "controllable": false,
+      "candidate": true,
+      "policy": {
+        "aggressive": false,
+        "enemyTarget": false
+      }
+    }
+  ]
+}

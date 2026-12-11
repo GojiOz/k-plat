@@ -44,7 +44,7 @@ public sealed class PhysicalScene {
   }
 
   internal Vector2? Attachment(Motor carrier, PhysicalTarget target, PhysicalSettings? settings) {
-    var policy = settings ?? Definition.Player;
+    var policy = Strength(carrier, settings ?? Definition.Player);
     if (target.Prop is null || !Definition.Accepts(target.Prop) ||
         policy.Values.Enabled != true || policy.Values.CanLift != true ||
         policy.Values.Strength < target.Settings.Values.Mass ||
@@ -124,9 +124,15 @@ public sealed class PhysicalScene {
   internal void Begin(Motor motor, PhysicalSettings? settings, string team, Box respawn) {
     player = motor;
     playerSettings = settings ?? Definition.Player;
+    playerSettings = Strength(motor, playerSettings);
     playerTeam = team;
     BeginTick(motor, respawn);
   }
+
+  private static PhysicalSettings Strength(Motor motor, PhysicalSettings settings) =>
+    motor.Character?.Rpg is { Enabled: true, Catalog.Attributes: true } rpg
+      ? settings.WithStrength(rpg.Resolve("lift", settings.Values.Strength!.Value, 0, 10000))
+      : settings;
 
   internal void BeginVacant(Box respawn) {
     player = null;
@@ -156,6 +162,7 @@ public sealed class PhysicalScene {
       p.ResetPending = false;
       p.Hp = p.Prop.Spec.Hp;
       p.Thrower = p.ThrowTeam = null;
+      p.ThrowCredit = null;
       p.SeparatingFrom = null;
       p.Rearm = p.Flight = 0;
       p.FallingAttack = false;
@@ -412,6 +419,7 @@ public sealed class PhysicalScene {
     var rule = target.Settings.Values;
     var policy = playerSettings.Values;
     target.Thrower = target.ThrowTeam = null;
+    target.ThrowCredit = drop ? null : carrier.Character;
     target.Registry.Clear();
     target.Rearm = rule.Rearm!.Value;
     target.Flight = drop ? 0 : rule.ThrowTicks!.Value;

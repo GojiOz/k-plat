@@ -26,6 +26,7 @@ public sealed class PhysicalTarget {
   public int Rearm { get; internal set; }
   public int Recovery { get; internal set; }
   public int Flight { get; internal set; }
+  internal CharacterRun? ThrowCredit { get; set; }
   internal bool FallingAttack { get; set; }
   internal Motor? SeparatingFrom { get; set; }
   internal bool WasThrown { get; set; }

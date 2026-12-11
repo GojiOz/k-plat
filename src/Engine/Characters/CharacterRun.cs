@@ -14,6 +14,7 @@ public sealed class CharacterRun {
   public string Form { get; private set; }
   public string Selected { get; private set; }
   public LoadoutRun? Loadout { get; init; }
+  public RpgMember? Rpg { get; init; }
   public AbilityResources Resources { get; }
   public int Remaining { get; private set; }
   public int Cooldown { get; private set; }
@@ -72,6 +73,7 @@ public sealed class CharacterRun {
   }
 
   public void Advance(bool supported) {
+    Rpg?.ApplyResources(this);
     if (AbilitiesEnabled) Resources.Tick(supported);
     Loadout?.Configure(Form);
     Loadout?.Advance(supported);
@@ -167,6 +169,17 @@ public sealed class CharacterRun {
   }
 
   internal bool HasBinding(AbilityAction action) => forms[Form].Actions?.ContainsKey(action) == true;
+
+  public Tuning Tune(Tuning tuning, TuningPatch? session = null) {
+    if (Rpg is not { Enabled: true } rpg)
+      return Loadout?.Tune(Form, tuning, session) ?? tuning;
+    var adjusted = Loadout?.Tune(Form, tuning) ?? tuning;
+    float run = session?.RunSpeed ?? rpg.Resolve("run", adjusted.RunSpeed, 0, 2400);
+    float walk = session?.WalkSpeed ?? rpg.Resolve("walk", adjusted.WalkSpeed, 0, 2400);
+    return adjusted with { RunSpeed = run, WalkSpeed = Math.Min(walk, run),
+      Acceleration = session?.Acceleration ?? adjusted.Acceleration,
+      JumpSpeed = session?.JumpSpeed ?? rpg.Resolve("jump", adjusted.JumpSpeed, 0, 2400) };
+  }
 
   public bool IsUnlocked(string form) => unlocked.Contains(form);
 

@@ -1,0 +1,148 @@
+{
+  "thresholds": [
+    0,
+    10,
+    25,
+    60,
+    100,
+    180
+  ],
+  "slots": 4,
+  "currencyName": "Brass",
+  "currencyCap": 999,
+  "attributePoints": 2,
+  "skillPoints": 1,
+  "abilityPoints": 1,
+  "items": {
+    "ore": {
+      "name": "Copper ore",
+      "category": "material",
+      "stack": 8,
+      "description": "Practice material.",
+      "icon": "rpg-art/ore.png"
+    },
+    "salve": {
+      "name": "Green salve",
+      "category": "consumable",
+      "stack": 5,
+      "heal": 3,
+      "description": "Restore 3 HP.",
+      "icon": "rpg-art/salve.png"
+    },
+    "treads": {
+      "name": "Copper treads",
+      "category": "equipment",
+      "stack": 1,
+      "equipment": "rpg:treads",
+      "description": "12% movement speed.",
+      "icon": "rpg-art/treads.png"
+    },
+    "tonic": {
+      "name": "Surge tonic",
+      "category": "consumable",
+      "stack": 3,
+      "effect": "power:surge",
+      "description": "Temporary surge effect.",
+      "icon": "rpg-art/tonic.png"
+    },
+    "cells": {
+      "name": "Flux vial",
+      "category": "consumable",
+      "stack": 3,
+      "pool": "flux",
+      "refill": 100,
+      "description": "Restore 100 flux.",
+      "icon": "rpg-art/cells.png"
+    },
+    "seal": {
+      "name": "Warden seal",
+      "category": "key",
+      "stack": 1,
+      "description": "Vault completion token.",
+      "icon": "rpg-art/seal.png"
+    }
+  },
+  "ranks": {
+    "grit": {
+      "name": "Grit",
+      "max": 5,
+      "automatic": 1,
+      "description": "+1 maximum HP per rank."
+    },
+    "drive": {
+      "name": "Drive",
+      "max": 6,
+      "description": "+20 walk/run, +1 damage per rank.",
+      "order": 1
+    },
+    "ion": {
+      "name": "Ion Handling",
+      "kind": "skill",
+      "max": 3,
+      "requires": {
+        "drive": 1
+      },
+      "order": 2
+    }
+  },
+  "learn": {
+    "ion": {
+      "name": "Ion Training",
+      "kind": "weapon",
+      "target": "power:ion",
+      "level": 3,
+      "cost": 1,
+      "requires": {
+        "ion": 1
+      }
+    }
+  },
+  "starts": {
+    "rivet": {
+      "level": 2,
+      "ranks": {
+        "grit": 2
+      }
+    }
+  },
+  "mappings": [
+    {
+      "rank": "grit",
+      "target": "hp"
+    },
+    {
+      "rank": "drive",
+      "target": "damage"
+    },
+    {
+      "rank": "drive",
+      "target": "walk",
+      "coefficient": 20
+    },
+    {
+      "rank": "drive",
+      "target": "run",
+      "coefficient": 20
+    },
+    {
+      "rank": "grit",
+      "target": "pool/flux",
+      "coefficient": 10
+    },
+    {
+      "rank": "grit",
+      "target": "lift",
+      "coefficient": 0.5
+    }
+  ],
+  "defeats": {
+    "rpg-field/sentry": {
+      "experience": 30,
+      "currency": 2
+    },
+    "rpg-vault/warden": {
+      "experience": 55,
+      "recipient": "recruited"
+    }
+  }
+}

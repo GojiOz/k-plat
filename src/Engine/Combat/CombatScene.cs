@@ -48,9 +48,10 @@ public sealed class CombatScene {
     foreach (var spawn in Spawns) scene.Physical?.AddActor(spawn.Actor!);
   }
 
-  internal Motor Arrive(CombatSpawn spawn, ControlledState? state, int priorDeaths) {
+  internal Motor Arrive(CombatSpawn spawn, ControlledState? state, int priorDeaths, CharacterRun? arrivingCharacter = null) {
     projectiles.Clear();
     Player = new(scene, spawn, spawn.Feet);
+    if (arrivingCharacter?.Rpg is not null) Player.Motor.Character = arrivingCharacter;
     if (state is not null) UseControlled(state);
     else Deaths = priorDeaths;
     Freeze = 0;
@@ -130,7 +131,16 @@ public sealed class CombatScene {
     if (Player.Attack is { } attack) attack.ChainQueued = false;
   }
 
-  private bool Damage(CombatActor target, float power, string type, Vector2 impulse, int stop, bool lethal = false, bool routed = false) {
+  private CharacterRun? Credit(CombatActor actor) => actor.Motor.Character ??
+    (scene.Vehicles?.Occupied?.Actor == actor ? Player.Motor.Character : null);
+
+  public void RefreshRpg() {
+    Player.Motor.Character?.Rpg?.ApplyHealth(Player);
+    foreach (var member in Party?.Allies(scene.Definition.Id) ?? [])
+      if (member.Body is { } ally) member.Character.Rpg?.ApplyHealth(ally);
+  }
+
+  private bool Damage(CombatActor target, float power, string type, Vector2 impulse, int stop, bool lethal = false, bool routed = false, CharacterRun? credit = null) {
     if (!routed && scene.Vehicles?.Occupied is { } occupied && target == occupied.Actor) {
       if (occupied.Policy.Damage == "pilot")
         return Damage(Player, power, type, impulse, stop, lethal, true);
@@ -142,10 +152,12 @@ public sealed class CombatScene {
     if (!lethal && loadout?.Blocks(type) == true) return false;
     float scale = (target.Spec.Resistance?.GetValueOrDefault(type, 1) ?? 1) *
       (lethal ? 1 : loadout?.Modifiers(character!.Form).Resistance ?? 1);
+    if (!lethal && character?.Rpg is { } rpg && scale > 0) scale = rpg.Resolve("resistance", scale, 0, 100);
     if (!target.Alive || !target.Vulnerable || target.Iframes > 0 || scale <= 0 || !lethal && power <= 0) return false;
     bool fatal = lethal || target.Policy.Damage == "oneHit" || loadout is not null && power * scale >= target.Hp;
     bool absorbed = character?.Damage(fatal) == true;
     if (!absorbed) target.Hp = lethal || target.Policy.Damage == "oneHit" ? 0 : Math.Max(0, target.Hp - power * scale);
+    if (!target.Alive) target.DefeatedBy = credit;
     loadout?.Damage();
     target.Iframes = target.Policy.Iframes == 0 ? 0 : target.Policy.Iframes + 1;
     target.Charge = 0;
@@ -169,8 +181,8 @@ public sealed class CombatScene {
     Score += pickup.Score;
   }
 
-  private bool DamageMove(CombatActor target, MoveSpec move, int facing) =>
-    Damage(target, move.Damage, move.DamageType, new(facing * move.KnockX, -move.KnockY), move.HitStop);
+  private bool DamageMove(CombatActor target, MoveSpec move, int facing, CharacterRun? credit) =>
+    Damage(target, move.Damage, move.DamageType, new(facing * move.KnockX, -move.KnockY), move.HitStop, credit: credit);
 
   private void Die() {
     scene.Vehicles?.Death();
@@ -264,7 +276,7 @@ public sealed class CombatScene {
         foreach (CombatActor target in actors)
           if (CanTarget(actor.Spawn.Id, actor.Spec.Team, attack.Spec.Targets, target) && hit.Overlaps(target.Hurtbox) &&
               (attack.Spec.Repeat || !attack.Hits.Contains(target.Spawn.Id)) &&
-              DamageMove(target, attack.Spec, attack.Facing)) attack.Hits.Add(target.Spawn.Id);
+              DamageMove(target, attack.Spec, attack.Facing, Credit(actor))) attack.Hits.Add(target.Spawn.Id);
       } else if (attack.Age == attack.Spec.Startup && attack.Spec.Projectile is string id) {
         ProjectileSpec spec = catalog.Projectiles[id];
         Vector2 mount = actor.Motor.LocalPoint(new((attack.Weapon?.MuzzleX ?? actor.Spec.MuzzleX) * attack.Facing, attack.Weapon?.MuzzleY ?? actor.Spec.MuzzleY));
@@ -280,7 +292,7 @@ public sealed class CombatScene {
             origin = center + (mount - center) * muzzle.Time;
           }
         }
-        projectiles.Add(new(actor.Spawn.Id, actor.Spec.Team, origin, attack.Aim * spec.Speed, spec, attack.Spec));
+        projectiles.Add(new(actor.Spawn.Id, actor.Spec.Team, origin, attack.Aim * spec.Speed, spec, attack.Spec) { Credit = Credit(actor) });
         projectiles[^1].Born = TickIndex;
       }
     }
@@ -299,7 +311,7 @@ public sealed class CombatScene {
       .Where(h => h.Time <= 1 && h.Time < wall)
       .OrderBy(h => h.Time).ThenBy(h => h.Actor.Spawn.Id, StringComparer.Ordinal);
     foreach (var hit in hits) {
-      DamageMove(hit.Actor, p.Move, p.Velocity.X < 0 ? -1 : 1);
+      DamageMove(hit.Actor, p.Move, p.Velocity.X < 0 ? -1 : 1, p.Credit);
       p.Hits.Add(hit.Actor.Spawn.Id);
       if (!p.Spec.Pierce) {
         p.Position += delta * hit.Time;
@@ -435,6 +447,7 @@ public sealed class CombatScene {
     if (character is not null && scene.Arrival is Vector2 arrival) definition = definition with { Feet = arrival };
     Player = new(scene, definition, feet) { Iframes = Rules.SpawnIframes == 0 ? 0 : Rules.SpawnIframes + 1, Cooldown = recovery };
     Player.Motor.Character = character;
+    if (character?.Rpg is not null) Player.Hp = Player.MaxHp;
     Party?.AttachLeader(scene);
     if (scene.Arrival.HasValue) scene.ConfigureArrival(Player.Motor, scene.ArrivalFacing);
 
@@ -461,7 +474,8 @@ public sealed class CombatScene {
         float playerX = previous.X + t * (current.X - previous.X);
         float enemyX = before.X + t * (after.X - before.X);
         if (playerX < enemyX + after.Width && playerX + current.Width > enemyX &&
-            Damage(enemy, power, slam ? "slam" : "stomp", Vector2.Zero, 0)) {
+            Damage(enemy, Credit(Controller)?.Rpg?.Resolve("damage", power, 0, 10000) ?? power,
+              slam ? "slam" : "stomp", Vector2.Zero, 0, credit: Credit(Controller))) {
           Controller.Motor.Impulse(new(Controller.Motor.Velocity.X, -Controller.Spec.Bounce));
           Controller.Motor.Locomotion?.RefillAfterBounce();
           return;
@@ -493,6 +507,7 @@ public sealed class CombatScene {
     if (legacyCost) actor.Ammo -= move.AmmoCost;
     if (weapon is not null) loadout!.Pay(weapon, move.AmmoCost);
     if (loadout is not null) move = move with { Damage = move.Damage * loadout.Modifiers(owner!.Form).Damage };
+    if (Credit(actor)?.Rpg is { } rpg) move = move with { Damage = rpg.Resolve("damage", move.Damage, 0, 10000) };
     loadout?.AttackStarted();
     int y = 0, x = facing;
     if (move.Projectile is string projectile && catalog.Projectiles[projectile].Aim == "eightWay") {
@@ -510,7 +525,8 @@ public sealed class CombatScene {
     if (old == Player && scene.Arrival is Vector2 arrival) definition = definition with { Feet = arrival };
     var resources = CaptureMember(old, null);
     var replacement = new CombatActor(scene, definition, old.Motor.Feet) {
-      Hp = Math.Min(old.Hp, definition.Policy.Damage == "oneHit" ? 1 : definition.Policy.Hp),
+      Hp = Math.Min(old.Hp, definition.Policy.Damage == "oneHit" ? 1 :
+        old.Motor.Character?.Rpg?.Resolve("hp", definition.Policy.Hp, 1, 100000) ?? definition.Policy.Hp),
       StoredAmmo = resources.Ammo,
       Iframes = Math.Max(old.Iframes, iframes == 0 ? 0 : iframes + 1),
       Cooldown = RemainingRecovery(old),
@@ -648,7 +664,7 @@ public sealed class CombatScene {
     foreach (var member in companions) {
       var ally = member.Body!;
       var policy = Party!.Policy(scene, member);
-      var movement = member.Character.Loadout?.Tune(member.Character.Form, ally.Spawn.Movement, null) ?? ally.Spawn.Movement;
+      var movement = member.Character.Tune(ally.Spawn.Movement);
       float walk = Math.Min(movement.WalkSpeed, policy.Speed!.Value);
       movement = movement with { WalkSpeed = walk };
       var (aiHeld, aiPressed) = CompanionInput.Decide(scene, member, Controller, enemies, policy, movement, TickIndex);
@@ -659,8 +675,8 @@ public sealed class CombatScene {
     physical?.Tick((throwable, target, power) => {
       var rule = throwable.Settings.Values;
       return Damage(target, power, rule.DamageType!,
-        new(MathF.Sign(throwable.Motor.Velocity.X) * rule.Knock!.Value, -rule.Knock.Value * 0.5f), 0);
-    }, (throwable, power) => Damage(throwable.Actor!, power, throwable.Settings.Values.DamageType!, Vector2.Zero, 0));
+        new(MathF.Sign(throwable.Motor.Velocity.X) * rule.Knock!.Value, -rule.Knock.Value * 0.5f), 0, credit: throwable.ThrowCredit);
+    }, (throwable, power) => Damage(throwable.Actor!, power, throwable.Settings.Values.DamageType!, Vector2.Zero, 0, credit: throwable.ThrowCredit));
     environment?.TickSurfaces(Alive);
     CombatActor[] contacts = enemies.Where(Active).ToArray();
     ResolveContact(contacts);
@@ -730,6 +746,12 @@ public sealed class CombatScene {
       spawn.Actor = null;
       spawn.Remaining = spawn.Definition.Policy.Delay;
       spawn.NewlyDefeated = true;
+      if (!actor.Alive && Player.Motor.Character is { Rpg: { Enabled: true } current } controller &&
+          current.Catalog.Defeats?.GetValueOrDefault($"{scene.Definition.Id}/{spawn.Definition.Id}") is { } reward) {
+        var credited = reward.Recipient == "credited" ? actor.DefeatedBy ?? controller : controller;
+        current.Run.Grant(credited, new(reward.Experience, reward.Items, reward.Currency, Recipient: reward.Recipient),
+          Party, scene, $"defeat:{scene.Definition.Id}/{spawn.Definition.Id}", reward.Renewable);
+      }
       if (!actor.Alive && !spawn.Rewarded) {
         if (actor.Spec.DropPickup is { } pickup && Player.Motor.Character?.Loadout is { } dropLoadout) {
           Box area = new(actor.Motor.Feet.X - 16, actor.Motor.Feet.Y - 36, 32, 32);
@@ -762,6 +784,7 @@ public sealed class CombatScene {
       }
       vehicles.Recover(Player, Checkpoint is not null);
     }
+    RefreshRpg();
     Party?.DefeatAllies(scene);
     if (!Player.Alive || Player.Motor.Beyond(scene.Definition.Bounds)) Die();
     else UpdateTriggers(pressed);

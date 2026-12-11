@@ -25,7 +25,7 @@ public sealed class AbilityResources {
   public string? LastPurchase { get; private set; }
   public IEnumerable<string> PoolStatus => pools.Select(p => $"{p.Key} {p.Value.Value}/{p.Value.Capacity} (+{p.Value.Spec.Regen}/tick, delay {p.Value.Delay})");
   public IEnumerable<string> AbilityIds => abilities.Keys;
-  public IEnumerable<(int Value, int Max)> MeterValues => pools.Values.Select(p => (p.Value, p.Spec.Max));
+  public IEnumerable<(int Value, int Max)> MeterValues => pools.Values.Select(p => (p.Value, p.Capacity));
 
   public string Status(string id) {
     var ability = abilities[id];
@@ -60,6 +60,8 @@ public sealed class AbilityResources {
 
   public bool CanGrant(string id) => pools.TryGetValue(id, out var pool) && pool.Value < pool.Capacity;
 
+  internal bool HasPool(string id) => pools.ContainsKey(id);
+
   public int Max(string id) => pools[id].Capacity;
 
   public bool TrySpend(string id, int amount) {
@@ -69,6 +71,12 @@ public sealed class AbilityResources {
       pool.Delay = pool.Spec.Delay;
     }
     return true;
+  }
+
+  internal void Configure(RpgMember? member) {
+    if (member is null) return;
+    foreach (var (id, pool) in pools)
+      SetCapacity(id, (int)(member.Resolve($"pool/{id}", pool.Spec.Max, 1, 1000000)));
   }
 
   public bool Contains(string id) => abilities.ContainsKey(id);

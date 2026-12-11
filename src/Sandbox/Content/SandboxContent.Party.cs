@@ -7,13 +7,13 @@ internal sealed partial class SandboxContent {
   public PartyCatalog? Party { get; private set; }
   public bool PartyEnabled => Party is not null && Rules.Party?.Enabled != false;
 
-  public PartyRun CreateParty(LoadoutClaims claims, Action<SceneInstance, Motor, CharacterRun, FormTarget?> bind) {
+  public PartyRun CreateParty(LoadoutClaims claims, Action<SceneInstance, Motor, CharacterRun, FormTarget?> bind, RpgRun? rpg = null) {
     var catalog = Party!;
     HashSet<(string Scene, string Placement)> unlocks = [];
-    var members = catalog.Members.Select(spec => new PartyMember(spec.Id, CreateCharacter(spec.Character, claims, unlocks),
-      spec.Controllable, spec.Companion, (catalog.Characters?.GetValueOrDefault(spec.Character) ?? new()).Apply(spec.Policy))).ToArray();
+    var members = catalog.Members.Select(spec => new PartyMember(spec.Id, CreateCharacter(spec.Character, claims, unlocks, rpg),
+      spec.Controllable, spec.Companion, (catalog.Characters?.GetValueOrDefault(spec.Character) ?? new()).Apply(spec.Policy), !spec.Candidate, spec.ReserveFallback)).ToArray();
     return new(Array.AsReadOnly(members), members.Single(m => m.Id == catalog.Leader), catalog.Defeat,
-      CharacterTarget, PartyPolicy, bind);
+      CharacterTarget, PartyPolicy, bind, catalog.MaxSize);
   }
 
   public PartyRules PartyPolicy(string scene) {
@@ -32,16 +32,17 @@ internal sealed partial class SandboxContent {
     if (available) {
       var catalog = Party = ContentJson.Read<PartyCatalog>(Resolve(path, Manifest.Party!));
       CombatValidation.Require(catalog.MaxSize is >= 1 and <= 8 && catalog.Members is { Length: > 0 } &&
-        catalog.Members.Length <= catalog.MaxSize && catalog.Defeat is "checkpoint" or "permanent" or "respawn",
+        catalog.Members.Count(m => !m.Candidate) <= catalog.MaxSize && catalog.Defeat is "checkpoint" or "permanent" or "respawn",
         $"{path}: invalid party size or defeat policy.");
       HashSet<string> ids = new(StringComparer.Ordinal);
       foreach (var member in catalog.Members!) {
         CombatValidation.Id(member.Id);
         CombatValidation.Require(ids.Add(member.Id) && Characters!.Characters.ContainsKey(member.Character) &&
-          (member.Controllable || member.Companion), $"{member.Id}: duplicate or invalid party member.");
+          (member.Controllable || member.Companion) && (!member.Candidate || Rpg is not null) &&
+          (!member.ReserveFallback || member.Candidate && member.Controllable && member.Companion), $"{member.Id}: duplicate or invalid party member.");
         member.Policy?.Validate(member.Id);
       }
-      CombatValidation.Require(catalog.Members.Any(m => m.Id == catalog.Leader && m.Controllable),
+      CombatValidation.Require(catalog.Members.Any(m => m.Id == catalog.Leader && m.Controllable && !m.Candidate),
         $"{path}: leader must reference a controllable member.");
       foreach (var (id, patch) in catalog.Characters ?? []) {
         CombatValidation.Require(Characters!.Characters.ContainsKey(id), $"{id}: unknown companion character.");

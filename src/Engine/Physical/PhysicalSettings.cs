@@ -9,6 +9,12 @@ public sealed class PhysicalSettings {
     Sources = new System.Collections.ObjectModel.ReadOnlyDictionary<string, string>(sources);
   }
 
+  internal PhysicalSettings WithStrength(float strength) {
+    var sources = Sources.ToDictionary();
+    sources[nameof(PhysicalPolicy.Strength)] = "RPG";
+    return new(Values with { Strength = strength }, sources);
+  }
+
   public static PhysicalSettings Resolve(params PhysicalPolicy?[] layers) {
     var sources = new Dictionary<string, string>(StringComparer.Ordinal);
     PhysicalPolicy values = new(
