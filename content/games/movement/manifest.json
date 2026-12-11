@@ -4,7 +4,7 @@
   "input": "../../input.json",
   "art": "../../art",
   "entry": "course",
-  "scenes": { "course": "../../course.json" },
+  "scenes": { "course": "course.json" },
   "profiles": ["../../precise.json", "../../momentum.json"],
   "combat": "../../combat/catalog.json"
 }

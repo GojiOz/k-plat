@@ -177,3 +177,7 @@ Copperline uses the existing original Switchback, Rivet and Beacon sprites and p
 ## Game launcher covers
 
 Shipped descriptors omit covers. The Movement Save Lab reuses the existing course artwork. To supply a cover, set the descriptor's optional `cover` to a PNG path relative to that descriptor. The launcher fits it proportionally within 540×510 virtual pixels. Each cover is owned by the selected game menu and is unloaded on return to selection.
+
+## Save-point presentation (7A.2)
+
+Save posts use runtime-drawn blue rectangles, a circular cap and the authored marker label. Placement and labels live in the native course patch or Tiled SavePoint objects. The Copperline archive gate and key, training crate, training cart and yard scout reuse the existing environment, prop and actor art listed above. No new texture sheets are required.

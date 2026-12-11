@@ -184,3 +184,7 @@ Open `maps/rpg-hub.tmj`, `maps/rpg-path.tmj`, `maps/rpg-field.tmj` and `maps/rpg
 | `StageOutcome` and `Exit` | Existing world outcome and named exit rectangles. Use a world outcome grant or condition referencing the RPG catalog. | Existing world and travel fields. |
 
 For a salve stack, place an `RpgPickup` rectangle on walkable ground and set `pickup = rpg:salve`. Add a `Progression` marker with `target = rivet` and `activation = interact` to send the same recruitment grant used in Copperline Station. Move the actor or marker without changing its stable ID when preserving existing provenance. Rebuild and run the RPG manifest with `--validate-content` after editing.
+
+## SavePoint (7A.2)
+
+Add a gameplay rectangle with class `SavePoint`, a stable `id`, and `entry` referring to an existing named Entry in that room. In Tiled, choose the `SavePoint` class from `k-plat.tiled-project`. Leave `trigger` at `interact` for a visible manual post. Use `overlap` for a visible leave-to-rearm autosave. Use `checkpoint`, `entry` or `outcome` with the matching string `event` for a commit-triggered autosave. Omit `event` for area triggers. Optional `condition` is a world condition ID and `label` is displayed on the post and in feedback. The native patch and Tiled rectangle share the same engine marker. Set the game descriptor's `savePolicy` to activate it. See [SAVE_REFERENCE.md](SAVE_REFERENCE.md#authoring).

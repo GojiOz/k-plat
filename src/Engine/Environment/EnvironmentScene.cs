@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace KPlat.Engine;
 
-public sealed class EnvironmentScene {
+public sealed partial class EnvironmentScene {
   public EnvironmentDefinition Definition { get; }
   public IReadOnlyList<EnvironmentState> Objects { get; }
   public IReadOnlySet<string> Signals => signals;

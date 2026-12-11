@@ -10,7 +10,7 @@
   "tilewidth": 64,
   "tileheight": 64,
   "nextlayerid": 4,
-  "nextobjectid": 12,
+  "nextobjectid": 17,
   "tilesets": [
     {
       "firstgid": 1,
@@ -921,6 +921,163 @@
               "name": "hint",
               "type": "string",
               "value": "Interact to enter the vault"
+            }
+          ]
+        },
+        {
+          "id": 12,
+          "name": "station-resume",
+          "type": "Entry",
+          "x": 345,
+          "y": 768,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "station-resume"
+            },
+            {
+              "name": "entry",
+              "type": "string",
+              "value": "station-resume"
+            }
+          ],
+          "point": true
+        },
+        {
+          "id": 13,
+          "name": "station-post",
+          "type": "SavePoint",
+          "x": 305,
+          "y": 616,
+          "width": 80,
+          "height": 152,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "station-post"
+            },
+            {
+              "name": "entry",
+              "type": "string",
+              "value": "station-resume"
+            },
+            {
+              "name": "label",
+              "type": "string",
+              "value": "Station Post"
+            }
+          ]
+        },
+        {
+          "id": 14,
+          "name": "seal-autosave",
+          "type": "SavePoint",
+          "x": 1910,
+          "y": 616,
+          "width": 80,
+          "height": 152,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "seal-autosave"
+            },
+            {
+              "name": "entry",
+              "type": "string",
+              "value": "lift"
+            },
+            {
+              "name": "trigger",
+              "type": "string",
+              "value": "outcome"
+            },
+            {
+              "name": "event",
+              "type": "string",
+              "value": "vault/seal"
+            },
+            {
+              "name": "label",
+              "type": "string",
+              "value": "Seal Return"
+            }
+          ]
+        },
+        {
+          "id": 15,
+          "name": "archive-autosave",
+          "type": "SavePoint",
+          "x": 1910,
+          "y": 616,
+          "width": 80,
+          "height": 152,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "archive-autosave"
+            },
+            {
+              "name": "entry",
+              "type": "string",
+              "value": "lift"
+            },
+            {
+              "name": "trigger",
+              "type": "string",
+              "value": "outcome"
+            },
+            {
+              "name": "event",
+              "type": "string",
+              "value": "vault/archive"
+            },
+            {
+              "name": "label",
+              "type": "string",
+              "value": "Archive Return"
+            }
+          ]
+        },
+        {
+          "id": 16,
+          "name": "yard-scout",
+          "type": "Actor",
+          "x": 2430,
+          "y": 768,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "point": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "yard-scout"
+            },
+            {
+              "name": "catalog",
+              "type": "string",
+              "value": "sandbox:walker"
+            },
+            {
+              "name": "patch",
+              "type": "file",
+              "value": "../patches/yard-scout.json"
             }
           ]
         }

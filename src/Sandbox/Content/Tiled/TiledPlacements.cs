@@ -36,6 +36,7 @@ internal sealed partial class TiledImporter {
     List<CameraZone> zones = [];
     List<SceneExit> exits = [];
     List<WorldMarker> progression = [];
+    List<SavePoint> savePoints = [];
     List<UnlockMarker> unlocks = [];
     List<LoadoutMarker> loadout = [];
     List<ActorPlacement> actors = [];
@@ -61,6 +62,10 @@ internal sealed partial class TiledImporter {
             obj.Node.Require(defaultEntry is null, "multiple default entries");
             defaultEntry = name;
           }
+          break;
+        case "SavePoint":
+          savePoints.Add(new(obj.Id, Area(obj), obj.Required("entry"), obj.Text("trigger") ?? "interact",
+            obj.Text("event"), obj.Text("condition"), obj.Text("label")));
           break;
         case "Exit":
           string destination = obj.Required("scene");
@@ -201,7 +206,7 @@ internal sealed partial class TiledImporter {
     }
     map.Require(defaultEntry is not null, "one Entry needs boolean default=true");
     SceneMarkers markers = new(defaultEntry!, new System.Collections.ObjectModel.ReadOnlyDictionary<string, Vector2>(entries),
-      exits.AsReadOnly(), new System.Collections.ObjectModel.ReadOnlyDictionary<string, Box>(cameraZones), facings, zones.AsReadOnly(), unlocks.AsReadOnly(), loadout.AsReadOnly(), companions.AsReadOnly(), progression.AsReadOnly());
+      exits.AsReadOnly(), new System.Collections.ObjectModel.ReadOnlyDictionary<string, Box>(cameraZones), facings, zones.AsReadOnly(), unlocks.AsReadOnly(), loadout.AsReadOnly(), companions.AsReadOnly(), progression.AsReadOnly(), savePoints.AsReadOnly());
     SceneDefinition scene = new(id, bounds, geometry, entries[defaultEntry!], markers: markers);
     CombatCourse? combat = actors.Count + checkpoints.Count + pickups.Count > 0 || goal is not null
       ? new(actors.ToArray(), checkpoints.ToArray(), pickups.ToArray(), goal) : null;

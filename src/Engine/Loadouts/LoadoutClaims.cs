@@ -1,6 +1,6 @@
 namespace KPlat.Engine;
 
-public sealed class LoadoutClaims {
+public sealed partial class LoadoutClaims {
   internal Dictionary<(string Scene, string Marker), long> Claims { get; } = [];
   internal Dictionary<(string Scene, string Marker), string> Renewals { get; } = [];
   internal Dictionary<(string Scene, string Actor), LoadoutMarker> Drops { get; } = [];

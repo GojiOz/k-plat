@@ -1,6 +1,6 @@
 namespace KPlat.Engine;
 
-public sealed class CharacterRun {
+public sealed partial class CharacterRun {
   private readonly Dictionary<string, FormPolicy> forms;
   private readonly HashSet<string> unlocked;
   private readonly HashSet<(string Scene, string Placement)> claimed;

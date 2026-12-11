@@ -1,0 +1,12 @@
+{
+  "rules": { "combat": { "enabled": false } },
+  "saveEntries": { "runway-rest": { "x": 510, "y": 1536 } },
+  "savePoints": [
+    {
+      "id": "runway-post",
+      "area": { "x": 380, "y": 1410, "width": 220, "height": 126 },
+      "entry": "runway-rest",
+      "label": "Runway Post"
+    }
+  ]
+}

@@ -137,7 +137,20 @@ internal sealed class SandboxView : IDisposable {
       DrawWorldDebug(session);
     }
     worldView.Markers(session);
+    foreach (var point in session.SavePoints.Where(p => p.Trigger is "interact" or "overlap")) {
+      float x = point.Area.X + point.Area.Width / 2;
+      float y = point.Area.Bottom;
+      DrawRectangle((int)x - 12, (int)y - 96, 24, 96, new Color(33, 91, 107, 255));
+      DrawCircle((int)x, (int)y - 97, 20, Color.SkyBlue);
+      DrawText(point.Title, (int)x - MeasureText(point.Title, 21) / 2, (int)y - 145, 21, Color.RayWhite);
+    }
     EndMode2D();
+    if (session.ManualPoint is { } pointPrompt && !session.Paused)
+      DrawText($"Interact to save at {pointPrompt.Title}", 36, 938, 25, Color.SkyBlue);
+    if (session.LastSaveLocation is { } lastSave)
+      DrawText($"Last save {lastSave}", 36, 1002, 21, Color.LightGray);
+    if (session.SaveStatus is { } saveStatus)
+      DrawText(saveStatus, 36, 973, 22, Color.RayWhite);
     if (session.Rules.ShowHud) {
       if (combat is null) DrawHud(session);
       else combatView!.DrawHud(session, combat);

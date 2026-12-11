@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace KPlat.Engine;
 
-public sealed class SceneInstance {
+public sealed partial class SceneInstance {
   public SceneDefinition Definition { get; }
   public EnvironmentScene? Environment { get; }
   public PhysicalScene? Physical { get; }
@@ -302,12 +302,12 @@ public sealed class SceneInstance {
     actor.Feet = actor.Feet with { Y = target };
   }
 
-  public void BindCharacter(Motor motor, CharacterRun run, PhysicalSettings? physical = null) {
+  public void BindCharacter(Motor motor, CharacterRun run, PhysicalSettings? physical = null, bool applyRewards = true) {
     run.Loadout?.BindRpg(run.Rpg);
     run.Loadout?.Configure(run.Form);
     motor.Character = run;
     run.Resources.Configure(run.Rpg);
-    Combat?.RefreshRpg();
+    if (applyRewards) Combat?.RefreshRpg();
     motor.CharacterPhysical = physical;
   }
 

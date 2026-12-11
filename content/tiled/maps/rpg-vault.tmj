@@ -10,7 +10,7 @@
   "tilewidth": 64,
   "tileheight": 64,
   "nextlayerid": 4,
-  "nextobjectid": 5,
+  "nextobjectid": 11,
   "tilesets": [
     {
       "firstgid": 1,
@@ -745,6 +745,185 @@
               "name": "boss",
               "type": "string",
               "value": "warden"
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "name": "vault-resume",
+          "type": "Entry",
+          "x": 440,
+          "y": 768,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "vault-resume"
+            },
+            {
+              "name": "entry",
+              "type": "string",
+              "value": "vault-resume"
+            }
+          ],
+          "point": true
+        },
+        {
+          "id": 6,
+          "name": "vault-post",
+          "type": "SavePoint",
+          "x": 400,
+          "y": 616,
+          "width": 80,
+          "height": 152,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "vault-post"
+            },
+            {
+              "name": "entry",
+              "type": "string",
+              "value": "vault-resume"
+            },
+            {
+              "name": "label",
+              "type": "string",
+              "value": "Vault Post"
+            }
+          ]
+        },
+        {
+          "id": 7,
+          "name": "archive-key",
+          "type": "Environment",
+          "x": 1820,
+          "y": 706,
+          "width": 40,
+          "height": 62,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "archive-key"
+            },
+            {
+              "name": "catalog",
+              "type": "string",
+              "value": "key"
+            },
+            {
+              "name": "key",
+              "type": "string",
+              "value": "archive"
+            }
+          ]
+        },
+        {
+          "id": 8,
+          "name": "archive-gate",
+          "type": "Environment",
+          "x": 2310,
+          "y": 560,
+          "width": 48,
+          "height": 208,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "archive-gate"
+            },
+            {
+              "name": "catalog",
+              "type": "string",
+              "value": "door"
+            },
+            {
+              "name": "key",
+              "type": "string",
+              "value": "archive"
+            }
+          ]
+        },
+        {
+          "id": 9,
+          "name": "archive-seal",
+          "type": "StageOutcome",
+          "x": 2410,
+          "y": 616,
+          "width": 84,
+          "height": 152,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "archive-seal"
+            },
+            {
+              "name": "target",
+              "type": "string",
+              "value": "archive"
+            },
+            {
+              "name": "activation",
+              "type": "string",
+              "value": "interact"
+            },
+            {
+              "name": "boss",
+              "type": "string",
+              "value": "warden"
+            },
+            {
+              "name": "hint",
+              "type": "string",
+              "value": "Recover the hidden archive"
+            }
+          ]
+        },
+        {
+          "id": 10,
+          "name": "vault-approach-autosave",
+          "type": "SavePoint",
+          "x": 680,
+          "y": 616,
+          "width": 80,
+          "height": 152,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "vault-approach-autosave"
+            },
+            {
+              "name": "entry",
+              "type": "string",
+              "value": "vault-resume"
+            },
+            {
+              "name": "trigger",
+              "type": "string",
+              "value": "overlap"
+            },
+            {
+              "name": "label",
+              "type": "string",
+              "value": "Vault Approach"
             }
           ]
         }

@@ -1,0 +1,7 @@
+using KPlat.Engine;
+
+namespace KPlat.Sandbox;
+
+internal sealed record AdventureSave(string Scene, string Point, string Entry, string Profile, long ActiveTicks,
+  CharacterSave? Character, PartySave? Party, RpgRunSave? Rpg, WorldSave? World, TravelSave Travel,
+  ControlledState? Player, ResourceSave? LocalResources, RoomSave[] Rooms, string[] PendingRebuild, string? MapRegion);

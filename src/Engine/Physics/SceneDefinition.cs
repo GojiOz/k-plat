@@ -42,7 +42,8 @@ public sealed class SceneDefinition {
       markers.Unlocks is null ? null : Array.AsReadOnly(markers.Unlocks.ToArray()),
       markers.LoadoutPickups is null ? null : Array.AsReadOnly(markers.LoadoutPickups.ToArray()),
       markers.PartySpawns is null ? null : Array.AsReadOnly(markers.PartySpawns.ToArray()),
-      markers.Progression is null ? null : Array.AsReadOnly(markers.Progression.ToArray()));
+      markers.Progression is null ? null : Array.AsReadOnly(markers.Progression.ToArray()),
+      markers.SavePoints is null ? null : Array.AsReadOnly(markers.SavePoints.ToArray()));
     var unlockIds = new HashSet<string>(StringComparer.Ordinal);
     foreach (var unlock in Markers?.Unlocks ?? []) {
       CombatValidation.Id(unlock.Id);
@@ -66,6 +67,15 @@ public sealed class SceneDefinition {
         companion.Feet.Y >= Bounds.Y && companion.Feet.Y <= Bounds.Bottom,
         $"{id}/{companion.Id}: duplicate marker or invalid companion feet.");
       companion.Policy?.Validate(companion.Id);
+    }
+    foreach (var point in Markers?.SavePoints ?? []) {
+      CombatValidation.Id(point.Id);
+      CombatValidation.Require(unlockIds.Add(point.Id) && point.Entry is not null &&
+        SceneTravel.TryEntry(this, point.Entry, out _) && point.Trigger is "interact" or "overlap" or "checkpoint" or "entry" or "outcome" &&
+        ((point.Trigger is "interact" or "overlap") == (point.Event is null)) &&
+        (point.Label is null || point.Label.Length is > 0 and <= 80 && !point.Label.Any(char.IsControl)),
+        $"{id}/{point.Id}: invalid save point, trigger or resume entry.");
+      EnvironmentValidation.Area(point.Area, Bounds, point.Id);
     }
     Travel = travel;
     environment?.ValidateGeometry(Geometry);

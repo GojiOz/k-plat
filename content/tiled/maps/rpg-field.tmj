@@ -10,7 +10,7 @@
   "tilewidth": 64,
   "tileheight": 64,
   "nextlayerid": 4,
-  "nextobjectid": 6,
+  "nextobjectid": 14,
   "tilesets": [
     {
       "firstgid": 1,
@@ -683,6 +683,11 @@
               "name": "activation",
               "type": "string",
               "value": "interact"
+            },
+            {
+              "name": "held",
+              "type": "string",
+              "value": "transfer"
             }
           ]
         },
@@ -783,6 +788,239 @@
               "name": "hint",
               "type": "string",
               "value": "Requires level 3 and Ion Training. The survey path stays open."
+            },
+            {
+              "name": "mounted",
+              "type": "string",
+              "value": "transfer"
+            }
+          ]
+        },
+        {
+          "id": 6,
+          "name": "training-resume",
+          "type": "Entry",
+          "x": 360,
+          "y": 768,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "training-resume"
+            },
+            {
+              "name": "entry",
+              "type": "string",
+              "value": "training-resume"
+            }
+          ],
+          "point": true
+        },
+        {
+          "id": 7,
+          "name": "training-post",
+          "type": "SavePoint",
+          "x": 320,
+          "y": 616,
+          "width": 80,
+          "height": 152,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "training-post"
+            },
+            {
+              "name": "entry",
+              "type": "string",
+              "value": "training-resume"
+            },
+            {
+              "name": "label",
+              "type": "string",
+              "value": "Training Post"
+            }
+          ]
+        },
+        {
+          "id": 8,
+          "name": "field-arrival-autosave",
+          "type": "SavePoint",
+          "x": 320,
+          "y": 616,
+          "width": 80,
+          "height": 152,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "field-arrival-autosave"
+            },
+            {
+              "name": "entry",
+              "type": "string",
+              "value": "training-resume"
+            },
+            {
+              "name": "trigger",
+              "type": "string",
+              "value": "entry"
+            },
+            {
+              "name": "event",
+              "type": "string",
+              "value": "default"
+            },
+            {
+              "name": "label",
+              "type": "string",
+              "value": "Training Arrival"
+            }
+          ]
+        },
+        {
+          "id": 9,
+          "name": "training-checkpoint-spawn",
+          "type": "Spawn",
+          "x": 550,
+          "y": 768,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "point": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "training-checkpoint-spawn"
+            }
+          ]
+        },
+        {
+          "id": 10,
+          "name": "training-checkpoint",
+          "type": "Checkpoint",
+          "x": 510,
+          "y": 616,
+          "width": 72,
+          "height": 152,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "training-checkpoint"
+            },
+            {
+              "name": "spawn",
+              "type": "object",
+              "value": 9
+            }
+          ]
+        },
+        {
+          "id": 11,
+          "name": "training-checkpoint-autosave",
+          "type": "SavePoint",
+          "x": 510,
+          "y": 616,
+          "width": 72,
+          "height": 152,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "training-checkpoint-autosave"
+            },
+            {
+              "name": "entry",
+              "type": "string",
+              "value": "training-resume"
+            },
+            {
+              "name": "trigger",
+              "type": "string",
+              "value": "checkpoint"
+            },
+            {
+              "name": "event",
+              "type": "string",
+              "value": "training-checkpoint"
+            },
+            {
+              "name": "label",
+              "type": "string",
+              "value": "Training Checkpoint"
+            }
+          ]
+        },
+        {
+          "id": 12,
+          "name": "training-crate",
+          "type": "Prop",
+          "x": 1360,
+          "y": 768,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "point": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "training-crate"
+            },
+            {
+              "name": "catalog",
+              "type": "string",
+              "value": "crate"
+            },
+            {
+              "name": "transferable",
+              "type": "bool",
+              "value": true
+            }
+          ]
+        },
+        {
+          "id": 13,
+          "name": "training-cart",
+          "type": "Vehicle",
+          "x": 1940,
+          "y": 768,
+          "width": 0,
+          "height": 0,
+          "point": true,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "training-cart"
+            },
+            {
+              "name": "catalog",
+              "type": "string",
+              "value": "yard:cart"
+            },
+            {
+              "name": "transferable",
+              "type": "bool",
+              "value": true
             }
           ]
         }

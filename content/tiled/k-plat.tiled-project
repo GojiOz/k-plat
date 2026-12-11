@@ -825,6 +825,48 @@
           "value": "overlap"
         }
       ]
+    },
+    {
+      "id": 31,
+      "name": "SavePoint",
+      "type": "class",
+      "color": "#ff45c5dc",
+      "drawFill": true,
+      "useAs": [
+        "object"
+      ],
+      "members": [
+        {
+          "name": "id",
+          "type": "string",
+          "value": ""
+        },
+        {
+          "name": "entry",
+          "type": "string",
+          "value": ""
+        },
+        {
+          "name": "trigger",
+          "type": "string",
+          "value": "interact"
+        },
+        {
+          "name": "event",
+          "type": "string",
+          "value": ""
+        },
+        {
+          "name": "condition",
+          "type": "string",
+          "value": ""
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": ""
+        }
+      ]
     }
   ]
 }

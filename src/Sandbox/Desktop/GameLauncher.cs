@@ -12,6 +12,8 @@ internal sealed class GameLauncher : IDisposable {
   private DiscoveredGame? game;
   private SandboxContent? content;
   private SaveStore? store;
+  private string? storageError;
+  private string? revision;
   private SandboxSession? session;
   private SandboxView? view;
   private DesktopInput? input;
@@ -42,6 +44,8 @@ internal sealed class GameLauncher : IDisposable {
         loaded.Definitions.Values.Any(scene => scene.Traversal?.Enabled == true), loaded.HasExoticArt);
     }
     session = candidate;
+    candidate.Autosave = Autosave;
+    if (storageError is not null) candidate.SaveStatus = storageError;
     menu = false;
     slotMode = null;
     resumeInput = true;
@@ -106,8 +110,17 @@ internal sealed class GameLauncher : IDisposable {
 
   private void EnterGame(DiscoveredGame entry) {
     var loaded = new SandboxContent(entry.ManifestPath, library.Root);
-    var slots = entry.Descriptor.SavePolicy == "manual"
-      ? new SaveStore(saveRoot, library.Root, entry.Descriptor.Id, ContentRevision.Compute(library.Root)) : null;
+    SaveStore? slots = null;
+    storageError = null;
+    revision = null;
+    if (entry.Descriptor.SavePolicy != "none") {
+      try {
+        revision = ContentRevision.Compute(library.Root);
+        slots = new SaveStore(saveRoot, library.Root, entry.Descriptor.Id, revision);
+      } catch (Exception error) when (Recoverable(error)) {
+        storageError = $"Save storage unavailable: {error.Message}";
+      }
+    }
     cover = entry.CoverPath is { } image ? LoadTexture(image) : default;
     game = entry;
     content = loaded;
@@ -115,7 +128,7 @@ internal sealed class GameLauncher : IDisposable {
     currentSlot = 1;
     slotRows = null;
     selection = 0;
-    status = "";
+    status = storageError ?? (store is null ? "This game does not use saves." : "");
   }
 
   private void Leave() {
@@ -139,12 +152,27 @@ internal sealed class GameLauncher : IDisposable {
     var snapshot = store!.Read(slot, backup);
     if (ContentRevision.Compute(library.Root) != snapshot.Revision)
       throw new InvalidDataException("Content changed while this game was selected. Select it again.");
-    return SandboxSession.RestoreMovement(content!, snapshot.Movement);
+    return Restore(snapshot);
   }
+
+  private void Autosave(SavePoint point) {
+    try {
+      WriteAdventure(SaveStore.AutoSlot, point, true);
+    } catch (Exception error) when (Recoverable(error)) {
+      session!.SaveStatus = $"Autosave failed at {point.Title}: {error.Message}";
+      Console.Error.WriteLine(session.SaveStatus);
+    }
+  }
+
+  private SandboxSession Restore(SaveSnapshot snapshot) => snapshot.Adventure is { } adventure
+    ? SandboxSession.RestoreAdventure(content!, game!.Descriptor.SavePolicy, adventure)
+    : SandboxSession.RestoreMovement(content!, snapshot.Movement ??
+      throw new InvalidDataException("Missing legacy movement data."), game!.Descriptor.SavePolicy);
 
   private static bool Pad(GamepadButton button) => IsGamepadAvailable(0) && IsGamepadButtonPressed(0, button);
 
   private void Resume() {
+    session?.ClearManualSave();
     menu = false;
     resumeInput = true;
   }
@@ -172,8 +200,22 @@ internal sealed class GameLauncher : IDisposable {
             session!.SuppressLauncherInput(held);
             resumeInput = false;
           } else session!.Advance(GetFrameTime(), held, taps);
-          view!.Draw(session);
-          continue;
+          if (session!.PendingManualSave is { } point) {
+            session.OpenLauncherMenu();
+            menu = true;
+            opened = true;
+            if (store is null) {
+              session.SaveStatus = storageError ?? "Save storage unavailable.";
+              Resume();
+            } else {
+              status = $"Save at {point.Title}";
+              ChooseSlots("save");
+            }
+          }
+          if (!menu) {
+            view!.Draw(session);
+            continue;
+          }
         }
       }
       controls &= !opened;
@@ -206,14 +248,13 @@ internal sealed class GameLauncher : IDisposable {
         rows.Add(("Back", () => { slotMode = null; selection = 0; }));
       } else if (session is not null) {
         rows.Add(("Resume", Resume));
-        if (store is not null) rows.Add(("Save", () => ChooseSlots("save")));
         rows.Add(("Return to game selection", () => Confirm("Return to selection? Unsaved progress will be lost.", Leave)));
       } else {
-        rows.Add(("New Game", () => Begin(new(content!))));
+        rows.Add(("New Game", () => Begin(new(content!, game!.Descriptor.SavePolicy))));
         if (store is not null) {
           var latest = Slots().Where(row => !row.Backup && row.Snapshot is not null)
             .OrderByDescending(row => row.Snapshot!.SavedUtc).FirstOrDefault();
-          if (latest.Snapshot is not null) rows.Add(($"Continue from slot {latest.Id}", () => SelectLoad(latest.Id, false)));
+          if (latest.Snapshot is not null) rows.Add((latest.Id == SaveStore.AutoSlot ? "Continue from autosave" : $"Continue from slot {latest.Id}", () => SelectLoad(latest.Id, false)));
           rows.Add(("Load", () => ChooseSlots("load")));
           rows.Add(("Delete slot", () => ChooseSlots("delete")));
         }
@@ -226,10 +267,12 @@ internal sealed class GameLauncher : IDisposable {
 
   private void AddSlots(List<(string Label, Action Action)> rows) {
     foreach (var row in Slots()) {
-      if (slotMode == "save" && row.Backup || slotMode == "delete" && row.Backup) continue;
-      string label = $"Slot {row.Id}{(row.Backup ? " backup" : "")}";
-      if (row.Snapshot is { } save)
-        label += $"   {save.Movement.Scene} / {save.Movement.Profile}   {save.Movement.ActiveTicks / 60}s   {save.SavedUtc:u}   v{save.Schema}";
+      if (slotMode == "save" && (row.Backup || row.Id == SaveStore.AutoSlot) || slotMode == "delete" && row.Backup) continue;
+      string label = (row.Id == SaveStore.AutoSlot ? "Autosave" : $"Slot {row.Id}") + (row.Backup ? " backup" : "");
+      if (row.Snapshot?.Adventure is { } adventure)
+        label += $"   {adventure.Scene} / {adventure.Entry}   {adventure.ActiveTicks / 60}s   {row.Snapshot.SavedUtc:u}";
+      else if (row.Snapshot is { Movement: { } movement } save)
+        label += $"   {movement.Scene} / {movement.Profile}   {movement.ActiveTicks / 60}s   {save.SavedUtc:u}   v{save.Schema}";
       else label += row.Error is null ? "   Empty" : "   Unavailable";
       rows.Add((label, () => {
         if (slotMode != "delete" && row.Error is { } error) throw new InvalidDataException(error);
@@ -239,6 +282,7 @@ internal sealed class GameLauncher : IDisposable {
           slotRows = null;
           status = $"Deleted slot {row.Id}.";
         });
+        else if (slotMode is null) return;
         else if (row.Snapshot is not null) Confirm($"Overwrite slot {row.Id}?", () => Save(row.Id, true));
         else Save(row.Id, false);
       }));
@@ -252,26 +296,27 @@ internal sealed class GameLauncher : IDisposable {
   }
 
   private void Save(int slot, bool overwrite) {
-    var movement = session!.CaptureMovement();
-    _ = SandboxSession.RestoreMovement(content!, movement);
-    store!.Write(slot, new(SaveStore.Schema, game!.Descriptor.Id, ContentRevision.Compute(library.Root),
-      DateTimeOffset.UtcNow, game.Descriptor.Title, movement), overwrite);
-    slotMode = null;
-    currentSlot = slot;
-    selection = 0;
-    slotRows = null;
-    status = $"Saved slot {slot}.";
+    if (session!.PendingManualSave is { } point) {
+      WriteAdventure(slot, point, overwrite);
+      currentSlot = slot;
+      Resume();
+      return;
+    }
+    throw new InvalidOperationException("Interact at a save point first.");
   }
 
   private void SelectLoad(int slot, bool backup) {
-    Begin(Load(slot, backup));
-    currentSlot = slot;
+    var candidate = Load(slot, backup);
+    candidate.LastSaveLocation = $"{candidate.Scene.Definition.Id} / {candidate.WorldEntry}";
+    candidate.SaveStatus = "Save loaded.";
+    Begin(candidate);
+    currentSlot = slot == SaveStore.AutoSlot ? 1 : slot;
   }
 
   private (int Id, bool Backup, SaveSnapshot? Snapshot, string? Error)[] Slots() => slotRows ??= InspectSlots().ToArray();
 
   private IEnumerable<(int Id, bool Backup, SaveSnapshot? Snapshot, string? Error)> InspectSlots() {
-    for (int id = 1; id <= SaveStore.SlotCount; id++) {
+    for (int id = 1; id <= (SandboxContent.AutomaticSave(game!.Descriptor.SavePolicy) ? SaveStore.AutoSlot : SaveStore.SlotCount); id++) {
       yield return InspectSlot(id, false);
       var backup = InspectSlot(id, true);
       if (backup.Snapshot is not null || backup.Error is not null) yield return backup;
@@ -282,11 +327,25 @@ internal sealed class GameLauncher : IDisposable {
     try {
       if (!store!.Exists(id, backup)) return (id, backup, null, null);
       var snapshot = store.Read(id, backup);
-      _ = SandboxSession.RestoreMovement(content!, snapshot.Movement);
+      _ = Restore(snapshot);
       return (id, backup, snapshot, null);
     } catch (Exception error) when (Recoverable(error)) {
       return (id, backup, null, error.Message);
     }
+  }
+
+  private void WriteAdventure(int slot, SavePoint point, bool overwrite) {
+    if (store is null) throw new InvalidOperationException(storageError ?? "Save storage unavailable.");
+    if (revision != ContentRevision.Compute(library.Root))
+      throw new InvalidDataException("Content changed while this game was selected. Select it again.");
+    var adventure = session!.CaptureAdventure(point);
+    _ = SandboxSession.RestoreAdventure(content!, game!.Descriptor.SavePolicy, adventure);
+    store.Write(slot, new(SaveStore.AdventureSchema, game!.Descriptor.Id, revision!,
+      DateTimeOffset.UtcNow, game.Descriptor.Title, null, adventure), overwrite,
+      previous => { _ = Restore(previous); });
+    slotRows = null;
+    session.LastSaveLocation = $"{point.Title} ({adventure.Scene} / {adventure.Entry})";
+    session.SaveStatus = slot == SaveStore.AutoSlot ? "Autosave complete." : $"Saved slot {slot}.";
   }
 
   private static bool Recoverable(Exception error) =>

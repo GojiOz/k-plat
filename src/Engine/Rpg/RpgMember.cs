@@ -1,7 +1,8 @@
 namespace KPlat.Engine;
 
-public sealed class RpgMember {
+public sealed partial class RpgMember {
   private readonly Dictionary<string, int> ranks;
+  private readonly int startingLevel;
   private int pendingHeal;
   private readonly Dictionary<string, int> pendingRefills = new(StringComparer.Ordinal);
   private readonly HashSet<string> learned = new(StringComparer.Ordinal);
@@ -25,7 +26,7 @@ public sealed class RpgMember {
     Enabled = run.Catalog.Available;
     Inventory = run.Inventory();
     var start = Catalog.Starts?.GetValueOrDefault(character);
-    Level = start?.Level ?? 1;
+    Level = startingLevel = start?.Level ?? 1;
     Experience = Catalog.Thresholds[Level - 1];
     ranks = (Catalog.Ranks ?? new Dictionary<string, RpgRank>()).ToDictionary(p => p.Key,
       p => start?.Ranks?.GetValueOrDefault(p.Key, p.Value.Initial) ?? p.Value.Initial, StringComparer.Ordinal);

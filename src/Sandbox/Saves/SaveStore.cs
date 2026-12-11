@@ -8,10 +8,12 @@ namespace KPlat.Sandbox;
 
 internal sealed class SaveStore {
   public const int Schema = 1;
+  public const int AdventureSchema = 2;
   public const int SlotCount = 3;
-  private const int MaxFile = 64 * 1024;
+  public const int AutoSlot = SlotCount + 1;
+  private const int MaxFile = 512 * 1024;
   private static readonly JsonSerializerOptions Json = new() {
-    PropertyNamingPolicy = JsonNamingPolicy.CamelCase, MaxDepth = 12,
+    PropertyNamingPolicy = JsonNamingPolicy.CamelCase, MaxDepth = 20,
     UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, RespectRequiredConstructorParameters = true
   };
   private readonly string directory;
@@ -73,7 +75,9 @@ internal sealed class SaveStore {
       byte[] payload = Encoding.UTF8.GetBytes(envelope.Payload.GetRawText());
       if (!string.Equals(envelope.Sha256, Convert.ToHexString(SHA256.HashData(payload)), StringComparison.Ordinal))
         throw new InvalidDataException("Save checksum mismatch.");
-      return Validate(Deserialize<SaveSnapshot>(payload));
+      var snapshot = Validate(Deserialize<SaveSnapshot>(payload));
+      if (snapshot.Schema == Schema && bytes.Length > 64 * 1024) throw new InvalidDataException("Legacy save exceeds the size limit.");
+      return snapshot;
     } catch (Exception error) when (error is JsonException or FormatException or EndOfStreamException) {
       throw new InvalidDataException("Malformed or truncated save file.", error);
     }
@@ -86,6 +90,10 @@ internal sealed class SaveStore {
   }
 
   private static void RejectDuplicates(JsonElement element) {
+    if (element.ValueKind == JsonValueKind.Array) {
+      if (element.GetArrayLength() > 8192) throw new InvalidDataException("Save collection exceeds its size limit.");
+      foreach (var item in element.EnumerateArray()) RejectDuplicates(item);
+    }
     if (element.ValueKind != JsonValueKind.Object) return;
     HashSet<string> names = new(StringComparer.Ordinal);
     foreach (var property in element.EnumerateObject()) {
@@ -95,26 +103,27 @@ internal sealed class SaveStore {
   }
 
   private string SlotPath(int slot, bool backup) {
-    if (slot is < 1 or > SlotCount) throw new ArgumentOutOfRangeException(nameof(slot));
+    if (slot is < 1 or > AutoSlot) throw new ArgumentOutOfRangeException(nameof(slot));
     string path = Path.Combine(directory, $"slot-{slot.ToString(CultureInfo.InvariantCulture)}.json" + (backup ? ".bak" : ""));
     CheckPath(path);
     return path;
   }
 
   private SaveSnapshot Validate(SaveSnapshot snapshot) {
-    if (snapshot.Schema != Schema)
-      throw new InvalidDataException($"Unsupported save schema {snapshot.Schema}. Expected {Schema}.");
+    if (snapshot.Schema is not (Schema or AdventureSchema))
+      throw new InvalidDataException($"Unsupported save schema {snapshot.Schema}. Expected {Schema} or {AdventureSchema}.");
     if (snapshot.Game != game || snapshot.Revision != revision)
       throw new InvalidDataException("Save belongs to a different game or content revision.");
     if (snapshot.Title is not { Length: >= 1 and <= 80 } || snapshot.Title.Any(char.IsControl) ||
         snapshot.SavedUtc <= DateTimeOffset.UnixEpoch || snapshot.SavedUtc.Offset != TimeSpan.Zero ||
-        snapshot.Movement is not { } movement || movement.Motor is null ||
-        movement.ActiveTicks is < 0 or > 10_000_000_000L)
-      throw new InvalidDataException("Invalid save metadata or missing movement state.");
+        (snapshot.Schema == Schema
+          ? snapshot.Adventure is not null || snapshot.Movement is not { Motor: not null, ActiveTicks: >= 0 and <= 10_000_000_000L }
+          : snapshot.Movement is not null || snapshot.Adventure is not { ActiveTicks: >= 0 and <= 10_000_000_000L }))
+      throw new InvalidDataException("Invalid save metadata or missing run state.");
     return snapshot;
   }
 
-  public void Write(int slot, SaveSnapshot snapshot, bool overwrite) {
+  public void Write(int slot, SaveSnapshot snapshot, bool overwrite, Action<SaveSnapshot>? validatePrevious = null) {
     Validate(snapshot);
     string path = SlotPath(slot, false);
     string backup = SlotPath(slot, true);
@@ -124,9 +133,11 @@ internal sealed class SaveStore {
     bool exists = File.Exists(path);
     if (exists) {
       if (!overwrite) throw new InvalidOperationException("Confirm overwrite to replace this slot.");
-      _ = Read(slot);
+      var previous = Read(slot);
+      validatePrevious?.Invoke(previous);
     }
     JsonElement payload = JsonSerializer.SerializeToElement(snapshot, Json);
+    RejectDuplicates(payload);
     byte[] canonical = JsonSerializer.SerializeToUtf8Bytes(payload, Json);
     byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(
       new SaveEnvelope(Convert.ToHexString(SHA256.HashData(canonical)), payload), Json);

@@ -1,6 +1,6 @@
 namespace KPlat.Engine;
 
-public sealed class AbilityResources {
+public sealed partial class AbilityResources {
   private sealed class Pool(PoolSpec spec) {
     public PoolSpec Spec { get; } = spec;
     public int Value { get; set; } = spec.Initial;

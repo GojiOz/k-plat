@@ -1,6 +1,6 @@
 namespace KPlat.Engine;
 
-public sealed class LoadoutRun {
+public sealed partial class LoadoutRun {
   private sealed record Effect(string Id, PowerEffectSpec Spec, string Source, int Remaining, int Order, int Uses);
 
   private readonly LoadoutCatalog catalog;
@@ -143,8 +143,12 @@ public sealed class LoadoutRun {
     effects.RemoveAll(e => e.Spec.Lifetime is "damage" or "death");
   }
 
-  internal void Drop(string scene, string actor, string pickup, Box area) =>
+  internal void Drop(string scene, string actor, string pickup, Box area) {
+    if (actor.StartsWith("vehicle:", StringComparison.Ordinal) &&
+        (ledger.Drops.Keys.Any(k => k.Actor == actor) ||
+          ledger.Claims.Any(p => p.Key.Marker == $"drop/{actor}" && p.Value == long.MaxValue))) return;
     ledger.Drops.TryAdd((scene, actor), new(actor, area, pickup, Origin: "drop"));
+  }
 
   public IEnumerable<LoadoutMarker> Drops(string scene) =>
     ledger.Drops.Where(pair => pair.Key.Scene == scene).Select(pair => pair.Value);
