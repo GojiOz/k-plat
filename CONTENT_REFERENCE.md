@@ -79,7 +79,7 @@ All fields are optional finite numbers. Effective run speed must be at least wal
 | `coyote` | 0–0.5 | 0.1 | Seconds of jump eligibility after stepping off support |
 | `buffer` | 0–0.5 | 0.12 | Seconds a press can wait for support |
 
-The motor uses swept axis contacts in substeps of at most 4 units per axis at validated speeds. One-way shapes land on their top plane after downward crossing and ignore the dropping actor until it clears that plane or moves outside the ledge. Slopes sample their top surface at the actor's foot center and follow connected, flush seams. Art is independent of the collider. The two bundled profiles use code-defined 44×104 and 52×110 axis-aligned colliders respectively, with feet at bottom center. Falling past the scene bottom resets a movement scene at its entry. Combat scenes apply the combat death policy.
+The motor uses swept axis contacts in substeps of at most 4 units per axis at validated speeds. One-way shapes land on their top plane after downward crossing and ignore the dropping actor until it clears that plane or moves outside the ledge. Slopes sweep the actor's center foot along the substep's combined horizontal and vertical displacement. A descending foot must cross the top from above within the slope span. Supported feet follow connected, flush seams. Art is independent of the collider. The two bundled profiles use code-defined 44×104 and 52×110 axis-aligned colliders respectively, with feet at bottom center. Falling past the scene bottom resets a movement scene at its entry. Combat scenes apply the combat death policy.
 
 ## Input
 

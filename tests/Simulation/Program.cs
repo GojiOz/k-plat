@@ -11,6 +11,10 @@ using System.Numerics;
   ("one-way crossing, stacked support and drop", OneWay),
   ("both slopes, all flat seams, both travel directions", Slopes),
   ("ramp stops at an obstructing ceiling", SlopeCeiling),
+  ("airborne uphill landings across both ramp faces", () => AirborneSlopes(uphill: true)),
+  ("airborne downhill landings across both ramp faces", () => AirborneSlopes(uphill: false)),
+  ("airborne slopes allow passage from below", SlopeUnderside),
+  ("airborne slope landings check entry edges and ceilings", SlopeLandingClearance),
   ("camera dead zones, clamp and letterbox", Camera),
   ("rule precedence, explicit false/zero and scope isolation", Rules),
   ("invalid content and range diagnostics", Invalid),
@@ -206,6 +210,81 @@ static void Slopes() {
       if (a.Support.IsSlope) Equal(a.Feet.Y, a.Support.Floor(a.Feet.X));
     }
     Expect(supports.SetEquals(shapes.Select(shape => shape.Id)), "Missing ramp transition.");
+  }
+}
+
+static void AirborneSlopes(bool uphill) {
+  const float dt = (float)FixedStep.Seconds;
+  List<string> missed = [];
+  var course = KPlat.Sandbox.Course.Build("course");
+  foreach (var ramp in course.Geometry.Where(shape => shape.IsSlope)) {
+    var world = new SceneInstance(new("test", course.Bounds, [ramp], course.Entry));
+    int ascent = ramp.Surface == Surface.RiseRight ? 1 : -1;
+    int direction = uphill ? ascent : -ascent;
+    foreach (float speed in new[] { 360f, 650f, 720f })
+      foreach (float offset in new[] { 24f, 56f, 88f })
+        foreach (float descent in new[] { 120f, 480f, 780f, 900f }) {
+          float x = ramp.Bounds.X + offset;
+          float dx = direction * speed * dt;
+          float dy = descent * dt;
+          // With the horizontal substep alone, the uphill foot passes below the new surface.
+          // Downhill landings need enough descent to catch the receding surface.
+          if (!uphill && dy <= Math.Abs(dx)) continue;
+          float gap = uphill ? 0.25f : (dy - Math.Abs(dx)) / 2;
+          Vector2 start = new(x, ramp.Floor(x) - gap);
+          if (uphill) Expect(start.Y > ramp.Floor(x + dx), "Fixture must cross horizontally.");
+          Motor actor = new(start, new(44, 104)) { Velocity = new(direction * speed, descent) };
+          world.Move(actor, dt);
+          if (actor.Support != ramp || actor.Velocity.Y != 0 || actor.Feet.Y != ramp.Floor(actor.Feet.X) ||
+              Math.Abs(actor.Feet.X - (x + dx)) > 0.001f)
+            missed.Add($"{ramp.Surface} at {offset} with velocity ({direction * speed}, {descent})");
+        }
+  }
+  Expect(missed.Count == 0, $"{missed.Count} missed landings. First: {missed.FirstOrDefault()}.");
+}
+
+static void SlopeLandingClearance() {
+  const float dt = (float)FixedStep.Seconds;
+  var course = KPlat.Sandbox.Course.Build("course");
+  foreach (var ramp in course.Geometry.Where(shape => shape.IsSlope)) {
+    int uphill = ramp.Surface == Surface.RiseRight ? 1 : -1;
+    float highEdge = uphill > 0 ? ramp.Bounds.Right : ramp.Bounds.X;
+    var world = new SceneInstance(new("test", course.Bounds, [ramp], course.Entry));
+    foreach (float gap in new[] { 0.5f, 2f }) {
+      Motor actor = new(new(highEdge + uphill, ramp.Floor(highEdge) - gap), new(44, 104)) {
+        Velocity = new(-uphill * 360, 540)
+      };
+      world.Move(actor, dt);
+      Equal(actor.Grounded, gap == 2f);
+      if (actor.Grounded) Equal(actor.Feet.Y, ramp.Floor(actor.Feet.X));
+      else Expect(actor.Feet.Y > ramp.Floor(actor.Feet.X), "Entering the ramp from below its edge must pass through.");
+    }
+
+    float x = ramp.Bounds.X + 64;
+    float startY = ramp.Floor(x) - 0.25f;
+    var roof = new Shape("roof", new(x - 64, startY - 114.5f, 128, 10));
+    var obstructed = new SceneInstance(new("test", course.Bounds, [ramp, roof], course.Entry));
+    Motor rising = new(new(x, startY), new(44, 104)) { Velocity = new(uphill * 650, 120) };
+    obstructed.Move(rising, dt);
+    Expect(rising.Grounded && rising.Feet.X == x && !rising.Collider.Overlaps(roof.Bounds),
+      "An uphill landing must stop horizontal movement when the ramp would lift the body into a roof.");
+  }
+}
+
+static void SlopeUnderside() {
+  var course = KPlat.Sandbox.Course.Build("course");
+  foreach (var ramp in course.Geometry.Where(shape => shape.IsSlope)) {
+    var world = new SceneInstance(new("test", course.Bounds, [ramp], course.Entry));
+    float x = ramp.Bounds.X + 64;
+    Motor rising = new(new(x, ramp.Floor(x) + 2), new(44, 104)) { Velocity = new(0, -300) };
+    world.Move(rising, (float)FixedStep.Seconds);
+    Expect(!rising.Grounded && rising.Feet.Y < ramp.Floor(x) && rising.Velocity.Y == -300,
+      "Upward movement must pass through the ramp.");
+    int uphill = ramp.Surface == Surface.RiseRight ? 1 : -1;
+    Motor falling = new(new(x, ramp.Floor(x) + 0.25f), new(44, 104)) { Velocity = new(uphill * 650, 120) };
+    world.Move(falling, (float)FixedStep.Seconds);
+    Expect(!falling.Grounded && falling.Feet.Y > ramp.Floor(falling.Feet.X) && falling.Velocity.Y == 120,
+      "A foot that starts below the ramp must not land on it.");
   }
 }
 
