@@ -15,7 +15,8 @@ Each commission has acceptance tests and a standalone specification. Implement i
 5. **Characters, abilities and power-ups** (separately commissioned parts):
    - **5A Characters and forms**: playable identity, selection, transformations, ability resources/costs/cooldowns/charges and unlocks.
    - **5B Power-ups and weapons**: temporary/permanent/damage-lost power-ups, switchable weapons, equipment and reusable modifiers.
-   - **5C Mounts, vehicles and party**: controlled mounts/vehicles, companions, party switching and capability foundations.
+   - **5C.1 Mounts and vehicles**: independent controllable entities, boarding/dismount, pilot/vehicle resources and combat, transfer and recovery.
+   - **5C.2 Companions and party**: AI allies, party identity/state, playable character switching and companion/party travel.
 6. **World structure and progression**: stage select, node maps/secret exits, connected world, ability gates, optional RPG inventory/stats/XP/levels, progression rules and character recruitment.
 7. **Narrative and persistence**: independent game discovery/selection and slots, versioned save/resume, NPC dialogue/portraits/choices, shops, quests, flags, scripts, persistence of actors and world changes.
 8. **Procedural adventures**: authored segment assembly, compatible entrances/exits, capability-aware reachability, seeded generation and resolved-layout persistence.
