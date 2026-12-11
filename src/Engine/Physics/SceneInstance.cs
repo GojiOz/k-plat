@@ -161,7 +161,7 @@ public sealed class SceneInstance {
         dy = 0;
         actor.Velocity = actor.Velocity with { Y = 0 };
       }
-      MoveVertical(actor, actor.Feet.X - start.X, dy);
+      MoveVertical(actor, start.X, dy);
       Vector2 vertical = new(0, actor.Feet.Y - start.Y);
       if (Physical?.CanCarryTransport(actor, vertical, null) == false) {
         actor.Feet = actor.Feet with { Y = start.Y };
@@ -204,7 +204,7 @@ public sealed class SceneInstance {
     }
   }
 
-  private void MoveVertical(Motor actor, float dx, float dy) {
+  private void MoveVertical(Motor actor, float startX, float dy) {
     if (actor.GravitySign < 0) {
       MoveVerticalInverted(actor, dy);
       return;
@@ -212,6 +212,7 @@ public sealed class SceneInstance {
     Box body = actor.Collider;
     Vector2 feet = actor.Feet;
     Shape? previous = actor.Support;
+    float dx = feet.X - startX;
     float target = feet.Y + dy;
     Shape? floor = null;
     if (dy >= 0) {
@@ -235,17 +236,19 @@ public sealed class SceneInstance {
           continue;
         bool follow = previous is not null && Connected(previous, shape) &&
           Math.Abs(height - feet.Y) <= Math.Abs(dx) + 0.01f;
-        // A ramp can lift the feet horizontally into a separate ceiling.
-        if (follow && dx != 0 && height < feet.Y && BlocksRise(actor, body, height)) {
-          actor.Feet = feet with { X = feet.X - dx };
+        bool crossed = target >= height && (shape.IsSlope
+          ? SweepsSlopeTop(shape, startX, feet, dy)
+          : feet.Y <= height + 0.001f);
+        if (!follow && !crossed) continue;
+        // Following or landing on an uphill ramp can lift the body into a separate ceiling.
+        if ((follow || shape.IsSlope) && dx != 0 && height < feet.Y && BlocksRise(actor, body, height)) {
+          actor.Feet = feet with { X = startX };
           Physical?.MoveAttachment(actor, new(-dx, 0));
           actor.WallNormal = new(-MathF.Sign(dx), 0);
           actor.Velocity = actor.Velocity with { X = 0 };
-          MoveVertical(actor, 0, dy);
+          MoveVertical(actor, startX, dy);
           return;
         }
-        bool crossed = feet.Y <= height + 0.001f && target >= height;
-        if (!follow && !crossed) continue;
         if (floor is null || height < floor.Floor(feet.X) ||
             height == floor.Floor(feet.X) && FloorTie(shape, floor, feet.X, dx, previous))
           floor = shape;
@@ -412,8 +415,16 @@ public sealed class SceneInstance {
   public Motor Spawn(Vector2 size, Vector2 feet, TraversalSettings? traversal = null) {
     Motor actor = new(feet, size, Definition.Traversal?.Enabled == true ? traversal : null);
     actor.Locomotion?.Exotic.Initialize();
-    MoveVertical(actor, 0, 0);
+    MoveVertical(actor, feet.X, 0);
     return actor;
+  }
+
+  private static bool SweepsSlopeTop(Shape slope, float startX, Vector2 feet, float dy) {
+    // The end foot is inside the ramp and reaches its surface. Compare the
+    // signed height at the beginning of the part of the sweep over the ramp.
+    float entryX = Math.Clamp(startX, slope.Bounds.X, slope.Bounds.Right);
+    float entryTime = entryX == startX ? 0 : (entryX - startX) / (feet.X - startX);
+    return feet.Y + dy * entryTime <= slope.Floor(entryX) + 0.001f;
   }
 
   internal bool TraversalPath(Motor actor, Vector2 start, Vector2 end) {

@@ -1,0 +1,6 @@
+{
+  "id": "party",
+  "title": "Companion Party Lab",
+  "description": "Switch leaders and give orders to active companions.",
+  "manifest": "../../party-game.json"
+}

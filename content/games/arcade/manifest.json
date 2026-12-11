@@ -1,0 +1,10 @@
+{
+  "id": "arcade",
+  "rules": "../../rules.json",
+  "input": "../../input.json",
+  "art": "../../art",
+  "entry": "combat-arcade",
+  "scenes": { "combat-arcade": "../../combat/arcade.json" },
+  "profiles": ["../../precise.json", "../../momentum.json", "../../combat/hybrid.json"],
+  "combat": "../../combat/catalog.json"
+}

@@ -19,6 +19,15 @@ public sealed class TrackingCamera {
     return new((width - fittedWidth) / 2, 0, fittedWidth, height);
   }
 
+  public void RestoreCenter(Box bounds, CameraSettings settings, Vector2 center) {
+    Vector2 half = new(Width / (2 * settings.Zoom), Height / (2 * settings.Zoom));
+    if (!float.IsFinite(center.X) || !float.IsFinite(center.Y) ||
+        ClampAxis(center.X, bounds.X, bounds.Right, half.X) != center.X ||
+        ClampAxis(center.Y, bounds.Y, bounds.Bottom, half.Y) != center.Y)
+      throw new InvalidDataException("Saved camera center is outside its authored bounds.");
+    Center = center;
+  }
+
   public void Update(Box bounds, Vector2 target, float velocity, CameraSettings settings, bool snap = false) {
     target.X += Math.Clamp(velocity * settings.LookAhead, -320, 320);
     Vector2 half = new(Width / (2 * settings.Zoom), Height / (2 * settings.Zoom));

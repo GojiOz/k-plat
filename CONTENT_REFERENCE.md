@@ -1,12 +1,29 @@
 # Sandbox content reference
 
-The desktop executable reads `content/game.json` from its executable directory. Keys are case-sensitive. JSON types must match the tables. Omit optional fields to inherit. Engine JSON rejects null, duplicate keys and unknown properties. Legacy references resolve relative to their owning file and stay within its directory. Tiled map, tileset, image and object patch paths can refer to sibling directories inside the content root. The Tiled schema is documented in [TILED_REFERENCE.md](TILED_REFERENCE.md).
+The desktop discovers games under the `content` directory beside the executable. Keys are case-sensitive. JSON types must match the tables. Omit optional fields to inherit. Engine JSON rejects null, duplicate keys and unknown properties. Paths resolve relative to the file that owns the reference, with explicit sharing under the installed content root. Path components must match the authored case. Symlinks and case-colliding paths are rejected. See [TILED_REFERENCE.md](TILED_REFERENCE.md) for the Tiled schema.
+
+## Game descriptor
+
+Add `content/games/<id>/game.json` and point it to a manifest. For example, `content/games/rpg/game.json` refers to `../../rpg-game.json`, a shared flat manifest that also supports the legacy flag. For a new game, its manifest and scene patches can live beside the descriptor and explicitly reference shared data via paths within `content`. Rebuild to copy repository edits to the development output, or restart the packaged executable after editing its installed content. Validate via `--game <id> --validate-content` or `--validate-all`.
+
+| Key | Type | Meaning |
+| --- | --- | --- |
+| `id` | string | Required, unique across descriptors. Must match its directory exactly. 1–48 lowercase ASCII letters and digits, with optional separating hyphens. Windows device names are reserved. |
+| `title` | string | Required display text, 1–80 characters. |
+| `description` | string | Required display text, 1–320 characters. |
+| `manifest` | string | Required relative path to the flat runtime manifest. The manifest supplies initial scene, input and optional systems. |
+| `author` | string | Optional display text, 1–80 characters. |
+| `version` | string | Optional display text, 1–64 characters. |
+| `cover` | string | Optional relative PNG path. |
+| `savePolicy` | string | Defaults to `none`. `manual` is available for a single static movement scene. |
+
+Display text must be nonblank and excludes control characters. Individual descriptor errors are reported to the terminal during discovery. Duplicate IDs and case-colliding game directories are excluded from selection.
 
 ## Manifest
 
 | Key | Type | Meaning |
 | --- | --- | --- |
-| `id` | string | Required. `k-plat:sandbox`. |
+| `id` | string | Required. A valid descriptor-style ID or legacy `k-plat:sandbox`. The descriptor ID identifies the save namespace. |
 | `entry` | string | Required. A declared scene ID. |
 | `rules` | string | Required. Game rules file. |
 | `input` | string | Required. Input bindings file. |
@@ -62,7 +79,7 @@ All fields are optional finite numbers. Effective run speed must be at least wal
 | `coyote` | 0–0.5 | 0.1 | Seconds of jump eligibility after stepping off support |
 | `buffer` | 0–0.5 | 0.12 | Seconds a press can wait for support |
 
-The motor uses swept axis contacts in substeps of at most 4 units per axis at validated speeds. One-way shapes land on their top plane after downward crossing and ignore the dropping actor until it clears that plane or moves outside the ledge. Slopes sample their top surface at the actor's foot center and follow connected, flush seams. Art is independent of the collider. The two bundled profiles use code-defined 44×104 and 52×110 axis-aligned colliders respectively, with feet at bottom center. Falling past the scene bottom resets a movement scene at its entry. Combat scenes apply the combat death policy.
+The motor uses swept axis contacts in substeps of at most 4 units per axis at validated speeds. One-way shapes land on their top plane after downward crossing and ignore the dropping actor until it clears that plane or moves outside the ledge. Slopes sweep the actor's center foot along the substep's combined horizontal and vertical displacement. A descending foot must cross the top from above within the slope span. Supported feet follow connected, flush seams. Art is independent of the collider. The two bundled profiles use code-defined 44×104 and 52×110 axis-aligned colliders respectively, with feet at bottom center. Falling past the scene bottom resets a movement scene at its entry. Combat scenes apply the combat death policy.
 
 ## Input
 

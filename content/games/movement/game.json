@@ -1,0 +1,8 @@
+{
+  "id": "movement",
+  "title": "Movement Save Lab",
+  "description": "Practice movement and save a resting position in one of three slots.",
+  "manifest": "manifest.json",
+  "version": "1",
+  "savePolicy": "manual"
+}

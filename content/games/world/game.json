@@ -1,0 +1,6 @@
+{
+  "id": "world",
+  "title": "World Progression Lab",
+  "description": "Explore branching stages, outcomes and unlocks.",
+  "manifest": "../../world-game.json"
+}

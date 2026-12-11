@@ -9,7 +9,7 @@ internal sealed partial class SandboxContent {
   private string? rpgPath;
 
   public string? RpgArt(string? art) => art is null || rpgPath is null ? null :
-    ContentPath.Resolve(Path.GetDirectoryName(rpgPath)!, rpgPath, art);
+    Resolve(rpgPath, art);
 
   public bool RpgEnabled(string scene, StageDefinition? stage) => Rpg is { Available: true } &&
     (Scenes[scene].Rules?.Rpg ?? stage?.Rpg ?? Rules.Rpg ?? true);
@@ -20,7 +20,7 @@ internal sealed partial class SandboxContent {
         Loadout?.Pickups?.Values.Any(p => p.Rpg is not null) != true, "RPG rules need a catalog.");
       return;
     }
-    var path = rpgPath = ContentPath.Resolve(Path.GetDirectoryName(manifest)!, manifest, file);
+    var path = rpgPath = Resolve(manifest, file);
     var catalog = ContentJson.Read<RpgCatalog>(path);
     Require(Characters is not null && catalog.Thresholds is { Count: >= 1 and <= 1000 } &&
       catalog.Thresholds[0] == 0 && catalog.Thresholds.Zip(catalog.Thresholds.Skip(1)).All(p => p.First < p.Second) &&
@@ -64,7 +64,7 @@ internal sealed partial class SandboxContent {
           Characters!.Characters.Values.All(c => c.StartingEquipment?.Contains(item.Equipment) != true) &&
           Loadout.Pickups?.Values.All(p => p.Equipment != item.Equipment) != false : item.Equipment is null),
         $"Invalid RPG item '{id}'.");
-      if (item.Icon is { } icon) TiledJson.Png(ContentPath.Resolve(Path.GetDirectoryName(path)!, path, icon));
+      if (item.Icon is { } icon) TiledJson.Png(Resolve(path, icon));
     }
     foreach (var (id, definition) in learn) {
       Id(id);

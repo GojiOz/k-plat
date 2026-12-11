@@ -1,0 +1,10 @@
+{
+  "showHud": true,
+  "camera": { "lookAhead": 0.15 },
+  "movement": { "gravity": 2200, "buffer": 0.12 },
+  "combat": { "enabled": false },
+  "environment": { "available": false },
+  "physical": { "available": false },
+  "traversal": { "available": false },
+  "travel": { "available": false }
+}

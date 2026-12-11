@@ -49,6 +49,14 @@ public sealed class Motor(Vector2 entry, Vector2 size, TraversalSettings? traver
 
   public bool Beyond(Box bounds) => Feet.Y > bounds.Bottom || GravitySign < 0 && Feet.Y < bounds.Y;
 
+  public RestingMotorState CaptureRest(SceneInstance scene) {
+    if (Support is not { } support || !scene.Definition.Geometry.Contains(support) ||
+        Velocity != Vector2.Zero || BufferRemaining != 0 || holdingJump || drops.Count != 0 ||
+        IsCrouched || Locomotion is not null || LocalResources is not null || Character is not null)
+      throw new InvalidOperationException("Stop on stable terrain and release movement and jump before saving.");
+    return new(Feet.X, Feet.Y, Facing, support.Id, CoyoteRemaining);
+  }
+
   internal void ChangeGravity(Vector2 velocity) {
     lostSupport = false;
     drops.Clear();
@@ -93,6 +101,27 @@ public sealed class Motor(Vector2 entry, Vector2 size, TraversalSettings? traver
     lostSupport = false;
     Locomotion?.CancelMotion();
     SpecialImpulse(Velocity);
+  }
+
+  public void RestoreRest(SceneInstance scene, RestingMotorState state, Tuning tuning) {
+    Vector2 feet = new(state.X, state.Y);
+    if (!float.IsFinite(state.X) || !float.IsFinite(state.Y) || state.Facing is not (1 or -1) ||
+        !float.IsFinite(state.Coyote) || state.Coyote < 0 || state.Coyote > tuning.Coyote ||
+        !scene.Safe(feet, Size) || Character is not null || Locomotion is not null || LocalResources is not null)
+      throw new InvalidDataException("Saved motor state is outside the supported range.");
+    var support = scene.Definition.Geometry.SingleOrDefault(shape => shape.Id == state.Support);
+    var candidate = scene.Spawn(Size, feet);
+    if (support is null || candidate.Support?.Id != support.Id)
+      throw new InvalidDataException("Saved position has no matching static support.");
+    Feet = feet;
+    ResetTravelMotion();
+    SpecialImpulse(Vector2.Zero);
+    Facing = state.Facing;
+    Support = support;
+    WallNormal = CeilingNormal = Vector2.Zero;
+    Belt = Wind = 0;
+    Traction = 1;
+    CoyoteRemaining = state.Coyote;
   }
 
   internal void SpecialImpulse(Vector2 velocity) {

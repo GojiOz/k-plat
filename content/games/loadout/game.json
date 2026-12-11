@@ -1,0 +1,6 @@
+{
+  "id": "loadout",
+  "title": "Loadout Lab",
+  "description": "Experiment with weapons, equipment and power-ups.",
+  "manifest": "../../loadout-game.json"
+}

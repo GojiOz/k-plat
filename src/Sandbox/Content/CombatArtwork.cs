@@ -5,14 +5,14 @@ namespace KPlat.Sandbox;
 
 internal static class CombatArtwork {
   public static Dictionary<string, CombatSprite> Read(string root, CombatCatalog catalog) {
-    var sprites = ContentJson.Read<Dictionary<string, CombatSprite>>(Path.Combine(root, "combat-sprites.json"));
+    var sprites = ContentJson.Read<Dictionary<string, CombatSprite>>(ContentPath.Resolve(root, Path.Combine(root, "index"), "combat-sprites.json"));
     foreach (var (id, sprite) in sprites) {
       CombatValidation.Id(id);
       CombatValidation.Require(!id.Contains(':'), $"{id}: art ID cannot contain a colon.");
       CombatValidation.Require(sprite.Width is >= 1 and <= 1024 && sprite.Height is >= 1 and <= 1024 &&
         sprite.FootX >= 0 && sprite.FootX <= sprite.Width && sprite.FootY >= 0 && sprite.FootY <= sprite.Height &&
         sprite.Frames is 1 or 3 && sprite.Scale is >= 0.1f and <= 8, $"{id}: invalid combat sprite metadata.");
-      string path = Path.Combine(root, id + ".png");
+      string path = ContentPath.Resolve(root, Path.Combine(root, "index"), id + ".png");
       Span<byte> header = new byte[24];
       using var file = File.OpenRead(path);
       CombatValidation.Require(file.ReadAtLeast(header, header.Length, false) == header.Length &&
