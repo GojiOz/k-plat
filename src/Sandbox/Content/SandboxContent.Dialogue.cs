@@ -79,10 +79,11 @@ internal sealed partial class SandboxContent {
         if (node.Name is { } name) Label(name, 80);
         Portrait(node.Portrait, true);
         Require(node.Side is null or "left" or "right", $"'{id}/{key}': invalid portrait side.");
-        Require(node.Choices is null || node.Next is null && node.Grant is null &&
+        Require(node.Choices is null || node.Next is null && node.Grant is null && node.Action is null &&
           node.Choices.Count is > 0 and <= 24, $"'{id}/{key}': choices cannot share next routes or a grant.");
         Require(!node.Repeat || node.Grant is not null, $"'{id}/{key}': repeat requires a grant.");
         ValidateGrant(World, node.Grant);
+        ValidateAdventureAction(node.Action, node.Grant, node.Next is not null);
         if (node.Next is { } next) Routes(graph, next);
         var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var choice in node.Choices ?? []) {
@@ -94,6 +95,7 @@ internal sealed partial class SandboxContent {
             (!choice.Repeat || choice.Grant is not null), $"'{id}/{key}': invalid choice target, repeat or duplicate ID.");
           if (choice.Condition is { } condition) ValidateCondition(World, condition);
           ValidateGrant(World, choice.Grant);
+          ValidateAdventureAction(choice.Action, choice.Grant, choice.Target is not null);
         }
       }
       var reachable = new HashSet<string>(StringComparer.Ordinal);
@@ -134,6 +136,9 @@ internal sealed partial class SandboxContent {
         foreach (var condition in graph.Entry.Select(r => r.Condition).Concat(graph.Nodes.Values.SelectMany(n =>
           (n.Next ?? []).Select(r => r.Condition).Concat((n.Choices ?? []).Select(c => c.Condition)))))
           Local(condition, scene);
+        foreach (var action in graph.Nodes.Values.SelectMany(n => (n.Choices ?? []).Select(c => c.Action).Prepend(n.Action)))
+          if (action is { Kind: "openShop" } && Shops?.Shops.GetValueOrDefault(action.Id)?.Offers is { } offers)
+            foreach (var offer in offers.Values) Local(offer.Condition, scene);
         Require(npc is not null || graph.Nodes.Values.All(n => n.Speaker != "npc"),
           $"'{scene.Id}/{marker.Id}': NPC speaker requires an NPC placement.");
       }

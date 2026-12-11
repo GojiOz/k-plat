@@ -38,7 +38,7 @@ internal sealed class GameLauncher : IDisposable {
   private void Begin(SandboxSession candidate) {
     var loaded = content!;
     if (view is null) {
-      input = new(loaded.InputPath);
+      input = new(loaded.InputPath, loaded.JournalEnabled);
       view = new(loaded.ArtPath, input, loaded.CombatSprites,
         loaded.EnvironmentArt.Concat(loaded.PhysicalArt).Distinct(StringComparer.Ordinal).ToArray(),
         loaded.Definitions.Values.Any(scene => scene.Traversal?.Enabled == true), loaded.HasExoticArt);

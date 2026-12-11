@@ -161,6 +161,7 @@ internal sealed partial class SandboxSession {
 
     if (pressed.HasFlag(Actions.Reset)) ResetDialogue();
     if (AdvanceDialogue(pressed)) return;
+    if ((JournalOpen || OpenShop is not null) && AdvanceAdventure(pressed)) return;
 
     if (World is not null && (WorldActive(sceneId) || worldMode != "play" || pressed.HasFlag(Actions.Reset))) {
       if (pressed.HasFlag(Actions.Reset)) {
@@ -205,7 +206,7 @@ internal sealed partial class SandboxSession {
       pressed &= ~(Actions.Scene | Actions.Profile);
     }
 
-    if (AdvanceRpg(pressed)) return;
+    if (AdvanceRpg(pressed) || AdvanceAdventure(pressed)) return;
 
     if (pressed.HasFlag(Actions.Pause)) {
       Paused = !Paused;
@@ -319,9 +320,11 @@ internal sealed partial class SandboxSession {
         gameplay.SuppressHeld();
       }
       if (Scene != previousScene || worldMode != "play") transitioned = true;
+      if (outcome.Active && !outcome.Died) ObserveQuests(Scene, Actor);
       if (outcome.Arrival is { } arrival) {
         ApplyArrival(arrival);
         World?.Visit(sceneId, entryId);
+        ObserveQuests(Scene, Actor);
         QueueAuto("entry", entryId);
         transitioned = true;
       }

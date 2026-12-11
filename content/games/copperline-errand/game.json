@@ -1,0 +1,7 @@
+{
+  "id": "copperline-errand",
+  "title": "Copperline Errand",
+  "description": "Visit Mara at Copperline Station to take the wind survey quest and trade at her supply counter.",
+  "manifest": "../../copperline-errand-game.json",
+  "savePolicy": "both"
+}

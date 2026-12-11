@@ -58,7 +58,8 @@ internal sealed partial class SandboxSession {
       travel.ClampDormantHp(content.CharacterTarget(sceneId, run.Form)?.EffectiveHp(run));
     Rules = Effective();
     if (dialogue.Ended) CloseDialogue();
-    else DialogueSelection = DialoguePage = 0;
+    if (dialogue.OpenedShop is { } shop) StartShop(shop);
+    else if (!dialogue.Ended) DialogueSelection = DialoguePage = 0;
     return true;
   }
 
@@ -67,10 +68,7 @@ internal sealed partial class SandboxSession {
     Dialogue = null;
     activeDialoguePlacement = null;
     DialogueStatus = null;
-    CancelInput();
-    gameplay.SuppressHeld();
-    commands.SuppressHeld();
-    clock.Reset();
+    SuppressModalInput();
   }
 
   private string? DialogueGraph(DialoguePlacement placement) => placement.Conversation ?? DialogueIdentity(placement)?.Conversation;
@@ -97,7 +95,14 @@ internal sealed partial class SandboxSession {
 
   private void ResetDialogue() {
     CloseDialogue();
-    Narrative = content.Dialogue is { } catalog ? new(catalog, content.World) : null;
+    OpenShop = null;
+    JournalOpen = false;
+    var quests = content.Quests is { Available: true } questCatalog ? new QuestRun(questCatalog) : null;
+    var shops = content.Shops is { Available: true } shopCatalog ? new ShopRun(shopCatalog) : null;
+    var catalog = content.Dialogue;
+    if (catalog is null && (quests is not null || shops is not null))
+      catalog = new(new Dictionary<string, Conversation>(), Flags: content.Quests?.Flags, Counters: content.Quests?.Counters);
+    Narrative = catalog is null ? null : new(catalog, content.World, quests, shops);
     dialogueRoom = null;
     deniedDialoguePlacement = null;
     overlapDialogue.Clear();

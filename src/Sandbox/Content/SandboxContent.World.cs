@@ -20,9 +20,10 @@ internal sealed partial class SandboxContent {
   private void LoadWorld(string manifest) {
     if (Manifest.World is not { } file) {
       Require(Rules.World is null && Scenes.Values.All(s => s.Rules?.World is null) &&
-        Definitions.Values.All(s => s.Markers?.Progression?.Count is not > 0 &&
-          s.Markers?.Exits.Any(e => e.Condition is not null) != true),
-        "World rules, gates and markers require a world catalog.");
+        Definitions.Values.All(s => s.Markers?.Progression?.Count is not > 0),
+        "World rules and progression markers require a world catalog.");
+      foreach (var scene in Definitions.Values)
+        foreach (var exit in scene.Markers?.Exits ?? []) ValidateExitCondition(exit, scene);
       return;
     }
 
@@ -114,9 +115,8 @@ internal sealed partial class SandboxContent {
       var owners = world.Stages.Where(s => s.Value.Rooms.Contains(scene.Id)).ToArray();
       var ids = (scene.Markers?.Exits ?? []).Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
       foreach (var exit in scene.Markers?.Exits ?? []) {
-        Reference(exit.Condition);
+        ValidateExitCondition(exit, scene);
         Require(owners.All(s => s.Value.Rooms.Contains(exit.Scene)), $"'{scene.Id}/{exit.Id}' leaves its stage. Use StagePortal.");
-        Local(world.Conditions?.GetValueOrDefault(exit.Condition ?? ""), scene);
       }
       foreach (var marker in scene.Markers?.Progression ?? []) {
         Id(marker.Id);
@@ -166,7 +166,7 @@ internal sealed partial class SandboxContent {
   private void ValidateCondition(WorldCatalog? world, ProgressionCondition c, int depth = 0) {
     Require(depth < 12, "Progression condition exceeds 12 levels.");
     if (c.Kind is "all" or "any" or "not") {
-      Require(c.Id is null && c.Outcome is null && c.Minimum is null && c.Scope is null &&
+      Require(c.Id is null && c.Outcome is null && c.Minimum is null && c.Scope is null && c.Status is null && c.Objective is null &&
         c.Terms is { Count: > 0 and <= 32 } && (c.Kind != "not" || c.Terms.Count == 1), "Invalid logical condition.");
       foreach (var child in c.Terms!) ValidateCondition(world, child, depth + 1);
       return;
@@ -174,15 +174,17 @@ internal sealed partial class SandboxContent {
     bool partyScope = c.Kind is "form" or "activeForm" or "ability" or "effectiveAbility" or "weapon" or "equipment" or "member" or "experience" or "currency" or "level" or "rank" or "item" or "learned";
     Require(c.Terms is null && (c.Scope is null || partyScope && c.Scope is "any" or "controlled") &&
       (c.Kind is "counter" or "level" or "experience" or "currency" or "rank" or "item" ? c.Minimum is >= 0 : c.Minimum is null) &&
-      (c.Kind == "outcome" ? c.Outcome is not null : c.Outcome is null), "Invalid condition fields.");
+      (c.Kind == "outcome" ? c.Outcome is not null : c.Outcome is null) &&
+      (c.Kind == "questStatus" ? c.Status is "locked" or "available" or "active" or "ready" or "completed" : c.Status is null) &&
+      (c.Kind == "questObjective" ? c.Objective is not null : c.Objective is null), "Invalid condition fields.");
     var id = c.Id ?? "";
-    if (c.Kind is not ("goal" or "level" or "experience" or "currency" or "talked" or "talkedNpc" or "seen" or "chosen")) Id(id);
+    if (c.Kind is not ("goal" or "level" or "experience" or "currency" or "talked" or "talkedNpc" or "seen" or "chosen" or "defeated")) Id(id);
     Require(c.Kind switch {
       "stageCleared" => world?.Stages.ContainsKey(id) == true,
       "outcome" => world?.Stages.TryGetValue(id, out var stage) == true && stage.Outcomes.ContainsKey(c.Outcome!),
       "nodeCleared" or "discovered" or "unlocked" => world?.Nodes.ContainsKey(id) == true,
-      "flag" => (world?.Flags ?? Dialogue?.Flags)?.Contains(id) == true,
-      "counter" => (world?.Counters ?? Dialogue?.Counters)?.Contains(id) == true,
+      "flag" => (world?.Flags ?? Dialogue?.Flags ?? Quests?.Flags)?.Contains(id) == true,
+      "counter" => (world?.Counters ?? Dialogue?.Counters ?? Quests?.Counters)?.Contains(id) == true,
       "form" or "activeForm" => Characters?.Forms.ContainsKey(id) == true,
       "ability" or "effectiveAbility" => Characters?.Abilities?.ContainsKey(id) == true,
       "weapon" => Loadout?.Weapons?.ContainsKey(id) == true,
@@ -195,10 +197,21 @@ internal sealed partial class SandboxContent {
       "learned" => Rpg?.Learn?.ContainsKey(id) == true,
       "member" => Party?.Members.Any(m => m.Id == id) == true,
       "talked" or "talkedNpc" or "seen" or "chosen" => Dialogue is { } dialogue && NarrativeRun.ValidHistory(dialogue, c.Kind, id),
+      "questStatus" => Quests?.Quests.ContainsKey(id) == true,
+      "questObjective" => Quests?.Quests.GetValueOrDefault(id)?.Objectives?.Any(o => o.Id == c.Objective) == true,
+      "visit" => Definitions.ContainsKey(id),
+      "defeated" => Enemies.Any(room => room.Value.Any(enemy => enemy.Policy.Respawn == "never" &&
+        id == $"{room.Key}/{enemy.Id}" && CombatRules[room.Key].Enabled)),
       "goal" => c.Id is null,
       "signal" or "key" => Definitions.Values.Any(s => HasLocal(s, c)),
       _ => false
     }, $"Invalid progression condition '{c.Kind}/{id}'.");
+  }
+
+  private void ValidateExitCondition(SceneExit exit, SceneDefinition scene) {
+    var condition = DialogueCondition(exit.Condition);
+    Require(exit.Condition is null || condition is not null, $"Unknown exit condition '{exit.Condition}'.");
+    Local(condition, scene);
   }
 
   private void ValidateGrant(WorldCatalog? world, ProgressionGrant? grant) {
@@ -207,8 +220,8 @@ internal sealed partial class SandboxContent {
     Unique(grant.Discover);
     Unique(grant.Unlock);
     Require((grant.Discover ?? []).Concat(grant.Unlock ?? []).All(id => world?.Nodes.ContainsKey(id) == true) &&
-      (grant.Flags?.Keys.All(id => (world?.Flags ?? Dialogue?.Flags)?.Contains(id) == true) ?? true) &&
-      (grant.Add?.Keys.All(id => (world?.Counters ?? Dialogue?.Counters)?.Contains(id) == true) ?? true) &&
+      (grant.Flags?.Keys.All(id => (world?.Flags ?? Dialogue?.Flags ?? Quests?.Flags)?.Contains(id) == true) ?? true) &&
+      (grant.Add?.Keys.All(id => (world?.Counters ?? Dialogue?.Counters ?? Quests?.Counters)?.Contains(id) == true) ?? true) &&
       (grant.Form is null || Characters?.Forms.ContainsKey(grant.Form) == true) &&
       (grant.Ability is null || Characters?.Abilities?.ContainsKey(grant.Ability) == true) &&
       (grant.Weapon is null || Loadout?.Weapons?.ContainsKey(grant.Weapon) == true), "Invalid progression grant reference.");
@@ -247,7 +260,8 @@ internal sealed partial class SandboxContent {
     Require(reachable.Count == world.Nodes.Count,
       $"Structurally unreachable world nodes: {string.Join(", ", world.Nodes.Keys.Except(reachable))}.");
     var allGrants = world.Stages.Values.SelectMany(s => s.Outcomes.Values.Select(o => o.Grant))
-      .Concat(world.Discoveries?.Values ?? Enumerable.Empty<ProgressionGrant>()).Concat(DialogueGrants()).OfType<ProgressionGrant>().ToArray();
+      .Concat(world.Discoveries?.Values ?? []).Concat(DialogueGrants()).Concat(Quests?.Quests.Values.Select(q => q.Reward) ?? [])
+      .OfType<ProgressionGrant>().ToArray();
     foreach (var (id, node) in world.Nodes) {
       Require(node.Unlocked || allGrants.Any(g => g.Unlock?.Contains(id) == true),
         $"Locked node '{id}' has no authored unlock grant.");

@@ -98,6 +98,7 @@ internal sealed partial class SandboxSession {
       run.Rpg!.ClearDenial();
       run.Loadout?.ClearDenial();
       bool success = eligible && rows[RpgSelection].Apply();
+      if (success) ObserveQuests(Scene, Actor);
       RpgFeedback = success ? "Applied." : run.Rpg?.Denied ?? run.Loadout?.Denied ?? "Action unavailable for this target.";
       Scene.Combat?.RefreshRpg();
       if (Scene.Combat is null)

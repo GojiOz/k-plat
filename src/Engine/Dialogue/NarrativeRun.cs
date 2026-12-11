@@ -1,6 +1,6 @@
 namespace KPlat.Engine;
 
-public sealed class NarrativeRun(DialogueCatalog catalog, WorldCatalog? declarations = null) {
+public sealed class NarrativeRun(DialogueCatalog catalog, WorldCatalog? declarations = null, QuestRun? quests = null, ShopRun? shops = null) {
   private readonly Dictionary<string, int> visits = new(StringComparer.Ordinal);
   private readonly Dictionary<string, int> npcVisits = new(StringComparer.Ordinal);
   private readonly HashSet<string> seen = new(StringComparer.Ordinal);
@@ -8,11 +8,29 @@ public sealed class NarrativeRun(DialogueCatalog catalog, WorldCatalog? declarat
   private readonly HashSet<string> claims = new(StringComparer.Ordinal);
   private readonly HashSet<string> flags = new(StringComparer.Ordinal);
   private readonly Dictionary<string, int> counters = new(StringComparer.Ordinal);
+  public QuestRun? Quests { get; } = quests;
+  public ShopRun? Shops { get; } = shops;
   public int ClaimCount => claims.Count;
   public int SeenCount => seen.Count;
   public int ChoiceCount => choices.Count;
   public int VisitCount(string id) => visits.GetValueOrDefault(id);
   public int NpcVisitCount(string id) => npcVisits.GetValueOrDefault(id);
+
+  internal string? ActionDenial(AdventureAction? action, WorldRun? world, SceneInstance scene, Motor actor, PartyRun? party) {
+    if (action is null) return null;
+    if (action.Kind == "openShop")
+      return Shops?.Catalog is { Available: true } shops && shops.Shops.ContainsKey(action.Id) &&
+        actor.Character is { Rpg: { Enabled: true, Catalog: { Available: true, Inventory: true } } } character &&
+        (party is null || party.Active.Character == character && party.Eligible(scene, party.Active))
+        ? null : "The shop is unavailable here.";
+    if (Quests is null || !Quests.Catalog.Quests.ContainsKey(action.Id)) return "Quests are unavailable.";
+    string status = Quests.Status(action.Id, this, world, scene, actor, party);
+    return action.Kind switch {
+      "acceptQuest" => status == "available" ? null : "This quest cannot be accepted.",
+      "turnInQuest" => status == "ready" ? null : "This quest is not ready to turn in here.",
+      _ => "Unknown dialogue action."
+    };
+  }
 
   public NarrativeSave CaptureSave() => new(
     visits.OrderBy(p => p.Key, StringComparer.Ordinal).ToDictionary(),
@@ -24,6 +42,8 @@ public sealed class NarrativeRun(DialogueCatalog catalog, WorldCatalog? declarat
   public static DialoguePlacement? Candidate(IEnumerable<DialoguePlacement> placements, Motor actor, string activation) =>
     placements.Where(p => p.Activation == activation && InRange(p, actor))
       .OrderByDescending(p => p.Priority).ThenBy(p => Distance(p, actor)).ThenBy(p => p.Id, StringComparer.Ordinal).FirstOrDefault();
+
+  public bool Claimed(string source) => claims.Contains(source);
 
   internal int Counter(string id) => counters.GetValueOrDefault(id);
 
@@ -95,6 +115,7 @@ public sealed class NarrativeRun(DialogueCatalog catalog, WorldCatalog? declarat
   }
 
   public bool HasCommitted(string source) {
+    if (source.StartsWith("quest:", StringComparison.Ordinal)) return Quests?.Completed(source[6..]) == true;
     if (!ValidClaim(catalog, source)) return false;
     string path = source[9..];
     return path.Count(c => c == '/') == 1 ? seen.Contains(path) : choices.Contains(path);

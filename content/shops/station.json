@@ -1,0 +1,32 @@
+{
+  "shops": {
+    "mara": {
+      "name": "Mara's supply counter",
+      "offers": {
+        "salve": {
+          "item": "salve",
+          "buy": 3,
+          "stock": 2
+        },
+        "ore": {
+          "item": "ore",
+          "sell": 2
+        },
+        "vial": {
+          "item": "cells",
+          "buy": 4
+        },
+        "treads": {
+          "item": "treads",
+          "buy": 6,
+          "stock": 1,
+          "condition": {
+            "kind": "questStatus",
+            "id": "wind-survey",
+            "status": "completed"
+          }
+        }
+      }
+    }
+  }
+}

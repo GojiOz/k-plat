@@ -13,7 +13,7 @@ internal sealed class DesktopInput {
   // Reserved vocabulary for later milestones. No runtime bindings or effects.
   public const string Reserved = "WeaponSwitch";
 
-  public DesktopInput(string path) {
+  public DesktopInput(string path, bool journalEnabled = false) {
     definition = ContentJson.Read<InputDefinition>(path);
     if (definition.StickThreshold is < 0.05f or > 0.95f || definition.TriggerThreshold is < 0.05f or > 0.95f)
       throw new InvalidDataException($"{path}: thresholds must be in [0.05, 0.95].");
@@ -28,6 +28,12 @@ internal sealed class DesktopInput {
         throw new InvalidDataException($"{path}: expected a signed axis, e.g. LeftX+.");
       return (Parse<GamepadAxis>(value[..^1]), value[^1] == '+' ? 1 : -1);
     }, path);
+    if (!journalEnabled) {
+      keys.Remove(Actions.Journal);
+      buttons.Remove(Actions.Journal);
+      axes.Remove(Actions.Journal);
+      chords.Remove(Actions.Journal);
+    }
   }
 
   public string Help(params Actions[] actions) => string.Join("    ", actions.Select(action => {
@@ -80,7 +86,7 @@ internal sealed class DesktopInput {
 
   private static T Parse<T>(string name) where T : struct, Enum {
     if (!Enum.GetNames<T>().Contains(name, StringComparer.Ordinal) || !Enum.TryParse(name, out T value) ||
-        Convert.ToInt32(value) == 0 && typeof(T) != typeof(GamepadAxis))
+        Convert.ToInt64(value) == 0 && typeof(T) != typeof(GamepadAxis))
       throw new InvalidDataException($"Unknown {typeof(T).Name} binding '{name}'.");
     return value;
   }

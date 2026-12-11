@@ -1,6 +1,6 @@
 # Local saves
 
-Movement Save Lab, RPG Adventure Lab and Dialogue Lab support authored saves through the game selector. One-Hit Arcade Lab and Dialogue Walk use in-memory runs. Legacy direct launch flags such as `--rpg` still launch straight into play. Use `--game rpg` for slots.
+Movement Save Lab, RPG Adventure Lab, Dialogue Lab and Copperline Errand support authored saves through the game selector. One-Hit Arcade Lab and Dialogue Walk use in-memory runs. Legacy direct launch flags such as `--rpg` still launch straight into play. Use `--game rpg` for slots.
 
 ## Playing and managing slots
 
@@ -44,15 +44,24 @@ Choose grounded anchors with normal gravity, clearance for all allowed bodies, a
 | Props and vehicles | Transfers keep the live origin identity and state under existing travel rules. | Ordinary props and vehicles return to authored origins. Their position, condition, resources and relationships reset. Away and host ledgers are rebuilt empty. Vehicle one-shot drop provenance uses the origin ID. Reload is on foot and empty-handed. |
 | Checkpoints | Death and checkpoint activation use the existing policy. | The retained checkpoint ID is restored for each saved room. Loading does not activate the checkpoint. Entering play from the anchor follows normal future activation rules. |
 
-Manual and overlap writes require a grounded, standing controller. Unsafe mounted, held, gripped, grappled, inverted, forced-return, pending-death and debug-tuned states are refused. Committed arrival/checkpoint/outcome events may normalize movement at the anchor. A pure end screen has no resume context. Exact enemy AI, moving platform phase, freely placed puzzle pieces, procedural layouts and narrative state are outside this format. Design persistent puzzles around logical changes and accessible authored reset locations.
+Manual and overlap writes require a grounded, standing controller. Unsafe mounted, held, gripped, grappled, inverted, forced-return, pending-death and debug-tuned states are refused. Committed arrival/checkpoint/outcome events may normalize movement at the anchor. A pure end screen has no resume context. Exact enemy AI, moving platform phase, freely placed puzzle pieces, procedural layouts and live modal cursors are outside this format. Design persistent puzzles around logical changes and accessible authored reset locations.
 
 ## Narrative state
 
-Schema 2 uses an optional `adventure.narrative` section. A game with a dialogue catalog requires that section, including when dialogue is disabled by room rules. It contains `visits` (conversation counts), `npcVisits` (NPC counts), `seen` (qualified node IDs), `choices` (qualified choice IDs), and standalone `flags`, `counters` and `claims`. In a run with a world owner, standalone flags, counters and claims are empty. The existing world section stores these states, and the RPG section records its own transaction provenance. The candidate restore verifies declared IDs, valid history paths, nonnegative bounded values and known grants before replacing the current session.
+Schema 2 uses an optional `adventure.narrative` section. A game with a dialogue catalog requires that section, including when dialogue is disabled by room rules. An enabled quest or shop catalog also creates a narrative owner when a dialogue catalog is absent. It contains `visits` (conversation counts), `npcVisits` (NPC counts), `seen` (qualified node IDs), `choices` (qualified choice IDs), and standalone `flags`, `counters` and `claims`. In a run with a world owner, standalone flags, counters and claims are empty. The existing world section stores these states, and the RPG section records its own transaction provenance. The candidate restore verifies declared IDs, valid history paths, nonnegative bounded values and known grants before replacing the current session.
 
 Dialogue resumes at the save point's named entry with committed history and rewards. The dialogue cursor, text page, selection and trigger latch are transient. Restore primes overlapping automatic dialogue triggers until the player leaves. The launcher closes dialogue before the player can use its menu. Manual saves remain tied to authored posts. An active conversation cannot be saved, and opening or restoring a session runs no dialogue actions.
 
 The optional section keeps the schema-2 shape compatible with saves from games without a dialogue catalog when their content revision matches. The whole-content-root revision policy still applies. Installing this milestone's new content changes that revision, so slots from earlier packages require the original matching content.
+
+## Quest and shop state
+
+Schema 2 adds two optional properties under `adventure`. A property is required when its catalog is available and otherwise omitted.
+
+- `quests.history` maps accepted quest IDs to `active` or `completed`. `quests.achieved` is an array of unique `quest/objective` IDs for latched objectives. The runtime derives availability and readiness from current conditions. All completed quests require their `quest:<id>` claim in the world or standalone narrative ledger, plus the same claim in the RPG ledger if the quest carried an RPG reward. Restore verifies the claims and required latches against the quest history.
+- `shopStock` maps `shop/offer` to the quantity purchased from that finite offer, with positive values bounded by its authored stock. An omitted offer has had zero purchases. Wallet and items remain under RPG ownership. Selling leaves the purchased quantity unchanged.
+
+Save at an authored post or event after closing the modal. Loading rebuilds the run at the authored anchor and reinstates state without executing dialogue, quest rewards or shop trades. The journal selection and shop cart, mode, feedback and selection are transient. F2 resets in-memory history, latches, wallet, inventory and stock and leaves saved slots intact. Narrative-only and non-quest schema-2 payloads keep their prior shape and load under the existing exact-content revision rule. Installing this milestone's changed content root changes its fingerprint.
 
 ## Format and filesystem behavior
 

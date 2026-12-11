@@ -98,6 +98,9 @@
     ],
     "RpgMenu": [
       "P"
+    ],
+    "Journal": [
+      "O"
     ]
   },
   "buttons": {
@@ -203,6 +206,10 @@
     "RpgMenu": [
       "MiddleLeft",
       "RightFaceLeft"
+    ],
+    "Journal": [
+      "MiddleLeft",
+      "LeftThumb"
     ]
   }
 }

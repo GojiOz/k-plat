@@ -9,6 +9,7 @@ public sealed class DialogueSession {
   public DialogueNode Line => graph.Nodes[Node];
   public bool CanCancel => graph.Cancel;
   public bool Ended { get; private set; }
+  public string? OpenedShop { get; private set; }
   public string? Denial { get; private set; }
 
   internal DialogueSession(NarrativeRun run, string conversation, Conversation graph, string node) {
@@ -21,8 +22,10 @@ public sealed class DialogueSession {
 
   public void Advance(string? choiceId, WorldRun? world, SceneInstance scene, Motor actor, PartyRun? party) {
     if (Ended) return;
+    Denial = null;
     string path = $"{Conversation}/{Node}";
     string? next;
+    AdventureAction? action;
     if (Line.Choices is { } choices) {
       var choice = choices.FirstOrDefault(c => c.Id == choiceId);
       if (choice is null) {
@@ -35,15 +38,20 @@ public sealed class DialogueSession {
         return;
       }
       path += $"/{choice.Id}";
-      Denial = run.TryGrant($"dialogue:{path}", choice.Grant, choice.Repeat, world, scene, actor, party);
+      action = choice.Action;
+      Denial = Commit(action, path, choice.Grant, choice.Repeat, world, scene, actor, party);
       if (Denial is not null) return;
       run.VisitChoice(path);
+      run.Quests?.Observe(run, world, scene, actor, party);
       next = choice.Target;
     } else {
-      Denial = run.TryGrant($"dialogue:{path}", Line.Grant, Line.Repeat, world, scene, actor, party);
+      action = Line.Action;
+      Denial = Commit(action, path, Line.Grant, Line.Repeat, world, scene, actor, party);
       if (Denial is not null) return;
+      run.Quests?.Observe(run, world, scene, actor, party);
       next = Line.Next?.FirstOrDefault(route => run.Evaluate(world, route.Condition, scene, actor, party))?.Target;
     }
+    if (action?.Kind == "openShop") OpenedShop = action.Id;
     if (next is null) {
       Ended = true;
       return;
@@ -52,9 +60,18 @@ public sealed class DialogueSession {
     run.VisitNode($"{Conversation}/{Node}");
   }
 
+  private string? Commit(AdventureAction? action, string path, ProgressionGrant? grant, bool repeat,
+    WorldRun? world, SceneInstance scene, Motor actor, PartyRun? party) {
+    if (run.ActionDenial(action, world, scene, actor, party) is { } denial) return denial;
+    return action is { Kind: "acceptQuest" or "turnInQuest" }
+      ? run.Quests!.Apply(action, run, world, scene, actor, party)
+      : run.TryGrant($"dialogue:{path}", grant, repeat, world, scene, actor, party);
+  }
+
   public IEnumerable<(DialogueChoice Choice, bool Enabled)> Options(WorldRun? world, SceneInstance scene, Motor actor, PartyRun? party) {
     foreach (var choice in Line.Choices ?? []) {
-      bool enabled = run.Evaluate(world, choice.Condition, scene, actor, party);
+      bool enabled = run.Evaluate(world, choice.Condition, scene, actor, party) &&
+        run.ActionDenial(choice.Action, world, scene, actor, party) is null;
       if (enabled || choice.Locked is not null) yield return (choice, enabled);
     }
   }

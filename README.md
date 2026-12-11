@@ -1,6 +1,6 @@
 # K-Plat
 
-K-Plat is a native, single-player 2D platformer framework. Milestone 1 ships a playable movement and physics sandbox with a labeled course and a practice variant. Milestone 2 adds a shared combat course with numeric-HP and one-hit arcade rules. Milestone 3A adds a dynamic environment course with external object placements. Milestone 3B adds a physical interaction course with props, carrying, throws, pressure plates and creature riding. Milestone 3C.1 adds a conventional locomotion course with profile-specific traversal. Milestone 3C.2 adds an exotic traversal lab for grappling, swinging, gravity reversal and surface crawling. Milestone 4A adds an editable Tiled introduction and feature gallery, with the same runtime as the eight legacy courses. Milestone 4B connects the Tiled courses and a new Pump Annex through named arrivals, run state and camera zones. Milestone 5A adds a separate character lab with a run-start roster, transformations and resource-limited abilities across two connected Tiled rooms. Milestone 5B adds a separate power-up and loadout lab with typed pickups, equipment, and the Switchback triple changer. Milestone 5C.1 adds the Vehicle Yard and Range Bay with independent possessable mounts and vehicles. Milestone 5C.2 adds the Expedition and Reserve Labs with AI companions, independent character state and playable party switching. Milestone 6A adds the World Lab with stage selections, branching routes and in-memory progression. Milestone 6B adds the optional Copperline RPG Lab with per-member levels and ranks, inventory, manual equipment, learning and recruitment. Milestone 7B adds optional NPCs and branching dialogue with persistent history. All courses use original placeholder art.
+K-Plat is a native, single-player 2D platformer framework. Milestone 1 ships a playable movement and physics sandbox with a labeled course and a practice variant. Milestone 2 adds a shared combat course with numeric-HP and one-hit arcade rules. Milestone 3A adds a dynamic environment course with external object placements. Milestone 3B adds a physical interaction course with props, carrying, throws, pressure plates and creature riding. Milestone 3C.1 adds a conventional locomotion course with profile-specific traversal. Milestone 3C.2 adds an exotic traversal lab for grappling, swinging, gravity reversal and surface crawling. Milestone 4A adds an editable Tiled introduction and feature gallery, with the same runtime as the eight legacy courses. Milestone 4B connects the Tiled courses and a new Pump Annex through named arrivals, run state and camera zones. Milestone 5A adds a separate character lab with a run-start roster, transformations and resource-limited abilities across two connected Tiled rooms. Milestone 5B adds a separate power-up and loadout lab with typed pickups, equipment, and the Switchback triple changer. Milestone 5C.1 adds the Vehicle Yard and Range Bay with independent possessable mounts and vehicles. Milestone 5C.2 adds the Expedition and Reserve Labs with AI companions, independent character state and playable party switching. Milestone 6A adds the World Lab with stage selections, branching routes and in-memory progression. Milestone 6B adds the optional Copperline RPG Lab with per-member levels and ranks, inventory, manual equipment, learning and recruitment. Milestone 7B adds optional NPCs and branching dialogue with persistent history. Milestone 7C.1 adds optional quests, a journal and checked RPG shops. Copperline Errand reuses the station and annex to demonstrate both systems. All courses use original placeholder art.
 
 ## Build and run
 
@@ -16,6 +16,7 @@ dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --sandbox
 dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --game movement --save-root ./scratch-saves
 dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --game dialogue --save-root ./scratch-saves
 dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --game dialogue-walk
+dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --game copperline-errand --save-root ./scratch-saves
 dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --game movement --validate-content
 dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --validate-all
 dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --characters
@@ -325,3 +326,27 @@ Launch with `--rpg`. Copperline Station connects to the movement-only Survey Pat
 6. Open and close the sheet while holding Jump or an attack. Check world clocks with F1 and test focus loss, native keyboard navigation and controller chords. Open `content/tiled/k-plat.tiled-project`, move a supply marker in `rpg-hub.tmj`, rebuild and validate the RPG manifest. See [TILED_REFERENCE.md](TILED_REFERENCE.md).
 
 The sheet uses keyboard/controller navigation. HP consumables require a living combat body. Reserve members can spend points and use compatible non-HP payloads. Active join needs a safe grounded position. Dismissal, respec, discard, revival items, shops and quests are outside the playable lab. For disk persistence, start the same adventure through `--game rpg` and follow the [save walkthrough](SAVE_REFERENCE.md#manual-walkthrough).
+
+## Copperline Errand (7C.1)
+
+Launch with `--game copperline-errand` and choose New Game. The errand uses the existing Copperline station, survey annex, portraits and supplies. The original Dialogue and RPG labs remain available.
+
+| Action | Keyboard | Controller |
+| --- | --- | --- |
+| Talk, use a door or save post | E | Right face |
+| Open or close the journal | O | Back + left stick click |
+| Select in dialogue, journal or shop | Up/Down or W/S | D-pad or left stick |
+| Confirm | K, Space or E | Bottom face or right face in dialogue |
+| Change shop quantity | Left/Right or A/D | D-pad or left stick |
+| Toggle Buy/Sell | I | Top face |
+| Leave dialogue, shop or journal | L or Tab | Right face or Start |
+| Open the launcher | Esc | Back + Start |
+| Start fresh in memory | F2 | Keyboard only |
+
+1. At the starting platform walk a few steps right to Mara. Try buying a Green Salve with an empty wallet. Check the denial and the unchanged stock. Close the shop, take the one-time field allotment for copper ore and 5 Brass, and accept the Wind survey. Confirm through the final dialogue page.
+2. Open the journal and check both objectives. The ore counts immediately. In the shop, select Green Salve and try quantity two, which costs 6 Brass. Buy one for 3 Brass. To test selling, sell ore for 2 Brass, check that the live ore objective clears, then collect another ore near the east end of the station supply line. After buying the second salve, verify it stays sold out.
+3. Walk east to the survey door, just before the lift, and interact. In the annex walk right into the wind sensor and confirm the reading. Open the journal to check the latched objective. Return through the west door, bring at least one ore to Mara, and submit the reading. Check that one ore is spent, 8 Brass and 25 XP are awarded once, and the follow-up option appears.
+4. Close the modal and save at the blue Station Post just east of Mara. Relaunch and load that slot. Check the completed journal, follow-up dialogue, wallet, inventory and remaining shop stock. To test gear purchase, avoid the station's free Copper Treads pickup before buying the counter's single pair after completion. Try F2 and reload the original slot.
+5. On a physical controller, test the journal chord and hold confirm or movement while closing each modal. For a capacity denial, collect four different items before attempting to buy a fifth distinct item. Try a fresh stage retry in the vault, then return to the counter and confirm stock persists.
+
+The journal is optional and shows the selected entry and checked objectives. Quests are one-time, with simultaneous objectives. Trading uses the controlled member's pouch or the shared pouch as authored. Equipment and key item sales are unavailable. Shops open through dialogue and close to play. See [CONTENT_REFERENCE.md](CONTENT_REFERENCE.md#quests-and-shops-7c1), [DIALOGUE_REFERENCE.md](DIALOGUE_REFERENCE.md#quest-and-shop-actions) and [SAVE_REFERENCE.md](SAVE_REFERENCE.md#quest-and-shop-state).

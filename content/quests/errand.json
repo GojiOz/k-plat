@@ -1,0 +1,39 @@
+{
+  "journal": true,
+  "quests": {
+    "wind-survey": {
+      "name": "Wind survey",
+      "description": "Help the station crew survey the annex. Take a reading from the instrument and bring Mara a sample of copper ore.",
+      "objectives": [
+        {
+          "id": "wind",
+          "text": "Confirm a reading at the wind sensor in the annex.",
+          "condition": {
+            "kind": "counter",
+            "id": "wind-readings",
+            "minimum": 1
+          },
+          "latch": true
+        },
+        {
+          "id": "ore",
+          "text": "Carry at least one copper ore to Mara.",
+          "condition": {
+            "kind": "item",
+            "id": "ore",
+            "minimum": 1
+          }
+        }
+      ],
+      "reward": {
+        "rpg": {
+          "items": {
+            "ore": -1
+          },
+          "currency": 8,
+          "experience": 25
+        }
+      }
+    }
+  }
+}
