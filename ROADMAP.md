@@ -24,7 +24,8 @@ Each commission has acceptance tests and a standalone specification. Implement i
    - **7A.1 Game discovery and slots**: independent game selection, versioned save-slot infrastructure and static movement proof of concept (original 7A).
    - **7A.2 Save-point persistence**: authored save points and autosaves, durable adventure state and safe named-anchor reconstruction; supersedes arbitrary-position persistence.
    - **7B NPCs and dialogue**: portraits, conditional conversations, choices and persistent dialogue state.
-   - **7C Narrative events and economy**: shops, quests, flags, typed scripts/events and their persistence.
+   - **7C.1 Quests and shops**: quest state, objectives, journal, checked economic transactions and persistence.
+   - **7C.2 Scripted events**: typed event sequences, cutscenes, coordinated narrative/world changes and persistence.
 8. **Procedural adventures**: authored segment assembly, compatible entrances/exits, capability-aware reachability, seeded generation and resolved-layout persistence.
 9. **Development workbench**: isolated playtest, sprite/animation preview, browser, validation, reload, spawning, step/freeze, tuning and inspect effective rules/source.
 
