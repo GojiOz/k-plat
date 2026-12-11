@@ -9,6 +9,7 @@ internal sealed partial class SandboxSession {
   private DialoguePlacement? deniedDialoguePlacement;
   public NarrativeRun? Narrative { get; private set; }
   public DialogueSession? Dialogue { get; private set; }
+  public bool CanCancelDialogue => Dialogue?.CanCancel == true && (Event?.CanCancel ?? true);
   public string? DialogueStatus { get; private set; }
   public string? DialogueFeedback => !Paused && content.DialoguePrompt(sceneId) && dialogueRoom == Scene &&
     deniedDialoguePlacement is { } denied && NarrativeRun.InRange(denied, Controller, false) ? DialogueStatus : null;
@@ -21,7 +22,7 @@ internal sealed partial class SandboxSession {
       Narrative!.Evaluate(World, content.DialogueCondition(p.Condition), Scene, Actor, Party));
   public DialoguePlacement? DialogueCandidate => NarrativeRun.Candidate(
     VisibleDialogue.Where(p => DialogueGraph(p) is not null), Controller, "interact");
-  public string? DialoguePrompt => content.DialoguePrompt(sceneId) && ManualPoint is null && !Paused &&
+  public string? DialoguePrompt => content.DialoguePrompt(sceneId) && ManualPoint is null && Event is null && !Paused &&
     DialogueCandidate is { } marker ? marker.Prompt ??
       (DialogueIdentity(marker) is { } npc ? $"Talk to {npc.Name}" : "Inspect") : null;
   public string DialogueDebug => $"{sceneId}/{activeDialoguePlacement?.Id ?? DialogueCandidate?.Id ?? "-"}  " +
@@ -35,7 +36,7 @@ internal sealed partial class SandboxSession {
     if (Dialogue is not { } dialogue) return false;
     var input = gameplay.Consume().Pressed;
     if ((command & Actions.Pause) != 0 || (input & (Actions.Grab | Actions.Context)) != 0) {
-      if (dialogue.CanCancel) CloseDialogue();
+      if (CanCancelDialogue) CloseDialogue();
       else DialogueStatus = "Finish this conversation to return.";
       return true;
     }
@@ -58,6 +59,7 @@ internal sealed partial class SandboxSession {
       travel.ClampDormantHp(content.CharacterTarget(sceneId, run.Form)?.EffectiveHp(run));
     Rules = Effective();
     if (dialogue.Ended) CloseDialogue();
+    if (dialogue.StartedEvent is { } sequence) StartEvent(sequence, null);
     if (dialogue.OpenedShop is { } shop) StartShop(shop);
     else if (!dialogue.Ended) DialogueSelection = DialoguePage = 0;
     return true;
@@ -65,6 +67,8 @@ internal sealed partial class SandboxSession {
 
   private void CloseDialogue() {
     if (Dialogue is null) return;
+    Event?.Resume(Dialogue.ConfirmedEnd ? null : Dialogue.Ended
+      ? "The conversation ended without a committed choice." : "The conversation was cancelled.");
     Dialogue = null;
     activeDialoguePlacement = null;
     DialogueStatus = null;
@@ -94,15 +98,20 @@ internal sealed partial class SandboxSession {
   }
 
   private void ResetDialogue() {
+    ClearEvent();
+    eventRoom = null;
+    eventArrival = null;
+    overlapEvents.Clear();
     CloseDialogue();
     OpenShop = null;
     JournalOpen = false;
     var quests = content.Quests is { Available: true } questCatalog ? new QuestRun(questCatalog) : null;
     var shops = content.Shops is { Available: true } shopCatalog ? new ShopRun(shopCatalog) : null;
     var catalog = content.Dialogue;
-    if (catalog is null && (quests is not null || shops is not null))
-      catalog = new(new Dictionary<string, Conversation>(), Flags: content.Quests?.Flags, Counters: content.Quests?.Counters);
-    Narrative = catalog is null ? null : new(catalog, content.World, quests, shops);
+    var events = content.Events is { Available: true } ? new EventState() : null;
+    if (catalog is null && (quests is not null || shops is not null || events is not null))
+      catalog = new(new Dictionary<string, Conversation>(), Flags: content.Quests?.Flags ?? content.Events?.Flags, Counters: content.Quests?.Counters ?? content.Events?.Counters);
+    Narrative = catalog is null ? null : new(catalog, content.World, quests, shops, events) { EventDenial = EventStartDenial };
     dialogueRoom = null;
     deniedDialoguePlacement = null;
     overlapDialogue.Clear();

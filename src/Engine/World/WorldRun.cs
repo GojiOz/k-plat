@@ -110,6 +110,7 @@ public sealed partial class WorldRun(WorldCatalog catalog, LoadoutClaims? shared
       "flag" => world?.flags.Contains(id) ?? narrative?.Flag(id) == true,
       "counter" => (world?.counters.GetValueOrDefault(id) ?? narrative?.Counter(id)) >= condition.Minimum,
       "talked" or "talkedNpc" or "seen" or "chosen" => narrative?.History(condition.Kind, id) == true,
+      "eventCompleted" => narrative?.Events?.Completed(id) == true,
       "questStatus" => narrative?.Quests is { } quests && quests.Catalog.Quests.ContainsKey(id) &&
         (condition.Status == "completed" ? quests.Completed(id) : quests.Status(id, narrative, world, scene, actor, party) == condition.Status),
       "questObjective" => narrative?.Quests is { } objectives &&

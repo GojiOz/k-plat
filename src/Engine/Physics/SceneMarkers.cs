@@ -6,4 +6,4 @@ public sealed record SceneMarkers(string DefaultEntry, IReadOnlyDictionary<strin
   IReadOnlyList<SceneExit> Exits, IReadOnlyDictionary<string, Box> CameraZones,
   IReadOnlyDictionary<string, int>? EntryFacing = null, IReadOnlyList<CameraZone>? Zones = null,
   IReadOnlyList<UnlockMarker>? Unlocks = null, IReadOnlyList<LoadoutMarker>? LoadoutPickups = null, IReadOnlyList<PartySpawn>? PartySpawns = null,
-  IReadOnlyList<WorldMarker>? Progression = null, IReadOnlyList<SavePoint>? SavePoints = null, IReadOnlyList<DialoguePlacement>? Dialogue = null);
+  IReadOnlyList<WorldMarker>? Progression = null, IReadOnlyList<SavePoint>? SavePoints = null, IReadOnlyList<DialoguePlacement>? Dialogue = null, IReadOnlyList<EventTrigger>? Events = null);

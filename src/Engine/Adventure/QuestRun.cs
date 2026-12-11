@@ -5,7 +5,7 @@ public sealed class QuestRun(QuestCatalog catalog) {
   private readonly HashSet<string> achieved = new(StringComparer.Ordinal);
   public QuestCatalog Catalog { get; } = catalog;
 
-  internal string? Apply(AdventureAction action, NarrativeRun narrative, WorldRun? world,
+  public string? Apply(AdventureAction action, NarrativeRun narrative, WorldRun? world,
     SceneInstance scene, Motor actor, PartyRun? party) {
     string id = action.Id;
     if (!Catalog.Available || !Catalog.Quests.TryGetValue(id, out var quest) || !InScene(quest, scene))

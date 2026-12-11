@@ -115,3 +115,7 @@ Use an optional `action` object with required `kind` and `id` on an individual c
 ```
 
 Choices also check inherent action eligibility. An ineligible action hides the choice unless an authored `locked` explanation is present. Confirm rechecks eligibility and all reward costs. A refused action leaves the line or choice open with feedback and writes no choice history or reward claim. A successful choice is recorded before entering its target. Use `questStatus` or `questObjective` conditions in routing, visibility or placement gates. A shop opens only with usable RPG inventory, and closing returns to play with held inputs suppressed. Quest and shop entry reuse existing dialogue markers and safety checks. [Quest and shop fields and conditions](CONTENT_REFERENCE.md#quests-and-shops-7c1)
+
+### Scripted event handoff
+
+A terminal node or choice can use `"action": { "kind": "startEvent", "id": "signal-test" }` and omit its grant and next route. The event starts after successful confirmation and modal cleanup. A sequence can in turn open an existing conversation by local placement ID, with its authored speaker, choices and grants. Dialogue within an event cannot start an event or open a shop. It returns success on committed terminal confirmation. Use shared `eventCompleted` to select a line from durable sequence history, or a usual `chosen` condition to branch an event after a conversation. See [EVENT_REFERENCE.md](EVENT_REFERENCE.md).

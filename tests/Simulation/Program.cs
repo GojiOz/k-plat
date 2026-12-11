@@ -34,7 +34,8 @@ using System.Numerics;
   .. SaveChecks.All,
   .. AdventureSaveChecks.All,
   .. DialogueChecks.All,
-  .. AdventureChecks.All
+  .. AdventureChecks.All,
+  .. EventChecks.All
 ];
 int failed = 0;
 foreach (var test in checks) {

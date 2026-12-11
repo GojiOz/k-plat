@@ -1,6 +1,6 @@
 namespace KPlat.Engine;
 
-public sealed class NarrativeRun(DialogueCatalog catalog, WorldCatalog? declarations = null, QuestRun? quests = null, ShopRun? shops = null) {
+public sealed class NarrativeRun(DialogueCatalog catalog, WorldCatalog? declarations = null, QuestRun? quests = null, ShopRun? shops = null, EventState? events = null) {
   private readonly Dictionary<string, int> visits = new(StringComparer.Ordinal);
   private readonly Dictionary<string, int> npcVisits = new(StringComparer.Ordinal);
   private readonly HashSet<string> seen = new(StringComparer.Ordinal);
@@ -9,6 +9,8 @@ public sealed class NarrativeRun(DialogueCatalog catalog, WorldCatalog? declarat
   private readonly HashSet<string> flags = new(StringComparer.Ordinal);
   private readonly Dictionary<string, int> counters = new(StringComparer.Ordinal);
   public QuestRun? Quests { get; } = quests;
+  public EventState? Events { get; } = events;
+  public Func<string, string?>? EventDenial { get; set; }
   public ShopRun? Shops { get; } = shops;
   public int ClaimCount => claims.Count;
   public int SeenCount => seen.Count;
@@ -18,6 +20,7 @@ public sealed class NarrativeRun(DialogueCatalog catalog, WorldCatalog? declarat
 
   internal string? ActionDenial(AdventureAction? action, WorldRun? world, SceneInstance scene, Motor actor, PartyRun? party) {
     if (action is null) return null;
+    if (action.Kind == "startEvent") return EventDenial is null ? "Events are unavailable." : EventDenial(action.Id);
     if (action.Kind == "openShop")
       return Shops?.Catalog is { Available: true } shops && shops.Shops.ContainsKey(action.Id) &&
         actor.Character is { Rpg: { Enabled: true, Catalog: { Available: true, Inventory: true } } } character &&
@@ -94,7 +97,7 @@ public sealed class NarrativeRun(DialogueCatalog catalog, WorldCatalog? declarat
     return new(this, conversation, graph, entry.Target);
   }
 
-  internal string? TryGrant(string source, ProgressionGrant? grant, bool repeat, WorldRun? world,
+  public string? TryGrant(string source, ProgressionGrant? grant, bool repeat, WorldRun? world,
     SceneInstance scene, Motor actor, PartyRun? party) {
     if (grant is null || !repeat && (world?.Claimed(source) ?? claims.Contains(source))) return null;
     if (world is null && (grant.Discover?.Count > 0 || grant.Unlock?.Count > 0)) return "World routes are unavailable.";
@@ -115,6 +118,7 @@ public sealed class NarrativeRun(DialogueCatalog catalog, WorldCatalog? declarat
   }
 
   public bool HasCommitted(string source) {
+    if (source.StartsWith("event:", StringComparison.Ordinal)) return Events?.Claimed(source) == true;
     if (source.StartsWith("quest:", StringComparison.Ordinal)) return Quests?.Completed(source[6..]) == true;
     if (!ValidClaim(catalog, source)) return false;
     string path = source[9..];

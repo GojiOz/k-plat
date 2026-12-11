@@ -218,13 +218,84 @@
     "board": {
       "entry": [
         {
+          "target": "passed",
+          "condition": {
+            "kind": "eventCompleted",
+            "id": "signal-test"
+          }
+        },
+        {
           "target": "sign"
         }
       ],
       "nodes": {
         "sign": {
+          "speaker": "narrator",
           "text": "WIND SURVEY - Speak to Mara for work and supplies. Save at the Station Post.",
-          "speaker": "narrator"
+          "choices": [
+            {
+              "id": "test",
+              "label": "Run the signal test",
+              "action": {
+                "kind": "startEvent",
+                "id": "signal-test"
+              }
+            },
+            {
+              "id": "leave",
+              "label": "Close the board"
+            }
+          ]
+        },
+        "passed": {
+          "speaker": "narrator",
+          "text": "SIGNAL CLEAR. The dispatch panel can take you to the annex.",
+          "choices": [
+            {
+              "id": "leave",
+              "label": "Close the board"
+            },
+            {
+              "id": "file",
+              "label": "File the signal report",
+              "condition": {
+                "kind": "questStatus",
+                "id": "signal-report",
+                "status": "ready"
+              },
+              "action": {
+                "kind": "turnInQuest",
+                "id": "signal-report"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "signal-brief": {
+      "entry": [
+        {
+          "target": "intro"
+        }
+      ],
+      "nodes": {
+        "intro": {
+          "speaker": "npc",
+          "text": "Watch the dispatch signal. Once the test clears, you can take the annex route from the dispatch panel."
+        }
+      }
+    },
+    "warden-warning": {
+      "entry": [
+        {
+          "target": "intro"
+        }
+      ],
+      "nodes": {
+        "intro": {
+          "speaker": "named",
+          "name": "Vault intercom",
+          "text": "The Warden is ahead. Wait for a gap in its attack before you move in."
         }
       }
     }

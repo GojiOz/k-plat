@@ -17,6 +17,7 @@ public sealed partial class SceneTravel(TravelRules? game = null) {
   private readonly Dictionary<SceneInstance, HashSet<string>> latched = [];
   private readonly Dictionary<(string Origin, string Id), (SceneInstance Host, Vehicle Vehicle)> routedVehicles = [];
   private int preCombatDeaths;
+  private bool interactionUsed;
 
   public int Visits(string scene) => visits.GetValueOrDefault(scene);
 
@@ -111,7 +112,9 @@ public sealed partial class SceneTravel(TravelRules? game = null) {
             loadoutState.Take(owner, scene.Combat, scene.Definition.Id, pickup, Activate) && pickup.Activation == "interact")
           scene.TravelInteract = false;
     ActiveTick?.Invoke();
-    return new(TryTravel(scene, controlled, destination), Active: true, Replacement: replacement);
+    bool interact = scene.TravelInteract;
+    var arrival = TryTravel(scene, controlled, destination);
+    return new(arrival, Active: true, Replacement: replacement, UnclaimedInteract: interact && !interactionUsed);
 
     bool Activate(string form) {
       var next = controlled.Character!.ActivatePickup(scene, controlled, form, formTarget?.Invoke(form));
@@ -124,6 +127,7 @@ public sealed partial class SceneTravel(TravelRules? game = null) {
 
   public TravelArrival? TryTravel(SceneInstance source, Motor actor,
     Func<string, bool, TravelTarget?> destination, bool active = true) {
+    interactionUsed = false;
     if (!active || !Enabled(source.Definition) || actor.Beyond(source.Definition.Bounds) ||
         source.Combat is { Freeze: > 0 } or { GameOver: true } or { RespawnPending: true } ||
         source.Definition.Markers is not { } markers) return null;
@@ -144,6 +148,7 @@ public sealed partial class SceneTravel(TravelRules? game = null) {
       .OrderByDescending(e => e.Priority).ThenBy(e => e.Id, StringComparer.Ordinal).FirstOrDefault();
     if (marker is not null && (exit is null || marker.Priority > exit.Priority ||
         marker.Priority == exit.Priority && StringComparer.Ordinal.Compare(marker.Id, exit.Id) < 0)) {
+      interactionUsed = true;
       suppress.Add(marker.Id);
       Candidate = marker.Id;
       Blocked = null;
@@ -155,6 +160,7 @@ public sealed partial class SceneTravel(TravelRules? game = null) {
         Candidate = Blocked = null;
       return null;
     }
+    interactionUsed = true;
     Candidate = exit.Id;
     Blocked = null;
     if (exit.Activation == "overlap")

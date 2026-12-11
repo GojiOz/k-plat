@@ -74,6 +74,7 @@ internal sealed partial class SandboxContent {
     DialogueId(action.Id ?? "");
     Require(grant is null && (action.Kind switch {
       "acceptQuest" or "turnInQuest" => Quests?.Quests.ContainsKey(action.Id!) == true,
+      "startEvent" => !next && Events?.Sequences.ContainsKey(action.Id!) == true,
       "openShop" => !next && Shops?.Shops.ContainsKey(action.Id!) == true,
       _ => false
     }), $"Invalid dialogue action '{action.Kind}/{action.Id}'.");

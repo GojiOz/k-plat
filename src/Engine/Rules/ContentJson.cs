@@ -7,7 +7,10 @@ public static class ContentJson {
   private static readonly JsonSerializerOptions Options = new() {
     PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
     UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
-    Converters = { new JsonStringEnumConverter<AbilityAction>(JsonNamingPolicy.CamelCase, allowIntegerValues: false) }
+    Converters = {
+      new JsonStringEnumConverter<AbilityAction>(JsonNamingPolicy.CamelCase, allowIntegerValues: false),
+      new JsonStringEnumConverter<EventAction>(JsonNamingPolicy.CamelCase, allowIntegerValues: false)
+    }
   };
 
   public static T Read<T>(string path) {

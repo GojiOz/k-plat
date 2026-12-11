@@ -17,8 +17,8 @@ internal sealed class MapView : IDisposable {
   public void Draw(MapVisuals map, SandboxSession session, bool front) {
     foreach (var layer in map.Layers) {
       if (layer.Front != front || !layer.Visible || layer.Opacity <= 0) continue;
-      Vector2 shift = (session.Camera.Center - map.Origin) * (Vector2.One - layer.Parallax);
-      Box view = session.Viewport with { X = session.Viewport.X - shift.X, Y = session.Viewport.Y - shift.Y };
+      Vector2 shift = (session.RenderCamera.Center - map.Origin) * (Vector2.One - layer.Parallax);
+      Box view = session.RenderViewport with { X = session.RenderViewport.X - shift.X, Y = session.RenderViewport.Y - shift.Y };
       Color tint = new(255, 255, 255, (int)MathF.Round(layer.Opacity * 255));
       if (layer.Image is { } image) DrawImage(image, view, shift, tint);
       foreach (var tile in layer.Tiles) {
@@ -41,14 +41,14 @@ internal sealed class MapView : IDisposable {
     Box fit = TrackingCamera.Letterbox(GetScreenWidth(), GetScreenHeight());
     Vector2 mouse = GetMousePosition();
     if (fit.Width <= 0 || fit.Height <= 0 || !fit.Overlaps(new(mouse.X, mouse.Y, 1, 1))) return;
-    Box view = session.Viewport;
+    Box view = session.RenderViewport;
     Vector2 point = new(view.X + (mouse.X - fit.X) * view.Width / fit.Width,
       view.Y + (mouse.Y - fit.Y) * view.Height / fit.Height);
     DrawText($"World cell {MathF.Floor(point.X / 64)}, {MathF.Floor(point.Y / 64)}",
       x + 10, y + 30, 16, Color.White);
     foreach (var layer in map.Layers.OrderBy(l => l.Front).Reverse()) {
       if (!layer.Visible || layer.Opacity == 0) continue;
-      Vector2 local = point - (session.Camera.Center - map.Origin) * (Vector2.One - layer.Parallax);
+      Vector2 local = point - (session.RenderCamera.Center - map.Origin) * (Vector2.One - layer.Parallax);
       var tile = layer.Tiles.LastOrDefault(t => t.Area.Overlaps(new(local.X, local.Y, 0.01f, 0.01f)));
       if (tile is null) continue;
       DrawText($"{layer.Name}  GID {tile.Gid}  local {tile.LocalId}", x + 10, y + 49, 16, Color.White);
@@ -70,6 +70,7 @@ internal sealed class MapView : IDisposable {
       DrawText(name, (int)point.X + 8, (int)point.Y - 18, 16, Color.Lime);
     }
     foreach (var exit in markers.Exits) Mark($"{exit.Id} → {exit.Scene}/{exit.Entry}", exit.Area, Color.Yellow);
+    foreach (var trigger in markers.Events ?? []) Mark($"{trigger.Id} → {trigger.Sequence}", trigger.Area, Color.SkyBlue);
     foreach (var (id, area) in markers.CameraZones) Mark(id, area, Color.Violet);
   }
 

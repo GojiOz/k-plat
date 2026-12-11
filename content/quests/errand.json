@@ -34,6 +34,28 @@
           "experience": 25
         }
       }
+    },
+    "signal-report": {
+      "name": "Signal report",
+      "description": "Record the result of the station signal test at the signal board.",
+      "scenes": [
+        "rpg-hub"
+      ],
+      "prerequisite": {
+        "kind": "flag",
+        "id": "signal-cleared"
+      },
+      "objectives": [
+        {
+          "id": "run",
+          "text": "Finish the signal test.",
+          "condition": {
+            "kind": "eventCompleted",
+            "id": "signal-test"
+          },
+          "latch": true
+        }
+      ]
     }
   }
 }

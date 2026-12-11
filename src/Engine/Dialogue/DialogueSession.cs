@@ -8,7 +8,9 @@ public sealed class DialogueSession {
   public string Node { get; private set; }
   public DialogueNode Line => graph.Nodes[Node];
   public bool CanCancel => graph.Cancel;
+  public bool ConfirmedEnd { get; private set; }
   public bool Ended { get; private set; }
+  public string? StartedEvent { get; private set; }
   public string? OpenedShop { get; private set; }
   public string? Denial { get; private set; }
 
@@ -51,9 +53,10 @@ public sealed class DialogueSession {
       run.Quests?.Observe(run, world, scene, actor, party);
       next = Line.Next?.FirstOrDefault(route => run.Evaluate(world, route.Condition, scene, actor, party))?.Target;
     }
+    if (action?.Kind == "startEvent") StartedEvent = action.Id;
     if (action?.Kind == "openShop") OpenedShop = action.Id;
     if (next is null) {
-      Ended = true;
+      ConfirmedEnd = Ended = true;
       return;
     }
     Node = next;

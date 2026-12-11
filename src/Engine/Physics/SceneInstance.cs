@@ -349,6 +349,25 @@ public sealed partial class SceneInstance {
     return replacement;
   }
 
+  public bool TryReposition(Motor actor, Vector2 feet) {
+    Vector2 delta = feet - actor.Feet;
+    if (actor.Support is not { IsSlope: false } support || !Definition.Geometry.Contains(support) ||
+        actor.GravitySign != 1 || actor.IsCrouched || actor.Locomotion?.Mode is not (null or "normal") ||
+        Physical?.Carried is not null || Physical?.Grip is not null || Vehicles?.Occupied is not null ||
+        delta.Y != 0 || !float.IsFinite(delta.X) || MathF.Abs(delta.X) > 128 ||
+        support.Bounds.X > feet.X - actor.Size.X / 2 || support.Bounds.Right < feet.X + actor.Size.X / 2 ||
+        !SafeArrivalMotion(actor, delta / (float)FixedStep.Seconds)) return false;
+    var allies = Combat?.Party?.Allies(Definition.Id).Select(m => m.Body!.Motor.Collider) ?? [];
+    var vehicles = Vehicles?.Vehicles.Where(v => v.Actor.Alive).Select(v => v.Motor.Collider) ?? [];
+    if (allies.Concat(vehicles).Any(box => EnvironmentSweep.Time(actor.Collider, delta, box) <= 1)) return false;
+    actor.Feet = feet;
+    actor.ResetTravelMotion();
+    actor.SpecialImpulse(Vector2.Zero);
+    actor.Support = support;
+    TravelOccupancy(actor);
+    return true;
+  }
+
   public bool Safe(Vector2 feet, Vector2 size) {
     var body = new Box(feet.X - size.X / 2, feet.Y - size.Y, size.X, size.Y);
     return !(Physical?.Geometry().Any(s => s.Bounds.Overlaps(body)) ?? false) &&

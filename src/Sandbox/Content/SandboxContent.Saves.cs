@@ -39,7 +39,7 @@ internal sealed partial class SandboxContent {
 
   public bool SupportsMovementSave() {
     if (Definitions.Count != 1 || Characters is not null || World is not null ||
-        Rpg is not null || Dialogue is not null || Quests?.Available == true || Shops?.Available == true || PartyEnabled) return false;
+        Rpg is not null || Events?.Available == true || Dialogue is not null || Quests?.Available == true || Shops?.Available == true || PartyEnabled) return false;
     var definition = Definitions[Manifest.Entry];
     return CombatRules.Values.All(rules => !rules.Enabled) &&
       definition.Environment?.Enabled != true && definition.Physical?.Enabled != true &&

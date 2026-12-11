@@ -13,7 +13,7 @@ internal sealed partial class SandboxSession {
   }
 
   public void OpenLauncherMenu() {
-    CloseDialogue();
+    if (Event is null) CloseDialogue();
     OpenShop = null;
     JournalOpen = false;
     SuppressModalInput();

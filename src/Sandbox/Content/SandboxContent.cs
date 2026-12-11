@@ -158,6 +158,12 @@ internal sealed partial class SandboxContent {
             [], new Dictionary<string, Box>());
           markers = markers with { Dialogue = dialogue };
         }
+        if (patch.Events is { } events) {
+          CombatValidation.Require(map is null, $"Place {id} event triggers in the Tiled map.");
+          markers ??= new("default", new Dictionary<string, System.Numerics.Vector2> { ["default"] = layout.Entry },
+            [], new Dictionary<string, Box>());
+          markers = markers with { Events = Array.AsReadOnly(events) };
+        }
         SceneDefinition definition = new(layout.Id, layout.Bounds, layout.Geometry, layout.Entry, course, environment, physical, traversal, markers, patch.Rules?.Travel, vehicleSpawns,
           patch.Rules?.Vehicles?.ShowHud ?? Rules.Vehicles?.ShowHud ?? true, vehicleCatalog.Keys.ToHashSet(StringComparer.Ordinal));
         if (map is not null) {
@@ -218,9 +224,11 @@ internal sealed partial class SandboxContent {
     LoadParty(path);
     ReadDialogue(path);
     ReadAdventure(path);
+    ReadEvents(path);
     LoadWorld(path);
     ValidateDialogue();
     ValidateAdventure();
+    ValidateEvents();
     ValidateSavePolicy("none");
     foreach (var scene in Definitions.Values.Where(_ => Manifest.Characters is null)) {
       foreach (var exit in scene.Markers?.Exits ?? [])
