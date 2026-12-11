@@ -20,7 +20,10 @@ Each commission has acceptance tests and a standalone specification. Implement i
 6. **World structure and progression** (separately commissioned parts):
    - **6A World structure**: stage selection, branching node/world maps, secret outcomes, completion records, ability gates, stage lifecycle and in-memory progression.
    - **6B Optional RPG progression**: inventory, stats, XP/levels, learnable abilities, equipment management and character recruitment.
-7. **Narrative and persistence**: independent game discovery/selection and slots, versioned save/resume, NPC dialogue/portraits/choices, shops, quests, flags, scripts, persistence of actors and world changes.
+7. **Narrative and persistence** (separately commissioned parts):
+   - **7A Game discovery and persistence**: independent game selection, versioned save slots, safe capture/restore and durable world/character state.
+   - **7B NPCs and dialogue**: portraits, conditional conversations, choices and persistent dialogue state.
+   - **7C Narrative events and economy**: shops, quests, flags, typed scripts/events and their persistence.
 8. **Procedural adventures**: authored segment assembly, compatible entrances/exits, capability-aware reachability, seeded generation and resolved-layout persistence.
 9. **Development workbench**: isolated playtest, sprite/animation preview, browser, validation, reload, spawning, step/freeze, tuning and inspect effective rules/source.
 
