@@ -82,7 +82,7 @@ internal sealed class SandboxView : IDisposable {
 
   public void Draw(SandboxSession session) {
     var settings = session.CameraSettings;
-    Vector2 center = session.Camera.Center;
+    Vector2 center = session.RenderCamera.Center;
     Vector2 half = new(TrackingCamera.Width / (2 * settings.Zoom), TrackingCamera.Height / (2 * settings.Zoom));
     Camera2D camera = new() {
       Offset = new(TrackingCamera.Width / 2, TrackingCamera.Height / 2),
@@ -127,20 +127,28 @@ internal sealed class SandboxView : IDisposable {
     if (session.Scene.Environment is { } environment) {
       if (session.Scene.Definition.Id == "environment")
         foreach (var sign in EnvironmentLayout.Signs) DrawText(sign.Text, sign.X, sign.Y, 23, Ink);
-      environmentView.DrawWorld(environment, session.Viewport, session.Actor, session.Debug);
+      environmentView.DrawWorld(environment, session.RenderViewport, session.Actor, session.Debug);
     }
     if (session.Scene.Physical is { } physical) {
       if (session.Scene.Definition.Id == "physical")
         foreach (var sign in PhysicalLayout.Signs) DrawText(sign.Text, sign.X, sign.Y, 23, Ink);
-      environmentView.DrawPhysicalWorld(physical, session.Viewport, session.Debug);
+      environmentView.DrawPhysicalWorld(physical, session.RenderViewport, session.Debug);
     }
     if (combat is not null) combatView!.DrawWorld(session, combat, traversalView);
     if (session.Map is { } foreground) mapView.Draw(foreground, session, true);
     if (session.Debug) {
-      if (session.Map is not null) MapView.DrawWorldDebug(session.Scene.Definition, session.Viewport);
+      if (session.Map is not null) MapView.DrawWorldDebug(session.Scene.Definition, session.RenderViewport);
       DrawWorldDebug(session);
     }
     worldView.Markers(session);
+    if (session.ShowEventFeedback)
+      foreach (var panel in session.EventPanels) {
+        int x = (int)(panel.Area.X + panel.Area.Width / 2);
+        int y = (int)panel.Area.Bottom;
+        DrawRectangle(x - 6, y - 56, 12, 56, new Color(27, 44, 63, 255));
+        DrawRectangle(x - 20, y - 76, 40, 26, Color.DarkBlue);
+        DrawRectangleLines(x - 20, y - 76, 40, 26, Color.Gold);
+      }
     foreach (var point in session.SavePoints.Where(p => p.Trigger is "interact" or "overlap")) {
       float x = point.Area.X + point.Area.Width / 2;
       float y = point.Area.Bottom;
@@ -149,7 +157,7 @@ internal sealed class SandboxView : IDisposable {
       DrawText(point.Title, (int)x - MeasureText(point.Title, 21) / 2, (int)y - 145, 21, Color.RayWhite);
     }
     EndMode2D();
-    if (session.ManualPoint is { } pointPrompt && !session.Paused)
+    if (session.Event is null && session.ManualPoint is { } pointPrompt && !session.Paused)
       DrawText($"Interact to save at {pointPrompt.Title}", 36, 938, 25, Color.SkyBlue);
     if (session.LastSaveLocation is { } lastSave)
       DrawText($"Last save {lastSave}", 36, 1002, 21, Color.LightGray);
@@ -193,6 +201,19 @@ internal sealed class SandboxView : IDisposable {
       DrawText("Use Pause to resume", 847, 545, 20, Ink);
     }
     worldView.Draw(session);
+    if (session.EventFade > 0)
+      DrawRectangle(0, 0, 1920, 1080, new Color(0, 0, 0, (int)(255 * session.EventFade)));
+    if (session.EventCaption is { } caption) {
+      DrawRectangle(80, 906, 1760, 85, new Color(16, 27, 43, 247));
+      int size = Math.Min(30, 30 * 1690 / Math.Max(1, MeasureText(caption, 30)));
+      DrawText(caption, 110, 929, size, Color.RayWhite);
+    }
+    if (session.ShowEventFeedback && (session.EventPrompt ?? session.EventStatus) is { } feedback)
+      DrawText(feedback, 710, 998, 23, Color.Gold);
+    if (session.Debug && session.EventHistory is not null) {
+      DrawText(session.EventDebug, 38, 1018, 18, Color.SkyBlue);
+      DrawText(session.EventClaims, 38, 1061, 16, Color.SkyBlue);
+    }
     dialogueView.Draw(session);
     AdventureView.Draw(session);
     EndTextureMode();
@@ -393,7 +414,7 @@ internal sealed class SandboxView : IDisposable {
     DrawText(session.TravelDebug, X + 15, Y + 11, 18, Mint);
     DrawText(session.TravelStateDebug, X + 15, Y + 36, 17, Ink);
     DrawText(session.CameraDebug, X + 15, Y + 60, 17, Ink);
-    var viewport = session.Viewport;
+    var viewport = session.RenderViewport;
     DrawText($"Viewport {viewport.X:F1}, {viewport.Y:F1}  {viewport.Width:F1} × {viewport.Height:F1}",
       X + 15, Y + 84, 17, Ink);
   }
@@ -421,7 +442,7 @@ internal sealed class SandboxView : IDisposable {
         new(actor.Feet.X, actor.GravitySign < 0 ? body.Bottom - 48 : body.Y + 48), 3, Amber);
     DrawRectangleLinesEx(Rect(session.Scene.Definition.Bounds), 3, Amber);
     var c = session.CameraSettings;
-    Vector2 center = session.Camera.Center;
+    Vector2 center = session.RenderCamera.Center;
     DrawRectangleLinesEx(new(center.X - c.DeadX / c.Zoom, center.Y - c.DeadY / c.Zoom,
       2 * c.DeadX / c.Zoom, 2 * c.DeadY / c.Zoom), 2, Mint);
   }

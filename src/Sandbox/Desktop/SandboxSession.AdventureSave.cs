@@ -24,6 +24,7 @@ internal sealed partial class SandboxSession {
     World?.Check(point.Condition, Scene, Actor, Party) == true;
 
   public AdventureSave CaptureAdventure(SavePoint point) {
+    if (Event is not null) throw new InvalidOperationException("Finish the event before saving.");
     if (!SavePoints.Contains(point) || !AllowsSave(point))
       throw new InvalidOperationException("This save point is unavailable or its requirement is unmet.");
     if (Dialogue is not null || JournalOpen || OpenShop is not null || SelectingCharacter || patch is not null || zoom is not null || movementRespawnPending ||
@@ -45,7 +46,7 @@ internal sealed partial class SandboxSession {
       rpg?.CaptureSave(run => members.Single(m => m.Value == run).Key), World?.CaptureSave(),
       travel.CaptureSave(), Scene.Combat?.CaptureSave(travel.State), Actor.LocalResources?.CaptureSave(), rooms.Values.OrderBy(r => r.Scene, StringComparer.Ordinal).ToArray(),
       [.. pendingRebuild.Order()], worldMode == "map" ? WorldRegionId : worldMode == "results" ? resultRegion : null, Narrative?.CaptureSave(),
-      Quests?.CaptureSave(), Shops?.CaptureSave());
+      Quests?.CaptureSave(), Shops?.CaptureSave(), EventHistory?.CaptureSave());
   }
 
   public void ClearManualSave() => PendingManualSave = null;
@@ -100,6 +101,9 @@ internal sealed partial class SandboxSession {
       (state.ShopStock is null) == (candidate.Shops is null));
     candidate.Quests?.RestoreSave(state.Quests!);
     candidate.Shops?.RestoreSave(state.ShopStock!);
+    RequireSave((state.Events is null) == (candidate.EventHistory is null));
+    candidate.EventHistory?.RestoreSave(state.Events!, id => content.Events!.Sequences.ContainsKey(id),
+      candidate.EventPlacementSequence, id => candidate.EventGrant(id) is not null);
     candidate.Narrative?.RestoreSave(state.Narrative!, candidate.World is not null);
     candidate.World?.RestoreSave(state.World!, (id, entry) => content.Definitions.TryGetValue(id, out var room) &&
       SceneTravel.TryEntry(room, entry, out _), candidate.ValidWorldClaim);
@@ -114,6 +118,10 @@ internal sealed partial class SandboxSession {
     var rpg = candidate.Character?.Rpg?.Run;
     RequireSave((rpg is null) == (state.Rpg is null));
     rpg?.RestoreSave(state.Rpg!, candidate.SaveMembers(), candidate.ValidRpgClaim);
+    foreach (string claim in state.Events?.Claims ?? []) {
+      RequireSave((candidate.World?.Claimed(claim) ?? candidate.Narrative!.Claimed(claim)) &&
+        (candidate.EventGrant(claim)?.Rpg is not null) == (state.Rpg?.Claims.Contains(claim) == true));
+    }
     if (candidate.Quests is { } quests)
       foreach (var (id, quest) in quests.Catalog.Quests) {
         string claim = $"quest:{id}";

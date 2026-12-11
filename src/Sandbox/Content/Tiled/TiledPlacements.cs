@@ -38,6 +38,7 @@ internal sealed partial class TiledImporter {
     List<WorldMarker> progression = [];
     List<SavePoint> savePoints = [];
     List<DialoguePlacement> dialogue = [];
+    List<EventTrigger> events = [];
     List<UnlockMarker> unlocks = [];
     List<LoadoutMarker> loadout = [];
     List<ActorPlacement> actors = [];
@@ -79,6 +80,11 @@ internal sealed partial class TiledImporter {
             obj.NumberValue("range", npc ? 40 : 0), obj.Int("priority"),
             obj.Has("facing") ? obj.Int("facing") : null, obj.Int("requireFacing"),
             obj.Text("condition"), obj.Text("prompt"), obj.Text("activation") ?? "interact"));
+          break;
+        case "EventTrigger":
+          obj.RequireProperties("sequence", "activation", "priority", "condition", "repeat", "event");
+          events.Add(new(obj.Required("id"), Area(obj), obj.Required("sequence"), obj.Text("activation") ?? "interact",
+            obj.Int("priority"), obj.Text("condition"), obj.Text("repeat") ?? "placement", obj.Text("event")));
           break;
         case "SavePoint":
           savePoints.Add(new(obj.Id, Area(obj), obj.Required("entry"), obj.Text("trigger") ?? "interact",
@@ -223,7 +229,7 @@ internal sealed partial class TiledImporter {
     }
     map.Require(defaultEntry is not null, "one Entry needs boolean default=true");
     SceneMarkers markers = new(defaultEntry!, new System.Collections.ObjectModel.ReadOnlyDictionary<string, Vector2>(entries),
-      exits.AsReadOnly(), new System.Collections.ObjectModel.ReadOnlyDictionary<string, Box>(cameraZones), facings, zones.AsReadOnly(), unlocks.AsReadOnly(), loadout.AsReadOnly(), companions.AsReadOnly(), progression.AsReadOnly(), savePoints.AsReadOnly(), dialogue.AsReadOnly());
+      exits.AsReadOnly(), new System.Collections.ObjectModel.ReadOnlyDictionary<string, Box>(cameraZones), facings, zones.AsReadOnly(), unlocks.AsReadOnly(), loadout.AsReadOnly(), companions.AsReadOnly(), progression.AsReadOnly(), savePoints.AsReadOnly(), dialogue.AsReadOnly(), events.AsReadOnly());
     SceneDefinition scene = new(id, bounds, geometry, entries[defaultEntry!], markers: markers);
     CombatCourse? combat = actors.Count + checkpoints.Count + pickups.Count > 0 || goal is not null
       ? new(actors.ToArray(), checkpoints.ToArray(), pickups.ToArray(), goal) : null;

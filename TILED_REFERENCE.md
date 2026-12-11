@@ -199,3 +199,7 @@ Open `content/tiled/k-plat.tiled-project` and `maps/dialogue-station.tmj`, `maps
 | `DialogueTrigger` | A positive rectangle and string `conversation`. | Float or int `range` defaults to 0. The `interact` variant draws an inspectable post. The `overlap` variant is invisible during ordinary play. |
 
 Both classes accept int `priority` (0), int `requireFacing` (-1, 0 default, 1), string `condition` (optional named dialogue/world condition), string `prompt` (optional label) and string `activation` (`interact` default or `overlap`). Omit inapplicable optional properties. Use `range=0` to require collider overlap with the unexpanded rectangle. Place an automatic trigger far enough from an arrival to give the player a chance to leave its area and rearm it. F1 draws the authored rectangles and shows the selected placement. For a native equivalent and validation limits, see [DIALOGUE_REFERENCE.md](DIALOGUE_REFERENCE.md#placement).
+
+### EventTrigger
+
+Add an unrotated rectangle in a gameplay object layer and set string properties `id` and `sequence`. Optional properties are `activation` (`interact` by default), integer `priority` (0), string `condition` and `repeat` (`placement`). For `arrival` or `checkpoint`, set string `event` to the local entry or checkpoint ID. The same class and defaults are in `k-plat.tiled-project`. Consult [EVENT_REFERENCE.md](EVENT_REFERENCE.md) for scope, priority, bounds and supported notifications.

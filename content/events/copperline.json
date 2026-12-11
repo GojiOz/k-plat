@@ -1,0 +1,49 @@
+{
+  "sequences": {
+    "signal-test": {
+      "cancel": true,
+      "steps": [
+        { "id": "face", "action": "face", "facing": 1 },
+        { "id": "move-mara", "action": "npc", "target": "mara-signal", "point": { "x": 925, "y": 768 } },
+        { "id": "pan", "action": "focus", "point": { "x": 1530, "y": 690 }, "ticks": 48 },
+        { "id": "settle", "action": "wait", "ticks": 18 },
+        { "id": "brief", "action": "dialogue", "target": "mara-signal" },
+        { "id": "first-test", "action": "branch", "condition": {
+          "kind": "not", "terms": [{ "kind": "eventCompleted", "id": "signal-test" }]
+        }, "failure": "control" },
+        { "id": "paid-test", "action": "grant", "grant": {
+          "flags": { "signal-paid": true }, "rpg": { "currency": -1 }
+        }, "next": "record", "failure": "unpaid" },
+        { "id": "unpaid", "action": "caption", "text": "No Brass for the paid test. Running the free calibration.", "ticks": 90 },
+        { "id": "record", "action": "grant", "grant": {
+          "flags": { "signal-cleared": true }, "rpg": { "currency": 2 }
+        } },
+        { "id": "log", "action": "quest", "quest": { "kind": "acceptQuest", "id": "signal-report" }, "failure": "control" },
+        { "id": "control", "action": "track" },
+        { "id": "end", "action": "end" }
+      ]
+    },
+    "signal-transfer": {
+      "steps": [
+        { "id": "leave", "action": "travel", "target": "signal-route" }
+      ]
+    },
+    "warden-reveal": {
+      "steps": [
+        { "id": "fade-out", "action": "fade", "text": "out", "ticks": 18 },
+        { "id": "reveal", "action": "focus", "target": "warden", "ticks": 24 },
+        { "id": "fade-in", "action": "fade", "text": "in", "ticks": 24 },
+        { "id": "warning", "action": "dialogue", "target": "warden-intercom" },
+        { "id": "hold", "action": "wait", "ticks": 20 },
+        { "id": "track", "action": "track" },
+        { "id": "end", "action": "end" }
+      ]
+    },
+    "lift-return": {
+      "steps": [
+        { "id": "caption", "action": "caption", "text": "Copperline Station. Signal clearance is still active.", "ticks": 54 },
+        { "id": "end", "action": "end" }
+      ]
+    }
+  }
+}

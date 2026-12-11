@@ -20,7 +20,7 @@ public sealed partial class CombatScene {
   public int Deaths { get; private set; }
   public bool RespawnPending { get; private set; }
   public Func<CombatSpawn>? CharacterRespawn { get; set; }
-  internal bool CanChangeForm => Player.Alive && Player.Hitstun == 0 && !GameOver && !RespawnPending;
+  public bool CanChangeForm => Player.Alive && Player.Hitstun == 0 && !GameOver && !RespawnPending;
   public bool GameOver => Party?.Exhausted == true || Rules.Lives > 0 && Lives == 0;
   public bool GoalOpen => Spawns.Where(s => s.Definition.Spec.Phases is not null).All(s => s.Defeated);
   public bool Won { get; private set; }

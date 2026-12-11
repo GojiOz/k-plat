@@ -8,4 +8,5 @@ internal sealed record AdventureSave(string Scene, string Point, string Entry, s
   ControlledState? Player, ResourceSave? LocalResources, RoomSave[] Rooms, string[] PendingRebuild, string? MapRegion,
   [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] NarrativeSave? Narrative = null,
   [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] QuestSave? Quests = null,
-  [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, int>? ShopStock = null);
+  [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, int>? ShopStock = null,
+  [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] EventSave? Events = null);

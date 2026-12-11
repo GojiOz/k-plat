@@ -71,6 +71,11 @@ public sealed class Motor(Vector2 entry, Vector2 size, TraversalSettings? traver
 
   internal void ClearJumpBuffer() => BufferRemaining = 0;
 
+  public void ClearJumpInput() {
+    BufferRemaining = holdRemaining = 0;
+    holdingJump = false;
+  }
+
   private static float Countdown(float value, float dt) => value <= dt + 0.000001f ? 0 : value - dt;
 
   internal void IgnoreSupport(SceneInstance scene) {
@@ -146,7 +151,9 @@ public sealed class Motor(Vector2 entry, Vector2 size, TraversalSettings? traver
       ? new(Feet.X + offset.X, Collider.Y - offset.Y) : Feet + offset;
   }
 
-  internal void Look(int direction) => Facing = direction;
+  public void Look(int direction) {
+    if (direction is -1 or 1) Facing = direction;
+  }
 
   internal void RefreshIgnoredPlatform(Shape next) {
     foreach (var drop in drops)

@@ -122,6 +122,7 @@ internal sealed partial class SandboxSession {
         float y = (mouse.Y - fit.Y) * TrackingCamera.Height / fit.Height;
         SelectWorldPointer(x, y);
         EvaluateSaveTick(null, false);
+        if (worldMode == "play") TryEvent(false);
         return;
       }
     }
@@ -161,6 +162,7 @@ internal sealed partial class SandboxSession {
 
     if (pressed.HasFlag(Actions.Reset)) ResetDialogue();
     if (AdvanceDialogue(pressed)) return;
+    if (AdvanceEvent(elapsed, pressed)) return;
     if ((JournalOpen || OpenShop is not null) && AdvanceAdventure(pressed)) return;
 
     if (World is not null && (WorldActive(sceneId) || worldMode != "play" || pressed.HasFlag(Actions.Reset))) {
@@ -181,6 +183,7 @@ internal sealed partial class SandboxSession {
       pressed &= ~(Actions.Scene | Actions.Profile);
       if (AdvanceWorld(pressed)) {
         EvaluateSaveTick(null, false);
+        if (worldMode == "play") TryEvent(false);
         return;
       }
     }
@@ -246,6 +249,7 @@ internal sealed partial class SandboxSession {
     bool transitioned = false;
     clock.Advance(elapsed, () => {
       if (respawn || transitioned) return;
+      LatchEventRoom();
       var snapshot = gameplay.ConsumeEdges();
       var manual = ManualPoint;
       if (manual is not null && (snapshot.Pressed & (Actions.Interact | Actions.Context)) != 0) {
@@ -333,6 +337,10 @@ internal sealed partial class SandboxSession {
           combat.CheckpointActivations != checkpoints) QueueAuto("checkpoint", checkpoint.Id);
       EvaluateSaveTick(manual, !transitioned);
       if (manual is not null && PendingManualSave is not null) transitioned = true;
+      if (manual is null && worldMode == "play" &&
+          TryEvent(!transitioned && outcome.UnclaimedInteract, Scene == previousScene &&
+            Scene.Combat?.CheckpointActivations != checkpoints ? Scene.Combat?.Checkpoint?.Id : null))
+        transitioned = true;
     });
     if (transitioned) { clock.Reset(); return; }
     if (Scene.Combat?.GameOver == true) HandleGameOver();
@@ -615,5 +623,8 @@ internal sealed partial class SandboxSession {
     ActiveSeconds = (Scene.Combat?.TickIndex ?? Scene.Environment?.TickIndex ?? Scene.Physical?.TickIndex ?? 0) * FixedStep.Seconds;
     gameplay.SuppressHeld();
     Track(true);
+    EventStatus = null;
+    LatchEventRoom(force: true);
+    if (!restoringSave) eventArrival = entryId;
   }
 }

@@ -183,8 +183,8 @@ internal sealed partial class SandboxContent {
       "stageCleared" => world?.Stages.ContainsKey(id) == true,
       "outcome" => world?.Stages.TryGetValue(id, out var stage) == true && stage.Outcomes.ContainsKey(c.Outcome!),
       "nodeCleared" or "discovered" or "unlocked" => world?.Nodes.ContainsKey(id) == true,
-      "flag" => (world?.Flags ?? Dialogue?.Flags ?? Quests?.Flags)?.Contains(id) == true,
-      "counter" => (world?.Counters ?? Dialogue?.Counters ?? Quests?.Counters)?.Contains(id) == true,
+      "flag" => (world?.Flags ?? Dialogue?.Flags ?? Quests?.Flags ?? Events?.Flags)?.Contains(id) == true,
+      "counter" => (world?.Counters ?? Dialogue?.Counters ?? Quests?.Counters ?? Events?.Counters)?.Contains(id) == true,
       "form" or "activeForm" => Characters?.Forms.ContainsKey(id) == true,
       "ability" or "effectiveAbility" => Characters?.Abilities?.ContainsKey(id) == true,
       "weapon" => Loadout?.Weapons?.ContainsKey(id) == true,
@@ -197,6 +197,7 @@ internal sealed partial class SandboxContent {
       "learned" => Rpg?.Learn?.ContainsKey(id) == true,
       "member" => Party?.Members.Any(m => m.Id == id) == true,
       "talked" or "talkedNpc" or "seen" or "chosen" => Dialogue is { } dialogue && NarrativeRun.ValidHistory(dialogue, c.Kind, id),
+      "eventCompleted" => Events?.Sequences.ContainsKey(id) == true,
       "questStatus" => Quests?.Quests.ContainsKey(id) == true,
       "questObjective" => Quests?.Quests.GetValueOrDefault(id)?.Objectives?.Any(o => o.Id == c.Objective) == true,
       "visit" => Definitions.ContainsKey(id),
@@ -220,8 +221,8 @@ internal sealed partial class SandboxContent {
     Unique(grant.Discover);
     Unique(grant.Unlock);
     Require((grant.Discover ?? []).Concat(grant.Unlock ?? []).All(id => world?.Nodes.ContainsKey(id) == true) &&
-      (grant.Flags?.Keys.All(id => (world?.Flags ?? Dialogue?.Flags ?? Quests?.Flags)?.Contains(id) == true) ?? true) &&
-      (grant.Add?.Keys.All(id => (world?.Counters ?? Dialogue?.Counters ?? Quests?.Counters)?.Contains(id) == true) ?? true) &&
+      (grant.Flags?.Keys.All(id => (world?.Flags ?? Dialogue?.Flags ?? Quests?.Flags ?? Events?.Flags)?.Contains(id) == true) ?? true) &&
+      (grant.Add?.Keys.All(id => (world?.Counters ?? Dialogue?.Counters ?? Quests?.Counters ?? Events?.Counters)?.Contains(id) == true) ?? true) &&
       (grant.Form is null || Characters?.Forms.ContainsKey(grant.Form) == true) &&
       (grant.Ability is null || Characters?.Abilities?.ContainsKey(grant.Ability) == true) &&
       (grant.Weapon is null || Loadout?.Weapons?.ContainsKey(grant.Weapon) == true), "Invalid progression grant reference.");
@@ -260,7 +261,7 @@ internal sealed partial class SandboxContent {
     Require(reachable.Count == world.Nodes.Count,
       $"Structurally unreachable world nodes: {string.Join(", ", world.Nodes.Keys.Except(reachable))}.");
     var allGrants = world.Stages.Values.SelectMany(s => s.Outcomes.Values.Select(o => o.Grant))
-      .Concat(world.Discoveries?.Values ?? []).Concat(DialogueGrants()).Concat(Quests?.Quests.Values.Select(q => q.Reward) ?? [])
+      .Concat(world.Discoveries?.Values ?? []).Concat(DialogueGrants()).Concat(Events?.Sequences.Values.SelectMany(s => s.Steps.Select(p => p.Grant)) ?? []).Concat(Quests?.Quests.Values.Select(q => q.Reward) ?? [])
       .OfType<ProgressionGrant>().ToArray();
     foreach (var (id, node) in world.Nodes) {
       Require(node.Unlocked || allGrants.Any(g => g.Unlock?.Contains(id) == true),

@@ -981,6 +981,53 @@
           "value": "interact"
         }
       ]
+    },
+    {
+      "id": 34,
+      "name": "EventTrigger",
+      "type": "class",
+      "color": "#ff839fe1",
+      "drawFill": true,
+      "useAs": [
+        "object"
+      ],
+      "members": [
+        {
+          "name": "id",
+          "type": "string",
+          "value": ""
+        },
+        {
+          "name": "sequence",
+          "type": "string",
+          "value": ""
+        },
+        {
+          "name": "activation",
+          "type": "string",
+          "value": "interact"
+        },
+        {
+          "name": "priority",
+          "type": "int",
+          "value": 0
+        },
+        {
+          "name": "condition",
+          "type": "string",
+          "value": ""
+        },
+        {
+          "name": "repeat",
+          "type": "string",
+          "value": "placement"
+        },
+        {
+          "name": "event",
+          "type": "string",
+          "value": ""
+        }
+      ]
     }
   ]
 }

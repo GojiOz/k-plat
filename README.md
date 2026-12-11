@@ -350,3 +350,21 @@ Launch with `--game copperline-errand` and choose New Game. The errand uses the 
 5. On a physical controller, test the journal chord and hold confirm or movement while closing each modal. For a capacity denial, collect four different items before attempting to buy a fifth distinct item. Try a fresh stage retry in the vault, then return to the counter and confirm stock persists.
 
 The journal is optional and shows the selected entry and checked objectives. Quests are one-time, with simultaneous objectives. Trading uses the controlled member's pouch or the shared pouch as authored. Equipment and key item sales are unavailable. Shops open through dialogue and close to play. See [CONTENT_REFERENCE.md](CONTENT_REFERENCE.md#quests-and-shops-7c1), [DIALOGUE_REFERENCE.md](DIALOGUE_REFERENCE.md#quest-and-shop-actions) and [SAVE_REFERENCE.md](SAVE_REFERENCE.md#quest-and-shop-state).
+
+## Scripted events and cutscenes
+
+Launch Copperline Errand with a scratch save directory.
+
+```text
+dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --game copperline-errand --save-root ./scratch-saves
+```
+
+1. Start a fresh run with an empty wallet. Walk east past the Station Post to the signal board and press **E** or the gamepad's right face button. Confirm **Run the signal test** with **Space/K**, **E** or the bottom face button. You can also start directly at the signal test panel past Rivet.
+2. Watch the pan and confirm Mara's briefing. The empty wallet takes the free-calibration branch, then awards 2 Brass and clears the signal. Test **Tab/Start** or Back during a cancellable event. Hold Jump or attack before a handoff, and switch window focus during the pan. Confirm that the event waits and held actions do not fire on return.
+3. Save at the Station Post and load the slot. Read the signal board again and replay at the test panel. The board shows the clearance and lets you file the Signal Report. The wallet stays at 2 Brass. Open **F1** to inspect the sequence, camera and claim state. **F2** clears the run, including event state.
+4. Walk east toward the annex dispatch panel. Interact before and after clearing the signal to see checked travel fail and succeed. The original survey door still follows its quest conditions.
+5. Take the Warden lift at the east end of the station. In the vault, walk east past the Vault Post and interact at the preview panel. Confirm the intercom message, defeat the existing Warden and use the seal exit. Signal clearance adds a short arrival caption on the return to the station. Loading the return autosave does not replay that caption.
+
+The event clock pauses for conversation, focus loss and the launcher. Finite sequences cannot be skipped. The vault preview reveals the existing encounter without spawning a second boss. See the [event authoring reference](EVENT_REFERENCE.md) for trigger arbitration, authored limits and durable history.
+
+Milestone 7C.2 verification on .NET SDK 10.0.404 passed the solution build with zero warnings, all 191 headless simulation checks, `--validate-all` for 13 discovered games and all eight legacy manifest validators. The Windows desktop, physical controller and Tiled editor playtests remain manual checks.

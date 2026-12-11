@@ -64,6 +64,19 @@
           "status": "completed"
         }
       ]
+    },
+    "signal-ready": {
+      "kind": "flag",
+      "id": "signal-cleared"
+    },
+    "warden-present": {
+      "kind": "not",
+      "terms": [
+        {
+          "kind": "defeated",
+          "id": "rpg-vault/warden"
+        }
+      ]
     }
   },
   "discoveries": {
@@ -138,7 +151,9 @@
     }
   },
   "flags": [
-    "archive-opened"
+    "archive-opened",
+    "signal-cleared",
+    "signal-paid"
   ],
   "counters": [
     "wind-readings"

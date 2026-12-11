@@ -68,14 +68,14 @@ internal sealed class DialogueView : IDisposable {
       options.Count == 0 ? (dialogue.Line.Next is null ? "Confirm to finish" : "Confirm to continue") :
       options.All(o => !o.Enabled) ? "Confirm to finish (no choices available)" :
       $"Up / Down   {session.DialogueSelection + 1} of {options.Count}     Confirm to choose";
-    if (dialogue.CanCancel) footer += "     Back to leave";
+    if (session.CanCancelDialogue) footer += "     Back to leave";
     DrawText(Fit(session.DialogueStatus ?? footer, 1650, 23), 126, 956, 23,
       session.DialogueStatus is null ? Color.LightGray : Color.Gold);
     if (session.Debug) DrawText(session.DialogueDebug, 92, 1028, 20, Color.White);
   }
 
   public void DrawWorld(SandboxSession session) {
-    foreach (var placement in session.VisibleDialogue) {
+    foreach (var placement in session.VisibleDialogue.Where(session.EventNpcVisible).Select(session.EventNpc)) {
       if (placement.Feet is { } feet && session.DialogueIdentity(placement) is { } npc) {
         var sprite = Texture(session.DialoguePath(npc.Sprite));
         if (sprite.Id != 0) {

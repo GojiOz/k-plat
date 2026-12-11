@@ -5,10 +5,10 @@
   "art": "art",
   "entry": "rpg-hub",
   "scenes": {
-    "rpg-hub": "tiled/dialogue-station.json",
+    "rpg-hub": "tiled/errand-station.json",
     "rpg-path": "tiled/dialogue-annex.json",
     "rpg-field": "tiled/rpg-field.json",
-    "rpg-vault": "tiled/rpg-vault.json"
+    "rpg-vault": "tiled/errand-vault.json"
   },
   "profiles": [
     "precise.json",
@@ -35,5 +35,6 @@
   "rpg": "rpg.json",
   "dialogue": "dialogue/errand.json",
   "quests": "quests/errand.json",
-  "shops": "shops/station.json"
+  "shops": "shops/station.json",
+  "events": "events/copperline.json"
 }

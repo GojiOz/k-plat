@@ -192,3 +192,7 @@ Save posts use runtime-drawn blue rectangles, a circular cap and the authored ma
 | `tiled/art/dialogue-station-signs.png`, `tiled/art/dialogue-annex-signs.png`, `tiled/art/dialogue-walk-signs.png` | 2560×896 each | Transparent, decorative Tiled sign layers. |
 
 Replace an NPC sprite or portrait through its catalog path. Keep alpha around sprites and align the bottom center to the feet. One image is one frame. Adjust the NPC's catalog `height` to change the displayed world size. Portraits are uniformly fit into a 222×222 virtual-pixel slot. The adventure protagonist uses the character's existing portrait. Keep extra expressions as separately named PNGs and reference their IDs on dialogue lines. Dialogue artwork uses nearest sampling.
+
+### Copperline cutscenes
+
+`errand-station.tmj` and `errand-vault.tmj` reuse the station and vault collision, tilesets and sign art. The event uses the existing Mara sprite and portraits under `content/dialogue/art` and the existing Warden combat art. Captions and fades are drawn at runtime. No new image replacement files or anchors are required.
