@@ -10,6 +10,7 @@ public sealed class SceneTravel(TravelRules? game = null) {
   private readonly Dictionary<string, SceneMemory> memory = new(StringComparer.Ordinal);
   private readonly Dictionary<(string Scene, string Id), PhysicalTarget> away = [];
   private readonly Dictionary<SceneInstance, HashSet<string>> latched = [];
+  private readonly Dictionary<(string Origin, string Id), (SceneInstance Host, Vehicle Vehicle)> routedVehicles = [];
   private int preCombatDeaths;
 
   public int Visits(string scene) => visits.GetValueOrDefault(scene);
@@ -49,6 +50,7 @@ public sealed class SceneTravel(TravelRules? game = null) {
     visits.Clear();
     memory.Clear();
     away.Clear();
+    routedVehicles.Clear();
     latched.Clear();
     State = null;
     preCombatDeaths = 0;
@@ -103,23 +105,34 @@ public sealed class SceneTravel(TravelRules? game = null) {
     if (!active || !Enabled(source.Definition) || actor.Beyond(source.Definition.Bounds) ||
         source.Combat is { Freeze: > 0 } or { GameOver: true } or { RespawnPending: true } ||
         source.Definition.Markers is not { } markers) return null;
+    Motor controller = source.Combat?.Controller.Motor ?? actor;
     if (!latched.TryGetValue(source, out var suppress)) latched[source] = suppress = new(StringComparer.Ordinal);
-    suppress.RemoveWhere(id => !markers.Exits.Any(e => e.Id == id && e.Area.Overlaps(actor.Collider)));
+    suppress.RemoveWhere(id => !markers.Exits.Any(e => e.Id == id && e.Area.Overlaps(controller.Collider)));
     bool interact = source.TravelInteract;
     source.TravelInteract = false;
-    SceneExit? exit = markers.Exits.Where(e => e.Area.Overlaps(actor.Collider) &&
+    SceneExit? exit = markers.Exits.Where(e => e.Area.Overlaps(controller.Collider) &&
         (e.Activation == "interact" ? interact : !suppress.Contains(e.Id)) &&
-        (e.Facing == 0 || actor.Facing == e.Facing))
+        (e.Facing == 0 || controller.Facing == e.Facing))
       .OrderByDescending(e => e.Priority).ThenBy(e => e.Id, StringComparer.Ordinal).FirstOrDefault();
     if (exit is null) {
-      if (!markers.Exits.Any(e => e.Id == Candidate && e.Area.Overlaps(actor.Collider)))
+      if (!markers.Exits.Any(e => e.Id == Candidate && e.Area.Overlaps(controller.Collider)))
         Candidate = Blocked = null;
       return null;
     }
     Candidate = exit.Id;
     Blocked = null;
     if (exit.Activation == "overlap")
-      suppress.UnionWith(markers.Exits.Where(e => e.Activation == "overlap" && e.Area.Overlaps(actor.Collider)).Select(e => e.Id));
+      suppress.UnionWith(markers.Exits.Where(e => e.Activation == "overlap" && e.Area.Overlaps(controller.Collider)).Select(e => e.Id));
+    var mounted = source.Vehicles?.Occupied;
+    Vector2 dismount = default;
+    if (mounted is not null) {
+      if (exit.Mounted == "reject") return Reject("Dismount before using this exit.");
+      if (exit.Mounted == "leave" && !source.Vehicles!.TryExit(source.Combat!.Player, false, out dismount))
+        return Reject("No safe dismount in the source room.");
+      if (exit.Mounted == "transfer" && mounted.Policy.Transferable != true)
+        return Reject("This vehicle cannot transfer.");
+    }
+    var transfer = exit.Mounted == "transfer" ? mounted : null;
     if (exit.Signal is string signal && source.Environment?.Signals.Contains(signal) != true)
       return Reject($"Signal '{signal}' is off.");
     if (exit.Key is string key && !(source.Environment?.CountKey(key) > 0))
@@ -138,6 +151,11 @@ public sealed class SceneTravel(TravelRules? game = null) {
     if (Lifecycle(room.Definition) == "resetOnReentry" && memory.TryGetValue(room.Definition.Id, out var saved))
       saved.Apply(room);
     if (Lifecycle(room.Definition) == "resetOnReentry") Prepare(target);
+    if (transfer is not null && (room.Vehicles is null || room.Combat is null ||
+        !room.Definition.VehicleCatalog.Contains(transfer.Definition.Catalog) ||
+        transfer.Actor.Spawn.Traversal is not null && room.Definition.Traversal?.Enabled != true ||
+        !transfer.Policy.Allows(actor.Character) || !room.SafeArrival(feet, transfer.Motor.Size)))
+      return Reject("Destination cannot accept the occupied vehicle.");
     Box body = new(feet.X - target.Size.X / 2, feet.Y - target.Size.Y, target.Size.X, target.Size.Y);
     var parkedProp = room.Physical?.Carried;
     var parkedCarrier = room.Physical?.Carrier;
@@ -156,7 +174,7 @@ public sealed class SceneTravel(TravelRules? game = null) {
     var entryName = exit.Entry == "default" && room.Definition.Markers is { } entryMarkers &&
       !entryMarkers.Entries.ContainsKey(exit.Entry) ? entryMarkers.DefaultEntry : exit.Entry;
     int facing = room.Definition.Markers?.EntryFacing?.GetValueOrDefault(entryName) ?? 0;
-    room.ConfigureArrival(arriving, facing == 0 ? actor.Facing : facing);
+    room.ConfigureArrival(arriving, facing == 0 ? controller.Facing : facing);
     var held = source.Physical?.Carried;
     Vector2? attachment = null;
     if (held is not null) {
@@ -172,6 +190,13 @@ public sealed class SceneTravel(TravelRules? game = null) {
       }
     }
 
+    if (mounted is not null) {
+      if (transfer is null) source.Vehicles!.Release(source.Combat!.Player, dismount);
+      else {
+        source.Vehicles!.Remove(transfer);
+        routedVehicles[(transfer.Origin, transfer.Definition.Body.Id)] = (room, transfer);
+      }
+    }
     if (exit is { ConsumeKey: true, Key: { } consumed }) source.Environment!.SpendKey(consumed);
     if (held is not null && attachment is null) source.Physical!.DropForTravel(actor);
     if (attachment.HasValue) {
@@ -195,7 +220,7 @@ public sealed class SceneTravel(TravelRules? game = null) {
     room.ArrivalFacing = arriving.Facing;
     if (room.Combat is { } combat && target.Spawn is { } spawn) {
       arriving = combat.Arrive(spawn with { Feet = feet }, resources, preCombatDeaths);
-      room.ConfigureArrival(arriving, facing == 0 ? actor.Facing : facing);
+      room.ConfigureArrival(arriving, facing == 0 ? controller.Facing : facing);
       if (resources is null && actor.Character is { } run) combat.SeedCharacterAmmo(run);
       resources = combat.Capture(resources);
       if (previous > 0) combat.EnterAgain();
@@ -210,16 +235,25 @@ public sealed class SceneTravel(TravelRules? game = null) {
     arriving.Character?.CancelInput();
     if (previous > 0) arriving.Character?.Loadout?.Enter(room.Definition.Id);
     if (arriving.Character is not null) arriving.Locomotion?.InheritFormLimits(actor.Locomotion, arriving.Grounded);
+    if (transfer is not null)
+      room.Vehicles!.Accept(transfer, room.Combat!.Player, feet, arriving.Facing, exit.PreserveVelocity);
     room.TravelOccupancy(arriving);
     room.TravelInteract = false;
     State = resources;
     latched.Remove(source);
     latched[room] = (room.Definition.Markers?.Exits ?? []).Where(e => e.Activation == "overlap" &&
-      e.Area.Overlaps(arriving.Collider)).Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
+      e.Area.Overlaps((transfer?.Motor ?? arriving).Collider)).Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
     return new(room, arriving, entryName);
   }
 
   private void CollectRecovery(SceneInstance scene) {
+    foreach (var (key, record) in routedVehicles.ToArray()) {
+      if (key.Origin != scene.Definition.Id || record.Host.Definition.Id == key.Origin || record.Vehicle.Actor.Alive ||
+          record.Vehicle.Policy.Renewal is (null or "never") && !record.Vehicle.ResetPending || scene.Vehicles is not { } vehicles) continue;
+      record.Host.Vehicles?.Remove(record.Vehicle);
+      vehicles.Restore(record.Vehicle);
+      routedVehicles[key] = (scene, record.Vehicle);
+    }
     if (scene.Physical is not { } physical) return;
     foreach (var pair in away.Where(p => p.Key.Scene == scene.Definition.Id && !p.Value.Present &&
         p.Value.ResetPending).ToArray()) {
@@ -229,6 +263,15 @@ public sealed class SceneTravel(TravelRules? game = null) {
   }
 
   public void Prepare(TravelTarget target) {
+    if (target.Scene.Vehicles is { } vehicles) {
+      string id = target.Scene.Definition.Id;
+      foreach (var (key, record) in routedVehicles)
+        if (key.Origin == id || record.Host.Definition.Id == id) {
+          foreach (var existing in vehicles.Vehicles.Where(v => v.Origin == key.Origin &&
+              v.Definition.Body.Id == key.Id).ToArray()) vehicles.Remove(existing);
+          if (record.Host.Definition.Id == id) vehicles.Restore(record.Vehicle);
+        }
+    }
     if (target.Scene.Physical is not { } physical) return;
     foreach (var prop in physical.Targets.Where(t => t.Origin == target.Scene.Definition.Id &&
         away.ContainsKey((t.Origin!, t.Id))).ToArray()) physical.RemoveProp(prop);

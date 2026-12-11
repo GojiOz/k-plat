@@ -22,7 +22,8 @@ using System.Numerics;
   .. TiledChecks.All,
   .. TravelChecks.All,
   .. CharacterChecks.All,
-  .. LoadoutChecks.All
+  .. LoadoutChecks.All,
+  .. VehicleChecks.All
 ];
 int failed = 0;
 foreach (var test in checks) {

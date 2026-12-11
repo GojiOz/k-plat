@@ -54,7 +54,7 @@ public sealed class EnvironmentScene {
     bodies = occupants.ToArray();
     foreach (var obj in Objects.Where(o => o.Definition.Spec.Kind is "plate" or "switch")) {
       var spec = obj.Definition.Spec;
-      obj.Occupied = bodies.Any(b => alive(b.Motor) && Eligible(spec, b.Team) &&
+      obj.Occupied = bodies.Any(b => (spec.Kind != "plate" || b.Plate && (b.PlateMass ?? spec.MinMass) >= spec.MinMass) && alive(b.Motor) && Eligible(spec, b.Team) &&
         (b.Physical is null || spec.Kind == "plate" && spec.AcceptProps &&
           b.Physical.Settings.Values.Plate == true && b.Physical.Settings.Values.Mass >= spec.MinMass) &&
         b.Motor.Collider.Overlaps(obj.Area));
@@ -145,7 +145,7 @@ public sealed class EnvironmentScene {
       switch (spec.Kind) {
         case "switch":
         case "plate":
-          obj.Occupied = bodies.Any(b => alive(b.Motor) && Eligible(spec, b.Team) &&
+          obj.Occupied = bodies.Any(b => (spec.Kind != "plate" || b.Plate && (b.PlateMass ?? spec.MinMass) >= spec.MinMass) && alive(b.Motor) && Eligible(spec, b.Team) &&
             (b.Physical is null || spec.Kind == "plate" && spec.AcceptProps &&
               b.Physical.Settings.Values.Plate == true && b.Physical.Settings.Values.Mass >= spec.MinMass) &&
             b.Motor.Collider.Overlaps(obj.Area));

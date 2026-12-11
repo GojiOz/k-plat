@@ -61,7 +61,7 @@ public sealed class CharacterRun {
         destination.From is { } from && !from.Contains(Form)) return motor;
     if (target is null || (scene.Combat is null) != (target.Combat is null) ||
         target.Combat is { } combat && target.Size != new System.Numerics.Vector2(combat.Spec.Width, combat.Spec.Height) ||
-        !scene.CanChangeForm(motor, target.Size, false, out _)) return motor;
+        !scene.CanChangeForm(motor, target.Size, false, out _, requested)) return motor;
     if (destination.Activation is { } ability &&
         (!CanGrantAbility(ability) || !Resources.TryUse(ability, AbilityAction.Transform))) return motor;
     unlocked.Add(requested);
@@ -199,7 +199,7 @@ public sealed class CharacterRun {
     string reason = "Destination form is unavailable.";
     if (target is null || (scene.Combat is null) != (target.Combat is null) ||
         target.Combat is { } combat && target.Size != new System.Numerics.Vector2(combat.Spec.Width, combat.Spec.Height) ||
-        !scene.CanChangeForm(motor, target.Size, forced, out reason)) {
+        !scene.CanChangeForm(motor, target.Size, forced, out reason, requested)) {
       CancelInput();
       Reject(reason);
       return motor;

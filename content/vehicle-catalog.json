@@ -1,0 +1,108 @@
+{
+  "yard:roo": {
+    "name": "Bramble Hopper",
+    "art": "vehicle-roo",
+    "width": 96,
+    "height": 112,
+    "behavior": "patrol",
+    "roam": 95,
+    "health": {
+      "hp": 5
+    },
+    "movement": {
+      "walkSpeed": 130,
+      "runSpeed": 450,
+      "jumpSpeed": 860
+    },
+    "policy": {
+      "visibleRider": true,
+      "seatY": 48,
+      "range": 38
+    }
+  },
+  "yard:cart": {
+    "name": "Copper Cart",
+    "art": "vehicle-cart",
+    "width": 116,
+    "height": 56,
+    "health": {
+      "hp": 8
+    },
+    "movement": {
+      "walkSpeed": 430,
+      "runSpeed": 1080,
+      "acceleration": 950,
+      "deceleration": 430
+    },
+    "policy": {
+      "jump": false,
+      "brake": true,
+      "range": 34
+    }
+  },
+  "yard:skiff": {
+    "name": "Gull Skiff",
+    "art": "vehicle-skiff",
+    "width": 128,
+    "height": 76,
+    "health": {
+      "hp": 4
+    },
+    "movement": {
+      "walkSpeed": 190,
+      "runSpeed": 350,
+      "jumpSpeed": 460
+    },
+    "policy": {
+      "airExit": true,
+      "inheritVelocity": 0.3,
+      "range": 34,
+      "plate": false
+    },
+    "traversal": {
+      "flight": true,
+      "unlimitedFlight": true,
+      "flightAcceleration": 1500,
+      "flightSpeed": 480
+    },
+    "abilities": {
+      "pools": {
+        "fuel": {
+          "max": 110,
+          "initial": 110,
+          "onSupport": true
+        }
+      },
+      "abilities": {
+        "thrusters": {
+          "action": "flight",
+          "drain": {
+            "fuel": 1
+          }
+        }
+      },
+      "actions": {
+        "flight": "thrusters"
+      }
+    }
+  },
+  "yard:rig": {
+    "name": "Violet Range Rig",
+    "art": "vehicle-rig",
+    "width": 104,
+    "height": 130,
+    "health": {
+      "hp": 6
+    },
+    "shot": "shot",
+    "ammo": 20,
+    "policy": {
+      "attacks": "vehicle",
+      "range": 30
+    },
+    "movement": {
+      "walkSpeed": 240,
+      "runSpeed": 390
+    }
+  }
+}

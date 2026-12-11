@@ -12,8 +12,10 @@ internal sealed class CombatView : IDisposable {
   private static readonly Color Panel = new(13, 24, 32, 240);
   private readonly Dictionary<string, (CombatSprite Sprite, Texture2D Texture)> art = new();
   private readonly string bindings;
+  private readonly string board;
 
   public CombatView(string root, Dictionary<string, CombatSprite> sprites, DesktopInput input) {
+    board = input.Help(Actions.Board);
     bindings = input.Help(Actions.Primary, Actions.Secondary, Actions.Special);
     try {
       foreach (var (id, sprite) in sprites) {
@@ -99,6 +101,17 @@ internal sealed class CombatView : IDisposable {
   }
 
   public void DrawHud(SandboxSession session, CombatScene combat) {
+    if (session.Scene.Definition.VehicleHud && session.Scene.Vehicles is { } vehicles) {
+      var vehicle = vehicles.Occupied ?? vehicles.Candidate;
+      if (vehicle is not null) {
+        string vehicleStats = vehicles.Occupied is null ? "" :
+          $"  HP {vehicle.Actor.Hp:0.#}/{vehicle.Actor.MaxHp}" +
+          (vehicle.Actor.Ammo is int ammo ? $"  Ammo {ammo}" : "") +
+          (vehicle.Motor.LocalResources is { } resources ? "  " + string.Join("  ", resources.PoolStatus) : "");
+        string prompt = vehicles.Denied ?? (vehicles.Occupied is null ? "Board" : "Dismount");
+        DrawText($"{board}   {prompt}   {vehicle.Definition.Name}{vehicleStats}", 35, 960, 20, Mint);
+      }
+    }
     var rules = combat.Rules;
     List<string> stats = [];
     if (rules.HealthHud) stats.Add($"HP {combat.Player.Hp:0.##}/{combat.Player.MaxHp}");
@@ -167,7 +180,23 @@ internal sealed class CombatView : IDisposable {
       if (spawn.Actor is { } actor) DrawActor(actor, false, session.Debug, traversal);
       if (session.Debug) DrawCircleV(spawn.Definition.Feet, 5, Amber);
     }
-    if (combat.Player.Attack is not null || combat.Player.Charge > 0 || session.Debug)
+    var vehicles = session.Scene.Vehicles;
+    if (vehicles is not null)
+      foreach (var vehicle in vehicles.Vehicles) {
+        DrawActor(vehicle.Actor, true, session.Debug, traversal);
+        if (session.Debug && vehicle.Actor.Alive) DrawCircleV(vehicle.Seat, 5, Amber);
+      }
+    if (vehicles?.Occupied is { } mounted && mounted.Policy.VisibleRider == true) {
+      var (sprite, texture) = art[combat.Player.Spec.Art];
+      var body = mounted.Motor.Collider;
+      float scale = Math.Min(body.Width * 0.4f / sprite.Width,
+        Math.Max(0, mounted.Seat.Y - body.Y) / sprite.Height);
+      if (scale > 0)
+        DrawTexturePro(texture, new(0, 0, sprite.Width * mounted.Motor.Facing, sprite.Height),
+          new(mounted.Seat.X - sprite.Width * scale / 2, mounted.Seat.Y - sprite.Height * scale,
+            sprite.Width * scale, sprite.Height * scale), Vector2.Zero, 0, Color.White);
+    }
+    if (vehicles?.Occupied is null && (combat.Player.Attack is not null || combat.Player.Charge > 0 || session.Debug))
       DrawActor(combat.Player, true, session.Debug, traversal, session.Character is not null);
     foreach (var projectile in combat.Projectiles) {
       DrawSprite(projectile.Spec.Art, projectile.Position, Color.White);

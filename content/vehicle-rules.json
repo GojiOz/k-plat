@@ -1,0 +1,50 @@
+{
+  "showHud": true,
+  "camera": {
+    "lookAhead": 0.15
+  },
+  "movement": {
+    "gravity": 2200,
+    "buffer": 0.12
+  },
+  "combat": {
+    "enabled": true,
+    "checkpoints": true,
+    "player": {
+      "hp": 6
+    },
+    "enemies": {
+      "hp": 3
+    }
+  },
+  "environment": {
+    "available": true,
+    "enabled": false,
+    "objects": {
+      "reset": false
+    }
+  },
+  "physical": {
+    "available": true
+  },
+  "traversal": {
+    "available": true
+  },
+  "travel": {
+    "available": true,
+    "enabled": false,
+    "lifecycle": "retain"
+  },
+  "characters": {
+    "available": true
+  },
+  "loadout": {
+    "available": true
+  },
+  "vehicles": {
+    "available": true,
+    "defaults": {
+      "renewal": "timed"
+    }
+  }
+}

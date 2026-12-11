@@ -74,6 +74,7 @@ internal sealed partial class SandboxContent {
       ? ContentJson.Read<Dictionary<string, PhysicalSpec>>(Resolve(path, propFile))
       : new Dictionary<string, PhysicalSpec>();
     PhysicalArt = propCatalog.Values.Select(s => s.Art).Distinct(StringComparer.Ordinal).ToArray();
+    var vehicleCatalog = ReadVehicles(path);
     foreach (var (id, patch) in Scenes) {
       try {
         CombatValidation.Id(id);
@@ -134,7 +135,9 @@ internal sealed partial class SandboxContent {
         foreach (var profile in Profiles.Where(p => p.Actor is null))
           HasExoticArt |= traversal.Resolve(true, profile: profile.Traversal, placement: patch.TraversalPlayer,
             height: 104)?.UsesExoticTraversal == true;
-        SceneDefinition definition = new(layout.Id, layout.Bounds, layout.Geometry, layout.Entry, course, environment, physical, traversal, layout.Markers, patch.Rules?.Travel);
+        var vehicleSpawns = ResolveVehicles(id, scenePath, patch, map, layout, combatRules, traversal, vehicleCatalog);
+        SceneDefinition definition = new(layout.Id, layout.Bounds, layout.Geometry, layout.Entry, course, environment, physical, traversal, layout.Markers, patch.Rules?.Travel, vehicleSpawns,
+          patch.Rules?.Vehicles?.ShowHud ?? Rules.Vehicles?.ShowHud ?? true, vehicleCatalog.Keys.ToHashSet(StringComparer.Ordinal));
         if (map is not null) {
           ValidateMapIds(definition, map);
           environment.ValidatePaths(definition.Geometry);
@@ -188,6 +191,7 @@ internal sealed partial class SandboxContent {
     LoadLoadout(path, environmentCatalog);
     LoadCharacters(path);
     ValidateLoadoutCharacters();
+    ValidateVehicleEligibility(vehicleCatalog);
     foreach (var scene in Definitions.Values.Where(_ => Manifest.Characters is null)) {
       foreach (var exit in scene.Markers?.Exits ?? [])
         CombatValidation.Require(Profiles.Any(p => Eligible(scene.Id, p) && Eligible(exit.Scene, p)),

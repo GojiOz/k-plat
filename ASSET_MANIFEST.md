@@ -128,3 +128,16 @@ All artwork is original procedural pixel art. The files live in `content/art` an
 | `power-ion-bolt.png` | 36×16 | 36×16 | (18, 16) | Piercing ion projectile |
 
 The rooms reuse the existing original Tiled atlas and legacy robot portrait. Typed pickup markers have procedural rectangle indicators and catalog labels. Sprite anchors affect presentation. Collider sizes live in the character definitions.
+
+## Vehicle Yard and Range Bay
+
+The vehicle sheets in `content/art` use three horizontal frames for idle, startup and attack, nearest filtering, scale 1 and a bottom-center foot anchor.
+
+| File | Sheet | Frame | Foot |
+| --- | --- | --- | --- |
+| `vehicle-roo.png` | 288×112 | 96×112 | (48,112) |
+| `vehicle-cart.png` | 348×56 | 116×56 | (58,56) |
+| `vehicle-skiff.png` | 384×76 | 128×76 | (64,76) |
+| `vehicle-rig.png` | 312×130 | 104×130 | (52,130) |
+
+Both `content/tiled/art/vehicle-*-signs.png` files are 2560×896 RGBA image layers anchored at map origin. The Hopper composites the active pilot art as a scaled seat pose. The Cart, Skiff and Rig have enclosed cockpits. Replace a sheet with the same frame geometry or update `combat-sprites.json` and validate. Collision dimensions are in `vehicle-catalog.json`. `tools/generate_vehicle_lab.py` regenerates the original placeholders and initial room layouts. It writes the listed assets and maps, so preserve replacements before running it on edited content.
