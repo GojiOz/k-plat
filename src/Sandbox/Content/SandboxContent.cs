@@ -152,6 +152,12 @@ internal sealed partial class SandboxContent {
             CombatValidation.Require(name != "default" && entries.TryAdd(name, entry.Vector), $"{id}/{name}: duplicate or reserved entry.");
           markers = markers with { Entries = entries, SavePoints = patch.SavePoints ?? markers.SavePoints };
         }
+        if (patch.Dialogue is { } dialogue) {
+          CombatValidation.Require(map is null, $"{id}: place dialogue markers in the Tiled map.");
+          markers ??= new("default", new Dictionary<string, System.Numerics.Vector2> { ["default"] = layout.Entry },
+            [], new Dictionary<string, Box>());
+          markers = markers with { Dialogue = dialogue };
+        }
         SceneDefinition definition = new(layout.Id, layout.Bounds, layout.Geometry, layout.Entry, course, environment, physical, traversal, markers, patch.Rules?.Travel, vehicleSpawns,
           patch.Rules?.Vehicles?.ShowHud ?? Rules.Vehicles?.ShowHud ?? true, vehicleCatalog.Keys.ToHashSet(StringComparer.Ordinal));
         if (map is not null) {
@@ -210,7 +216,9 @@ internal sealed partial class SandboxContent {
     ValidateVehicleEligibility(vehicleCatalog);
     LoadRpg(path);
     LoadParty(path);
+    ReadDialogue(path);
     LoadWorld(path);
+    ValidateDialogue();
     ValidateSavePolicy("none");
     foreach (var scene in Definitions.Values.Where(_ => Manifest.Characters is null)) {
       foreach (var exit in scene.Markers?.Exits ?? [])

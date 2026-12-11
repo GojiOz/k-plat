@@ -1,0 +1,10 @@
+{
+  "id": "k-plat:momentum",
+  "name": "Momentum",
+  "movement": {
+    "acceleration": 1100,
+    "deceleration": 480,
+    "runSpeed": 720,
+    "airControl": 0.45
+  }
+}

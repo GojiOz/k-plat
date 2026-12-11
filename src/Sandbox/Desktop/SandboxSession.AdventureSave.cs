@@ -26,7 +26,7 @@ internal sealed partial class SandboxSession {
   public AdventureSave CaptureAdventure(SavePoint point) {
     if (!SavePoints.Contains(point) || !AllowsSave(point))
       throw new InvalidOperationException("This save point is unavailable or its requirement is unmet.");
-    if (SelectingCharacter || patch is not null || zoom is not null || movementRespawnPending ||
+    if (Dialogue is not null || SelectingCharacter || patch is not null || zoom is not null || movementRespawnPending ||
         Scene.Combat is { RespawnPending: true } or { GameOver: true } or { Player.Hp: <= 0 } ||
         Scene.Vehicles?.Occupied is not null || Scene.Physical?.Carried is not null || Scene.Physical?.Grip is not null ||
         Actor.GravitySign < 0 || Actor.Locomotion?.Exotic.BlocksPhysical == true || Actor.Beyond(Scene.Definition.Bounds) ||
@@ -44,7 +44,7 @@ internal sealed partial class SandboxSession {
       Party is { } party ? CaptureParty(party) : null,
       rpg?.CaptureSave(run => members.Single(m => m.Value == run).Key), World?.CaptureSave(),
       travel.CaptureSave(), Scene.Combat?.CaptureSave(travel.State), Actor.LocalResources?.CaptureSave(), rooms.Values.OrderBy(r => r.Scene, StringComparer.Ordinal).ToArray(),
-      [.. pendingRebuild.Order()], worldMode == "map" ? WorldRegionId : worldMode == "results" ? resultRegion : null);
+      [.. pendingRebuild.Order()], worldMode == "map" ? WorldRegionId : worldMode == "results" ? resultRegion : null, Narrative?.CaptureSave());
   }
 
   public void ClearManualSave() => PendingManualSave = null;
@@ -94,6 +94,8 @@ internal sealed partial class SandboxSession {
     RequireSave((state.Party is null) == (candidate.Party is null) && (state.Character is null) == (candidate.solo is null));
     candidate.ResetWorld(restoring: true);
     RequireSave((candidate.World is null) == (state.World is null));
+    RequireSave((state.Narrative is null) == (candidate.Narrative is null));
+    candidate.Narrative?.RestoreSave(state.Narrative!, candidate.World is not null);
     candidate.World?.RestoreSave(state.World!, (id, entry) => content.Definitions.TryGetValue(id, out var room) &&
       SceneTravel.TryEntry(room, entry, out _), candidate.ValidWorldClaim);
     if (candidate.Party is { } roster) {
@@ -219,6 +221,7 @@ internal sealed partial class SandboxSession {
     content.Rpg?.Defeats?.TryGetValue(claim[7..], out var defeat) == true && !defeat.Renewable;
 
   private bool ValidWorldClaim(string claim) {
+    if (Narrative?.HasCommitted(claim) == true) return true;
     if (claim.StartsWith("outcome:", StringComparison.Ordinal))
       return content.World?.Stages.Any(stage => stage.Value.Outcomes.Keys.Any(id => claim == $"outcome:{stage.Key}/{id}")) == true;
     return claim.StartsWith("placement:", StringComparison.Ordinal) &&

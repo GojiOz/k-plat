@@ -226,7 +226,7 @@ internal sealed partial class SandboxSession {
     resultRegion = failurePending = WorldError = WorldRegionId = SelectedNode = null;
     worldMode = "play";
     World = content.World is { Available: true } definition && definition.Stages.Values.Any(stage =>
-      stage.Rooms.Any(room => content.WorldEnabled(room, stage))) ? new(definition, partyClaims) : null;
+      stage.Rooms.Any(room => content.WorldEnabled(room, stage))) ? new(definition, partyClaims, Narrative) : null;
     travel.ActiveTick = World is { } world ? () => {
       if (WorldActive(sceneId) && !movementRespawnPending) world.Advance();
     } : null;

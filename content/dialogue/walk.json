@@ -1,0 +1,139 @@
+{
+  "conversations": {
+    "dispatch": {
+      "entry": [
+        {
+          "target": "again",
+          "condition": {
+            "kind": "talked",
+            "id": "dispatch"
+          }
+        },
+        {
+          "target": "first"
+        }
+      ],
+      "nodes": {
+        "first": {
+          "text": "Good evening. Would you light the lamp at the end of the dock?",
+          "speaker": "npc",
+          "next": [
+            {
+              "target": "answer"
+            }
+          ]
+        },
+        "again": {
+          "text": "Hello again. The lookout is open while the lamp is lit.",
+          "speaker": "npc",
+          "portrait": "smile",
+          "next": [
+            {
+              "target": "answer"
+            }
+          ]
+        },
+        "answer": {
+          "text": "The lamp switch is right here.",
+          "speaker": "protagonist",
+          "portrait": "traveler",
+          "next": [
+            {
+              "target": "switch"
+            }
+          ]
+        },
+        "switch": {
+          "text": "Which way should I set it?",
+          "speaker": "npc",
+          "choices": [
+            {
+              "id": "light",
+              "label": "Light the dock lamp",
+              "grant": {
+                "flags": {
+                  "lamp": true
+                },
+                "add": {
+                  "switches": 1
+                }
+              },
+              "repeat": true
+            },
+            {
+              "id": "dark",
+              "label": "Turn the lamp off",
+              "condition": {
+                "kind": "flag",
+                "id": "lamp"
+              },
+              "locked": "The lamp is already off.",
+              "grant": {
+                "flags": {
+                  "lamp": false
+                }
+              },
+              "repeat": true
+            },
+            {
+              "id": "leave",
+              "label": "Leave the switch alone"
+            }
+          ]
+        }
+      }
+    },
+    "notice": {
+      "entry": [
+        {
+          "target": "read"
+        }
+      ],
+      "nodes": {
+        "read": {
+          "text": "Dock notice: the lookout opens when the lamp shines. Ask Mara about the switch.",
+          "speaker": "narrator"
+        }
+      }
+    },
+    "lookout": {
+      "entry": [
+        {
+          "target": "view"
+        }
+      ],
+      "nodes": {
+        "view": {
+          "text": "There is the beacon, just where it should be.",
+          "speaker": "npc",
+          "portrait": "smile"
+        }
+      }
+    }
+  },
+  "npcs": {
+    "mara": {
+      "name": "Mara",
+      "sprite": "art/mara.png",
+      "portrait": "mara",
+      "conversation": "dispatch"
+    }
+  },
+  "portraits": {
+    "mara": "art/mara-portrait.png",
+    "smile": "art/mara-smile.png",
+    "traveler": "art/traveler-portrait.png"
+  },
+  "flags": [
+    "lamp"
+  ],
+  "counters": [
+    "switches"
+  ],
+  "conditions": {
+    "lit": {
+      "kind": "flag",
+      "id": "lamp"
+    }
+  }
+}

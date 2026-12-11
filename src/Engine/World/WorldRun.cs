@@ -1,6 +1,6 @@
 namespace KPlat.Engine;
 
-public sealed partial class WorldRun(WorldCatalog catalog, LoadoutClaims? sharedClaims = null) {
+public sealed partial class WorldRun(WorldCatalog catalog, LoadoutClaims? sharedClaims = null, NarrativeRun? narrative = null) {
   public WorldCatalog Catalog { get; } = catalog;
   public string Node { get; private set; } = catalog.Start;
   public string StageId => Catalog.Nodes[Node].Stage;
@@ -49,12 +49,7 @@ public sealed partial class WorldRun(WorldCatalog catalog, LoadoutClaims? shared
   }
 
   public bool CanGrant(ProgressionGrant? grant, Motor actor, PartyRun? party = null, SceneInstance? scene = null) {
-    if (grant is null) return true;
-    var run = actor.Character;
-    return (grant.Rpg is null || run?.Rpg?.Run.CanGrant(run, grant.Rpg, party, scene) == true) &&
-      (grant.Form is null || run is not null && (run.IsUnlocked(grant.Form) || run.CanGrantForm(grant.Form))) &&
-      (grant.Ability is null || run is { Available: true } && (run.Resources.Owned(grant.Ability) || run.CanGrantAbility(grant.Ability))) &&
-      (grant.Weapon is null || run?.Loadout?.CanOwnWeapon(grant.Weapon) == true);
+    return GrantDenial(grant, actor, party, scene) is null;
   }
 
   public bool Check(string? condition, SceneInstance scene, Motor actor, PartyRun? party) =>
@@ -97,18 +92,24 @@ public sealed partial class WorldRun(WorldCatalog catalog, LoadoutClaims? shared
   public bool Discovered(string node) => discovered.Contains(node);
 
   public bool Evaluate(ProgressionCondition condition, SceneInstance scene, Motor actor, PartyRun? party) {
+    return Evaluate(this, condition, scene, actor, party, narrative);
+  }
+
+  internal static bool Evaluate(WorldRun? world, ProgressionCondition condition, SceneInstance scene,
+    Motor actor, PartyRun? party, NarrativeRun? narrative = null) {
     string id = condition.Id ?? "";
     return condition.Kind switch {
-      "all" => condition.Terms!.All(term => Evaluate(term, scene, actor, party)),
-      "any" => condition.Terms!.Any(term => Evaluate(term, scene, actor, party)),
-      "not" => !Evaluate(condition.Terms![0], scene, actor, party),
-      "stageCleared" => clearedStages.Contains(id),
-      "nodeCleared" => Cleared(id),
-      "outcome" => earned.Contains((id, condition.Outcome!)),
-      "discovered" => Discovered(id),
-      "unlocked" => unlocked.Contains(id),
-      "flag" => flags.Contains(id),
-      "counter" => counters.GetValueOrDefault(id) >= condition.Minimum,
+      "all" => condition.Terms!.All(term => Evaluate(world, term, scene, actor, party, narrative)),
+      "any" => condition.Terms!.Any(term => Evaluate(world, term, scene, actor, party, narrative)),
+      "not" => !Evaluate(world, condition.Terms![0], scene, actor, party, narrative),
+      "stageCleared" => world?.clearedStages.Contains(id) == true,
+      "nodeCleared" => world?.Cleared(id) == true,
+      "outcome" => world?.earned.Contains((id, condition.Outcome!)) == true,
+      "discovered" => world?.Discovered(id) == true,
+      "unlocked" => world?.unlocked.Contains(id) == true,
+      "flag" => world?.flags.Contains(id) ?? narrative?.Flag(id) == true,
+      "counter" => (world?.counters.GetValueOrDefault(id) ?? narrative?.Counter(id)) >= condition.Minimum,
+      "talked" or "talkedNpc" or "seen" or "chosen" => narrative?.History(condition.Kind, id) == true,
       "goal" => scene.Environment?.Won == true || scene.Combat?.Won == true,
       "signal" => scene.Environment?.Signals.Contains(id) == true,
       "key" => scene.Environment?.CountKey(id) > 0,
@@ -148,6 +149,26 @@ public sealed partial class WorldRun(WorldCatalog catalog, LoadoutClaims? shared
     }
     foreach (var (id, value) in grant.Add ?? new Dictionary<string, int>())
       counters[id] = (int)Math.Clamp((long)counters.GetValueOrDefault(id) + value, 0, int.MaxValue);
+    CommitCharacterGrant(grant, actor, party, scene, provenance, repeat);
+  }
+
+  internal static string? GrantDenial(ProgressionGrant? grant, Motor actor, PartyRun? party, SceneInstance? scene) {
+    if (grant is null) return null;
+    var run = actor.Character;
+    if (grant.Form is { } form && (run is null || !run.IsUnlocked(form) && !run.CanGrantForm(form)))
+      return "This member cannot receive the form.";
+    if (grant.Ability is { } ability && (run is not { Available: true } ||
+        !run.Resources.Owned(ability) && !run.CanGrantAbility(ability)))
+      return "This member cannot receive the ability.";
+    if (grant.Weapon is { } weapon && run?.Loadout?.CanOwnWeapon(weapon) != true)
+      return "This member cannot receive the weapon.";
+    if (grant.Rpg is { } reward)
+      return run?.Rpg is { } rpg ? rpg.Run.Denial(run, reward, party, scene) : "RPG progression is unavailable.";
+    return null;
+  }
+
+  internal static void CommitCharacterGrant(ProgressionGrant grant, Motor actor, PartyRun? party,
+    SceneInstance? scene, string provenance, bool repeat) {
     var run = actor.Character;
     if (grant.Rpg is { } reward) run!.Rpg!.Run.Commit(run, reward, party, provenance, repeat, scene);
     if (grant.Form is { } form && !run!.IsUnlocked(form)) run.CommitWorldUnlock(new(UnlockKind.Form, form));
