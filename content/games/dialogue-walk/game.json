@@ -1,0 +1,6 @@
+{
+  "id": "dialogue-walk",
+  "title": "Dialogue Walk",
+  "description": "A quiet dock with conversation and inspection in a movement-only game.",
+  "manifest": "manifest.json"
+}

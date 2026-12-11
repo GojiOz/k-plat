@@ -33,6 +33,7 @@ Display text must be nonblank and excludes control characters. Individual descri
 | `combat` | string | Optional path to a combat catalog. |
 | `environment` | string | Optional path to an environment archetype dictionary. |
 | `physical` | string | Optional path to a prop archetype dictionary. |
+| `dialogue` | string | Optional path to a dialogue catalog, relative to the manifest. |
 
 A game rules document has optional `showHud` (boolean), `camera` (object), `movement` (object), `combat` (object), `environment` (object) and `physical` (object). A scene patch document has optional `rules` (same structure as game rules) `placement` (movement object for the sandbox's controlled actor), and `map` (relative Tiled .tmj or .json path). A profile has required `id` (unique nonempty string), `name` (nonempty display string), and `movement` (object, possibly empty).
 
@@ -775,3 +776,8 @@ XP, ranks, points, learned IDs, inventories, equipment, currency and recruitment
 ## Authored save points (7A.2)
 
 Use the descriptor policy to activate scene markers. The native scene patch supports optional `saveEntries` and `savePoints` when the scene uses a code-built layout. `saveEntries` maps stable names to feet in world units. `savePoints` is an array of source-neutral records with required `id`, `area`, and `entry` and optional `trigger`, `event`, `condition` and `label`. The Tiled adapter produces the same records. All coordinates are world units. Repeatable pickups use their existing renewal policy. Keyed gates, once/latched objects and non-resetting destroyed blocks derive disk persistence from their existing authored policy. See [SAVE_REFERENCE.md](SAVE_REFERENCE.md#authoring) for exact trigger types, defaults, validation and anchor constraints.
+
+
+## Optional NPCs and dialogue (7B)
+
+The optional dialogue catalog owns NPC definitions, expression artwork and conversation graphs. Game and scene `dialogue` rules resolve activation and prompts independently of world, RPG and combat. Native scene `dialogue` arrays and Tiled `Npc` and `DialogueTrigger` objects share the same marker shape. Dialogue uses existing typed progression conditions and grants plus `talked`, `talkedNpc`, `seen` and `chosen` history conditions. See [DIALOGUE_REFERENCE.md](DIALOGUE_REFERENCE.md) for field limits, defaults and examples, and [SAVE_REFERENCE.md](SAVE_REFERENCE.md#narrative-state) for save behavior.

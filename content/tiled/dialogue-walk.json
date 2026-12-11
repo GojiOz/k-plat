@@ -1,0 +1,10 @@
+{
+  "map": "maps/dialogue-walk.tmj",
+  "rules": {
+    "showHud": false,
+    "dialogue": { "showPrompt": true },
+    "travel": {
+      "enabled": false
+    }
+  }
+}

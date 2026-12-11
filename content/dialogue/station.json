@@ -1,0 +1,301 @@
+{
+  "conversations": {
+    "dispatch": {
+      "entry": [
+        {
+          "target": "warden",
+          "condition": {
+            "kind": "stageCleared",
+            "id": "vault"
+          }
+        },
+        {
+          "target": "trained",
+          "condition": {
+            "kind": "learned",
+            "id": "ion"
+          }
+        },
+        {
+          "target": "cleared-return",
+          "condition": {
+            "kind": "flag",
+            "id": "dispatch-approved"
+          }
+        },
+        {
+          "target": "again",
+          "condition": {
+            "kind": "talked",
+            "id": "dispatch"
+          }
+        },
+        {
+          "target": "hello"
+        }
+      ],
+      "nodes": {
+        "hello": {
+          "text": "Welcome to Copperline. The signal board and the survey door are both on this platform.",
+          "speaker": "npc",
+          "next": [
+            {
+              "target": "reply"
+            }
+          ]
+        },
+        "reply": {
+          "text": "I would like to take the survey path.",
+          "speaker": "protagonist",
+          "next": [
+            {
+              "target": "instructions"
+            }
+          ]
+        },
+        "instructions": {
+          "text": "The old survey track follows the ridge, where wind blows grit across the signal lenses. In a clear spell you can see colored flags from the platform. When the mist rolls in, even the near signals vanish. Listen for the bell and watch your footing on the steps. The brass workers keep a notebook at the station post, so stop there after we talk if you want to keep a record of your trip. Our field crew left from the far end of the platform. They should be testing the training apparatus by now. If the bell sounds twice, wait for the second gust to pass before heading uphill.\nReady to decide?",
+          "speaker": "npc",
+          "next": [
+            {
+              "target": "desk"
+            }
+          ]
+        },
+        "again": {
+          "text": "Welcome back. I can check your dispatch record again if you need it.",
+          "speaker": "npc",
+          "portrait": "smile",
+          "next": [
+            {
+              "target": "desk"
+            }
+          ]
+        },
+        "trained": {
+          "text": "You earned Ion Training. The field shortcut is open once you reach level three.",
+          "speaker": "npc",
+          "portrait": "smile",
+          "next": [
+            {
+              "target": "desk"
+            }
+          ]
+        },
+        "warden": {
+          "text": "The Warden has been recorded in the station log. The vault crew thanks you.",
+          "speaker": "npc",
+          "portrait": "smile",
+          "next": [
+            {
+              "target": "desk"
+            }
+          ]
+        },
+        "desk": {
+          "text": "What should I put in the dispatch log?",
+          "speaker": "npc",
+          "choices": [
+            {
+              "id": "approve",
+              "label": "Request survey clearance",
+              "target": "cleared",
+              "grant": {
+                "flags": {
+                  "dispatch-approved": true
+                }
+              }
+            },
+            {
+              "id": "supplies",
+              "label": "Take the single allotment of ore, XP and Brass",
+              "target": "packed",
+              "grant": {
+                "rpg": {
+                  "items": {
+                    "ore": 1
+                  },
+                  "experience": 25,
+                  "currency": 5
+                }
+              }
+            },
+            {
+              "id": "ion",
+              "label": "Ask about Ion Training",
+              "target": "training",
+              "condition": {
+                "kind": "learned",
+                "id": "ion"
+              },
+              "locked": "Learn Ion Training from the RPG sheet."
+            },
+            {
+              "id": "archive",
+              "label": "Discuss the hidden archive",
+              "target": "archive",
+              "condition": {
+                "kind": "flag",
+                "id": "archive-opened"
+              }
+            },
+            {
+              "id": "later",
+              "label": "Leave the desk"
+            }
+          ]
+        },
+        "cleared": {
+          "text": "Clearance recorded. The survey door at the far end of the platform will now open.",
+          "speaker": "npc",
+          "portrait": "smile"
+        },
+        "packed": {
+          "text": "Your allotment is recorded against this conversation. There is one per run.",
+          "speaker": "npc"
+        },
+        "training": {
+          "text": "Your Ion certification will help when the field equipment needs recalibrating.",
+          "speaker": "npc"
+        },
+        "archive": {
+          "text": "The hidden archive was added to the records you brought back from the vault.",
+          "speaker": "npc"
+        },
+        "cleared-return": {
+          "speaker": "npc",
+          "portrait": "smile",
+          "text": "Welcome back. Your survey clearance is still on file. The survey door is open.",
+          "next": [
+            {
+              "target": "desk"
+            }
+          ]
+        }
+      }
+    },
+    "rivet": {
+      "entry": [
+        {
+          "target": "return",
+          "condition": {
+            "kind": "chosen",
+            "id": "rivet/intro/recruit"
+          }
+        },
+        {
+          "target": "intro"
+        }
+      ],
+      "nodes": {
+        "intro": {
+          "text": "I can ride in reserve. Three Brass will cover my tools.",
+          "speaker": "npc",
+          "choices": [
+            {
+              "id": "recruit",
+              "label": "Invite Rivet for 3 Brass",
+              "target": "joined",
+              "grant": {
+                "rpg": {
+                  "recruit": "rivet",
+                  "currency": -3
+                }
+              }
+            },
+            {
+              "id": "leave",
+              "label": "Maybe later"
+            }
+          ]
+        },
+        "joined": {
+          "text": "Tools packed. Switch to me when you need another pair of hands.",
+          "speaker": "npc"
+        },
+        "return": {
+          "text": "My tools are already on board.",
+          "speaker": "npc"
+        }
+      }
+    },
+    "board": {
+      "entry": [
+        {
+          "target": "sign"
+        }
+      ],
+      "nodes": {
+        "sign": {
+          "text": "SURVEY DISPATCH - Speak to Mara for access. Visit the Station Post after finishing your conversation. Rivet is available on this platform. Use the survey path to reach the training field.",
+          "speaker": "narrator"
+        }
+      }
+    },
+    "annex": {
+      "entry": [
+        {
+          "target": "return",
+          "condition": {
+            "kind": "chosen",
+            "id": "dispatch/desk/approve"
+          }
+        },
+        {
+          "target": "arrival"
+        }
+      ],
+      "nodes": {
+        "arrival": {
+          "text": "The wind sensor at the annex records a reading each time you approach it. The training field is ahead.",
+          "speaker": "npc"
+        },
+        "return": {
+          "text": "You made it through the survey door. The station post keeps your dispatch record.",
+          "speaker": "npc"
+        }
+      }
+    },
+    "sensor": {
+      "entry": [
+        {
+          "target": "read"
+        }
+      ],
+      "nodes": {
+        "read": {
+          "text": "Wind sensor online. Confirm to log this reading.",
+          "speaker": "named",
+          "name": "Annex instrument",
+          "grant": {
+            "add": {
+              "wind-readings": 1
+            }
+          },
+          "repeat": true
+        }
+      }
+    }
+  },
+  "npcs": {
+    "mara": {
+      "name": "Mara",
+      "sprite": "art/mara.png",
+      "portrait": "mara",
+      "conversation": "dispatch"
+    },
+    "rivet": {
+      "name": "Rivet",
+      "sprite": "art/rivet.png",
+      "portrait": "rivet",
+      "conversation": "rivet",
+      "facing": -1
+    }
+  },
+  "portraits": {
+    "mara": "art/mara-portrait.png",
+    "smile": "art/mara-smile.png",
+    "rivet": "art/rivet-portrait.png",
+    "traveler": "art/traveler-portrait.png"
+  }
+}

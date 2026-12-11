@@ -13,6 +13,7 @@ internal sealed partial class SandboxSession {
   }
 
   public void OpenLauncherMenu() {
+    CloseDialogue();
     CancelInput();
     gameplay.SuppressHeld();
     commands.SuppressHeld();

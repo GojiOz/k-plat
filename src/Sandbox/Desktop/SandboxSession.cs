@@ -100,6 +100,7 @@ internal sealed partial class SandboxSession {
     travel = new(content.Rules.Travel);
     sceneIds = content.Scenes.Keys.ToArray();
     sceneId = content.Manifest.Entry;
+    ResetDialogue();
     if (restoring) return;
     if (content.Characters is { } catalog) {
       SelectingCharacter = catalog.Roster is not null && !content.PartyEnabled;
@@ -157,6 +158,9 @@ internal sealed partial class SandboxSession {
     }
     if (pressed.HasFlag(Actions.Debug)) Debug = !Debug;
     if (pressed.HasFlag(Actions.Fullscreen)) ToggleBorderlessWindowed();
+
+    if (pressed.HasFlag(Actions.Reset)) ResetDialogue();
+    if (AdvanceDialogue(pressed)) return;
 
     if (World is not null && (WorldActive(sceneId) || worldMode != "play" || pressed.HasFlag(Actions.Reset))) {
       if (pressed.HasFlag(Actions.Reset)) {
@@ -246,6 +250,10 @@ internal sealed partial class SandboxSession {
       if (manual is not null && (snapshot.Pressed & (Actions.Interact | Actions.Context)) != 0) {
         snapshot = (snapshot.Held, snapshot.Pressed & ~(Actions.Interact | Actions.Context), snapshot.Released);
       } else manual = null;
+      if (TryDialogue(manual is null, ref snapshot)) {
+        transitioned = true;
+        return;
+      }
       autoEvent = null;
       if (Character is { } run && !movementRespawnPending && !Actor.Beyond(Scene.Definition.Bounds) &&
           Scene.Combat is not ({ Freeze: > 0 } or { GameOver: true } or { RespawnPending: true })) {

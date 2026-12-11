@@ -1,0 +1,131 @@
+{
+  "start": "station",
+  "regions": {
+    "copperline": {
+      "name": "Copperline",
+      "presentation": "direct"
+    }
+  },
+  "nodes": {
+    "station": {
+      "name": "Copperline Station",
+      "stage": "station",
+      "region": "copperline",
+      "x": 340,
+      "y": 400,
+      "kind": "hub",
+      "unlocked": true,
+      "links": [
+        "vault"
+      ]
+    },
+    "vault": {
+      "name": "Copperline Vault",
+      "stage": "vault",
+      "region": "copperline",
+      "x": 860,
+      "y": 400,
+      "unlocked": true,
+      "links": [
+        "station"
+      ]
+    }
+  },
+  "conditions": {
+    "trained": {
+      "kind": "all",
+      "terms": [
+        {
+          "kind": "level",
+          "minimum": 3
+        },
+        {
+          "kind": "learned",
+          "id": "ion"
+        }
+      ]
+    },
+    "dispatch-approved": {
+      "kind": "flag",
+      "id": "dispatch-approved"
+    }
+  },
+  "discoveries": {
+    "calibration": {
+      "rpg": {
+        "experience": 25,
+        "currency": 5
+      }
+    },
+    "rivet": {
+      "rpg": {
+        "recruit": "rivet",
+        "currency": -3
+      }
+    },
+    "beacon": {
+      "rpg": {
+        "recruit": "beacon",
+        "currency": -3
+      }
+    }
+  },
+  "stages": {
+    "station": {
+      "scene": "rpg-hub",
+      "rooms": [
+        "rpg-hub",
+        "rpg-path",
+        "rpg-field"
+      ],
+      "outcomes": {}
+    },
+    "vault": {
+      "scene": "rpg-vault",
+      "rooms": [
+        "rpg-vault"
+      ],
+      "attempt": "fresh",
+      "outcomes": {
+        "seal": {
+          "name": "Warden seal secured",
+          "destination": "hub",
+          "node": "station",
+          "entry": "lift",
+          "grant": {
+            "rpg": {
+              "experience": 15,
+              "items": {
+                "seal": 1
+              },
+              "currency": 8
+            }
+          }
+        },
+        "archive": {
+          "name": "Hidden archive recovered",
+          "kind": "secret",
+          "destination": "hub",
+          "node": "station",
+          "entry": "lift",
+          "grant": {
+            "flags": {
+              "archive-opened": true
+            },
+            "rpg": {
+              "experience": 10,
+              "currency": 4
+            }
+          }
+        }
+      }
+    }
+  },
+  "flags": [
+    "archive-opened",
+    "dispatch-approved"
+  ],
+  "counters": [
+    "wind-readings"
+  ]
+}

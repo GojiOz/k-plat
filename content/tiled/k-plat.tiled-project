@@ -867,6 +867,120 @@
           "value": ""
         }
       ]
+    },
+    {
+      "id": 32,
+      "name": "Npc",
+      "type": "class",
+      "color": "#ff42c6b3",
+      "drawFill": true,
+      "useAs": [
+        "object"
+      ],
+      "members": [
+        {
+          "name": "id",
+          "type": "string",
+          "value": ""
+        },
+        {
+          "name": "conversation",
+          "type": "string",
+          "value": ""
+        },
+        {
+          "name": "range",
+          "type": "float",
+          "value": 40
+        },
+        {
+          "name": "priority",
+          "type": "int",
+          "value": 0
+        },
+        {
+          "name": "requireFacing",
+          "type": "int",
+          "value": 0
+        },
+        {
+          "name": "condition",
+          "type": "string",
+          "value": ""
+        },
+        {
+          "name": "prompt",
+          "type": "string",
+          "value": ""
+        },
+        {
+          "name": "activation",
+          "type": "string",
+          "value": "interact"
+        },
+        {
+          "name": "npc",
+          "type": "string",
+          "value": ""
+        },
+        {
+          "name": "facing",
+          "type": "int",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 33,
+      "name": "DialogueTrigger",
+      "type": "class",
+      "color": "#ffd5a946",
+      "drawFill": true,
+      "useAs": [
+        "object"
+      ],
+      "members": [
+        {
+          "name": "id",
+          "type": "string",
+          "value": ""
+        },
+        {
+          "name": "conversation",
+          "type": "string",
+          "value": ""
+        },
+        {
+          "name": "range",
+          "type": "float",
+          "value": 0
+        },
+        {
+          "name": "priority",
+          "type": "int",
+          "value": 0
+        },
+        {
+          "name": "requireFacing",
+          "type": "int",
+          "value": 0
+        },
+        {
+          "name": "condition",
+          "type": "string",
+          "value": ""
+        },
+        {
+          "name": "prompt",
+          "type": "string",
+          "value": ""
+        },
+        {
+          "name": "activation",
+          "type": "string",
+          "value": "interact"
+        }
+      ]
     }
   ]
 }

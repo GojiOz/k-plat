@@ -90,7 +90,7 @@ internal sealed partial class SandboxContent {
           $"Stage '{id}/{name}' has an invalid outcome or destination.");
         Require(outcome.Grant?.Rpg?.Recruit is null || outcome.Destination == "stay",
           "Recruitment outcomes must stay in the current room.");
-        Grant(outcome.Grant);
+        ValidateGrant(world, outcome.Grant);
       }
       var markers = stage.Rooms!.SelectMany(room => Definitions[room].Markers?.Progression ?? []).ToArray();
       Require(stage.Outcomes.Keys.All(outcome => outcome == stage.Failure ||
@@ -103,11 +103,11 @@ internal sealed partial class SandboxContent {
 
     foreach (var (id, condition) in world.Conditions ?? new Dictionary<string, ProgressionCondition>()) {
       Id(id);
-      Condition(condition, 0);
+      ValidateCondition(world, condition);
     }
     foreach (var (id, grant) in world.Discoveries ?? new Dictionary<string, ProgressionGrant>()) {
       Id(id);
-      Grant(grant);
+      ValidateGrant(world, grant);
     }
 
     foreach (var scene in Definitions.Values) {
@@ -153,56 +153,6 @@ internal sealed partial class SandboxContent {
       TiledJson.Png(path);
     }
 
-    void Condition(ProgressionCondition c, int depth) {
-      Require(depth < 12, "Progression condition exceeds 12 levels.");
-      if (c.Kind is "all" or "any" or "not") {
-        Require(c.Id is null && c.Outcome is null && c.Minimum is null && c.Scope is null &&
-          c.Terms is { Count: > 0 and <= 32 } && (c.Kind != "not" || c.Terms.Count == 1), "Invalid logical condition.");
-        foreach (var child in c.Terms!) Condition(child, depth + 1);
-        return;
-      }
-      bool partyScope = c.Kind is "form" or "activeForm" or "ability" or "effectiveAbility" or "weapon" or "equipment" or "member" or "experience" or "currency" or "level" or "rank" or "item" or "learned";
-      Require(c.Terms is null && (c.Scope is null || partyScope && c.Scope is "any" or "controlled") &&
-        (c.Kind is "counter" or "level" or "experience" or "currency" or "rank" or "item" ? c.Minimum is >= 0 : c.Minimum is null) &&
-        (c.Kind == "outcome" ? c.Outcome is not null : c.Outcome is null), "Invalid condition fields.");
-      var id = c.Id ?? "";
-      if (c.Kind is not ("goal" or "level" or "experience" or "currency")) Id(id);
-      Require(c.Kind switch {
-        "stageCleared" => world.Stages.ContainsKey(id),
-        "outcome" => world.Stages.TryGetValue(id, out var stage) && stage.Outcomes.ContainsKey(c.Outcome!),
-        "nodeCleared" or "discovered" or "unlocked" => world.Nodes.ContainsKey(id),
-        "flag" => world.Flags?.Contains(id) == true,
-        "counter" => world.Counters?.Contains(id) == true,
-        "form" or "activeForm" => Characters?.Forms.ContainsKey(id) == true,
-        "ability" or "effectiveAbility" => Characters?.Abilities?.ContainsKey(id) == true,
-        "weapon" => Loadout?.Weapons?.ContainsKey(id) == true,
-        "equipment" => Loadout?.Equipment?.ContainsKey(id) == true,
-        "level" => c.Id is null && Rpg is { } levels && c.Minimum >= 1 && c.Minimum <= levels.Thresholds.Count,
-        "experience" => c.Id is null && Rpg is { } xp && c.Minimum <= xp.Thresholds[^1],
-        "currency" => c.Id is null && Rpg is { } purse && c.Minimum <= purse.CurrencyCap,
-        "rank" => Rpg?.Ranks?.GetValueOrDefault(id) is { } rank && c.Minimum >= rank.Min && c.Minimum <= rank.Max,
-        "item" => Rpg?.Items?.GetValueOrDefault(id) is { } item && c.Minimum >= 1 && c.Minimum <= item.Stack,
-        "learned" => Rpg?.Learn?.ContainsKey(id) == true,
-        "member" => Party?.Members.Any(m => m.Id == id) == true,
-        "goal" => c.Id is null,
-        "signal" or "key" => Definitions.Values.Any(s => HasLocal(s, c)),
-        _ => false
-      }, $"Invalid progression condition '{c.Kind}/{id}'.");
-    }
-
-    void Grant(ProgressionGrant? grant) {
-      if (grant is null) return;
-      if (grant.Rpg is { } reward) ValidateRpgReward(Rpg, reward);
-      Unique(grant.Discover);
-      Unique(grant.Unlock);
-      Require((grant.Discover ?? []).Concat(grant.Unlock ?? []).All(world.Nodes.ContainsKey) &&
-        (grant.Flags?.Keys.All(id => world.Flags?.Contains(id) == true) ?? true) &&
-        (grant.Add?.Keys.All(id => world.Counters?.Contains(id) == true) ?? true) &&
-        (grant.Form is null || Characters?.Forms.ContainsKey(grant.Form) == true) &&
-        (grant.Ability is null || Characters?.Abilities?.ContainsKey(grant.Ability) == true) &&
-        (grant.Weapon is null || Loadout?.Weapons?.ContainsKey(grant.Weapon) == true), "Invalid progression grant reference.");
-    }
-
     void Reference(string? id) => Require(id is null || world.Conditions?.ContainsKey(id) == true,
       $"Unknown progression condition '{id}'.");
 
@@ -211,6 +161,57 @@ internal sealed partial class SandboxContent {
 
     bool StageEntry(StageDefinition stage, string entry) => Definitions.TryGetValue(stage.Scene, out var scene) &&
       SceneTravel.TryEntry(scene, entry, out _);
+  }
+
+  private void ValidateCondition(WorldCatalog? world, ProgressionCondition c, int depth = 0) {
+    Require(depth < 12, "Progression condition exceeds 12 levels.");
+    if (c.Kind is "all" or "any" or "not") {
+      Require(c.Id is null && c.Outcome is null && c.Minimum is null && c.Scope is null &&
+        c.Terms is { Count: > 0 and <= 32 } && (c.Kind != "not" || c.Terms.Count == 1), "Invalid logical condition.");
+      foreach (var child in c.Terms!) ValidateCondition(world, child, depth + 1);
+      return;
+    }
+    bool partyScope = c.Kind is "form" or "activeForm" or "ability" or "effectiveAbility" or "weapon" or "equipment" or "member" or "experience" or "currency" or "level" or "rank" or "item" or "learned";
+    Require(c.Terms is null && (c.Scope is null || partyScope && c.Scope is "any" or "controlled") &&
+      (c.Kind is "counter" or "level" or "experience" or "currency" or "rank" or "item" ? c.Minimum is >= 0 : c.Minimum is null) &&
+      (c.Kind == "outcome" ? c.Outcome is not null : c.Outcome is null), "Invalid condition fields.");
+    var id = c.Id ?? "";
+    if (c.Kind is not ("goal" or "level" or "experience" or "currency" or "talked" or "talkedNpc" or "seen" or "chosen")) Id(id);
+    Require(c.Kind switch {
+      "stageCleared" => world?.Stages.ContainsKey(id) == true,
+      "outcome" => world?.Stages.TryGetValue(id, out var stage) == true && stage.Outcomes.ContainsKey(c.Outcome!),
+      "nodeCleared" or "discovered" or "unlocked" => world?.Nodes.ContainsKey(id) == true,
+      "flag" => (world?.Flags ?? Dialogue?.Flags)?.Contains(id) == true,
+      "counter" => (world?.Counters ?? Dialogue?.Counters)?.Contains(id) == true,
+      "form" or "activeForm" => Characters?.Forms.ContainsKey(id) == true,
+      "ability" or "effectiveAbility" => Characters?.Abilities?.ContainsKey(id) == true,
+      "weapon" => Loadout?.Weapons?.ContainsKey(id) == true,
+      "equipment" => Loadout?.Equipment?.ContainsKey(id) == true,
+      "level" => c.Id is null && Rpg is { } levels && c.Minimum >= 1 && c.Minimum <= levels.Thresholds.Count,
+      "experience" => c.Id is null && Rpg is { } xp && c.Minimum <= xp.Thresholds[^1],
+      "currency" => c.Id is null && Rpg is { } purse && c.Minimum <= purse.CurrencyCap,
+      "rank" => Rpg?.Ranks?.GetValueOrDefault(id) is { } rank && c.Minimum >= rank.Min && c.Minimum <= rank.Max,
+      "item" => Rpg?.Items?.GetValueOrDefault(id) is { } item && c.Minimum >= 1 && c.Minimum <= item.Stack,
+      "learned" => Rpg?.Learn?.ContainsKey(id) == true,
+      "member" => Party?.Members.Any(m => m.Id == id) == true,
+      "talked" or "talkedNpc" or "seen" or "chosen" => Dialogue is { } dialogue && NarrativeRun.ValidHistory(dialogue, c.Kind, id),
+      "goal" => c.Id is null,
+      "signal" or "key" => Definitions.Values.Any(s => HasLocal(s, c)),
+      _ => false
+    }, $"Invalid progression condition '{c.Kind}/{id}'.");
+  }
+
+  private void ValidateGrant(WorldCatalog? world, ProgressionGrant? grant) {
+    if (grant is null) return;
+    if (grant.Rpg is { } reward) ValidateRpgReward(Rpg, reward);
+    Unique(grant.Discover);
+    Unique(grant.Unlock);
+    Require((grant.Discover ?? []).Concat(grant.Unlock ?? []).All(id => world?.Nodes.ContainsKey(id) == true) &&
+      (grant.Flags?.Keys.All(id => (world?.Flags ?? Dialogue?.Flags)?.Contains(id) == true) ?? true) &&
+      (grant.Add?.Keys.All(id => (world?.Counters ?? Dialogue?.Counters)?.Contains(id) == true) ?? true) &&
+      (grant.Form is null || Characters?.Forms.ContainsKey(grant.Form) == true) &&
+      (grant.Ability is null || Characters?.Abilities?.ContainsKey(grant.Ability) == true) &&
+      (grant.Weapon is null || Loadout?.Weapons?.ContainsKey(grant.Weapon) == true), "Invalid progression grant reference.");
   }
 
   private static void Local(ProgressionCondition? condition, SceneDefinition scene) {
@@ -246,7 +247,7 @@ internal sealed partial class SandboxContent {
     Require(reachable.Count == world.Nodes.Count,
       $"Structurally unreachable world nodes: {string.Join(", ", world.Nodes.Keys.Except(reachable))}.");
     var allGrants = world.Stages.Values.SelectMany(s => s.Outcomes.Values.Select(o => o.Grant))
-      .Concat(world.Discoveries?.Values ?? Enumerable.Empty<ProgressionGrant>()).OfType<ProgressionGrant>().ToArray();
+      .Concat(world.Discoveries?.Values ?? Enumerable.Empty<ProgressionGrant>()).Concat(DialogueGrants()).OfType<ProgressionGrant>().ToArray();
     foreach (var (id, node) in world.Nodes) {
       Require(node.Unlocked || allGrants.Any(g => g.Unlock?.Contains(id) == true),
         $"Locked node '{id}' has no authored unlock grant.");

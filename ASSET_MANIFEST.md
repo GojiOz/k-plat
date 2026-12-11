@@ -181,3 +181,14 @@ Shipped descriptors omit covers. The Movement Save Lab reuses the existing cours
 ## Save-point presentation (7A.2)
 
 Save posts use runtime-drawn blue rectangles, a circular cap and the authored marker label. Placement and labels live in the native course patch or Tiled SavePoint objects. The Copperline archive gate and key, training crate, training cart and yard scout reuse the existing environment, prop and actor art listed above. No new texture sheets are required.
+
+## Dialogue Lab (7B)
+
+| File in `content/` | Size | Use |
+| --- | --- | --- |
+| `dialogue/art/mara.png`, `dialogue/art/rivet.png` | 96×128 each | Original transparent single-frame NPC sprites. Bottom-center feet at (48, 128). Facing defaults to each NPC's authored direction. |
+| `dialogue/art/mara-portrait.png`, `dialogue/art/mara-smile.png` | 160×160 each | Mara's default and smiling expressions. |
+| `dialogue/art/rivet-portrait.png`, `dialogue/art/traveler-portrait.png` | 160×160 each | Rivet and the movement-only traveler. |
+| `tiled/art/dialogue-station-signs.png`, `tiled/art/dialogue-annex-signs.png`, `tiled/art/dialogue-walk-signs.png` | 2560×896 each | Transparent, decorative Tiled sign layers. |
+
+Replace an NPC sprite or portrait through its catalog path. Keep alpha around sprites and align the bottom center to the feet. One image is one frame. Adjust the NPC's catalog `height` to change the displayed world size. Portraits are uniformly fit into a 222×222 virtual-pixel slot. The adventure protagonist uses the character's existing portrait. Keep extra expressions as separately named PNGs and reference their IDs on dialogue lines. Dialogue artwork uses nearest sampling.

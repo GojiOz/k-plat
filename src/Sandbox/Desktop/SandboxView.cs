@@ -63,7 +63,10 @@ internal sealed class SandboxView : IDisposable {
     if (combatSprites is not null) combatView = new(art, combatSprites, input);
   }
 
+  private readonly DialogueView dialogueView = new();
+
   public void Dispose() {
+    dialogueView.Dispose();
     worldView.Dispose();
     rpgView.Dispose();
     mapView.Dispose();
@@ -95,6 +98,7 @@ internal sealed class SandboxView : IDisposable {
       DrawGrid(center - half, center + half);
       foreach (Shape shape in session.Scene.Definition.Geometry) DrawShape(shape);
     }
+    dialogueView.DrawWorld(session);
     var combat = session.Scene.Combat;
     traversalView?.DrawWorld(session);
     if (session.Character is { } run) {
@@ -189,6 +193,7 @@ internal sealed class SandboxView : IDisposable {
       DrawText("Use Pause to resume", 847, 545, 20, Ink);
     }
     worldView.Draw(session);
+    dialogueView.Draw(session);
     EndTextureMode();
 
     Box fit = TrackingCamera.Letterbox(GetScreenWidth(), GetScreenHeight());

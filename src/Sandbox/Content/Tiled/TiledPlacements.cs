@@ -37,6 +37,7 @@ internal sealed partial class TiledImporter {
     List<SceneExit> exits = [];
     List<WorldMarker> progression = [];
     List<SavePoint> savePoints = [];
+    List<DialoguePlacement> dialogue = [];
     List<UnlockMarker> unlocks = [];
     List<LoadoutMarker> loadout = [];
     List<ActorPlacement> actors = [];
@@ -62,6 +63,22 @@ internal sealed partial class TiledImporter {
             obj.Node.Require(defaultEntry is null, "multiple default entries");
             defaultEntry = name;
           }
+          break;
+        case "Npc":
+        case "DialogueTrigger":
+          obj.RequireProperties("npc", "conversation", "range", "priority", "facing", "requireFacing", "condition", "prompt", "activation");
+          bool npc = obj.Kind == "Npc";
+          bool isPoint = obj.Node.At("point").Bool();
+          obj.Node.Require(npc || !obj.Has("npc") && !obj.Has("facing"), "only Npc supports npc and facing");
+          Vector2? npcFeet = npc ? CheckedPosition(obj.Node, obj.Feet()) : null;
+          var interactionArea = npc && isPoint && npcFeet is { } foot
+            ? new Box(foot.X - 24, foot.Y - 96, 48, 96) : Area(obj);
+          dialogue.Add(new(obj.Id, interactionArea, npc ? obj.Required("npc") : null,
+            npc ? obj.Text("conversation") : obj.Required("conversation"),
+            npcFeet is { } position ? new(position.X, position.Y) : null,
+            obj.NumberValue("range", npc ? 40 : 0), obj.Int("priority"),
+            obj.Has("facing") ? obj.Int("facing") : null, obj.Int("requireFacing"),
+            obj.Text("condition"), obj.Text("prompt"), obj.Text("activation") ?? "interact"));
           break;
         case "SavePoint":
           savePoints.Add(new(obj.Id, Area(obj), obj.Required("entry"), obj.Text("trigger") ?? "interact",
@@ -206,7 +223,7 @@ internal sealed partial class TiledImporter {
     }
     map.Require(defaultEntry is not null, "one Entry needs boolean default=true");
     SceneMarkers markers = new(defaultEntry!, new System.Collections.ObjectModel.ReadOnlyDictionary<string, Vector2>(entries),
-      exits.AsReadOnly(), new System.Collections.ObjectModel.ReadOnlyDictionary<string, Box>(cameraZones), facings, zones.AsReadOnly(), unlocks.AsReadOnly(), loadout.AsReadOnly(), companions.AsReadOnly(), progression.AsReadOnly(), savePoints.AsReadOnly());
+      exits.AsReadOnly(), new System.Collections.ObjectModel.ReadOnlyDictionary<string, Box>(cameraZones), facings, zones.AsReadOnly(), unlocks.AsReadOnly(), loadout.AsReadOnly(), companions.AsReadOnly(), progression.AsReadOnly(), savePoints.AsReadOnly(), dialogue.AsReadOnly());
     SceneDefinition scene = new(id, bounds, geometry, entries[defaultEntry!], markers: markers);
     CombatCourse? combat = actors.Count + checkpoints.Count + pickups.Count > 0 || goal is not null
       ? new(actors.ToArray(), checkpoints.ToArray(), pickups.ToArray(), goal) : null;

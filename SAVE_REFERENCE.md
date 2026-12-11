@@ -1,6 +1,6 @@
 # Local saves
 
-Movement Save Lab and RPG Adventure Lab support authored saves through the game selector. One-Hit Arcade Lab and the other descriptors use in-memory runs. Legacy direct launch flags such as `--rpg` still launch straight into play. Use `--game rpg` for slots.
+Movement Save Lab, RPG Adventure Lab and Dialogue Lab support authored saves through the game selector. One-Hit Arcade Lab and Dialogue Walk use in-memory runs. Legacy direct launch flags such as `--rpg` still launch straight into play. Use `--game rpg` for slots.
 
 ## Playing and managing slots
 
@@ -45,6 +45,14 @@ Choose grounded anchors with normal gravity, clearance for all allowed bodies, a
 | Checkpoints | Death and checkpoint activation use the existing policy. | The retained checkpoint ID is restored for each saved room. Loading does not activate the checkpoint. Entering play from the anchor follows normal future activation rules. |
 
 Manual and overlap writes require a grounded, standing controller. Unsafe mounted, held, gripped, grappled, inverted, forced-return, pending-death and debug-tuned states are refused. Committed arrival/checkpoint/outcome events may normalize movement at the anchor. A pure end screen has no resume context. Exact enemy AI, moving platform phase, freely placed puzzle pieces, procedural layouts and narrative state are outside this format. Design persistent puzzles around logical changes and accessible authored reset locations.
+
+## Narrative state
+
+Schema 2 uses an optional `adventure.narrative` section. A game with a dialogue catalog requires that section, including when dialogue is disabled by room rules. It contains `visits` (conversation counts), `npcVisits` (NPC counts), `seen` (qualified node IDs), `choices` (qualified choice IDs), and standalone `flags`, `counters` and `claims`. In a run with a world owner, standalone flags, counters and claims are empty. The existing world section stores these states, and the RPG section records its own transaction provenance. The candidate restore verifies declared IDs, valid history paths, nonnegative bounded values and known grants before replacing the current session.
+
+Dialogue resumes at the save point's named entry with committed history and rewards. The dialogue cursor, text page, selection and trigger latch are transient. Restore primes overlapping automatic dialogue triggers until the player leaves. The launcher closes dialogue before the player can use its menu. Manual saves remain tied to authored posts. An active conversation cannot be saved, and opening or restoring a session runs no dialogue actions.
+
+The optional section keeps the schema-2 shape compatible with saves from games without a dialogue catalog when their content revision matches. The whole-content-root revision policy still applies. Installing this milestone's new content changes that revision, so slots from earlier packages require the original matching content.
 
 ## Format and filesystem behavior
 

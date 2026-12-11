@@ -1,0 +1,15 @@
+{
+  "id": "dialogue-walk",
+  "rules": "../movement/rules.json",
+  "input": "../../input.json",
+  "art": "../../art",
+  "entry": "dock",
+  "scenes": {
+    "dock": "../../tiled/dialogue-walk.json"
+  },
+  "profiles": [
+    "precise.json",
+    "momentum.json"
+  ],
+  "dialogue": "../../dialogue/walk.json"
+}

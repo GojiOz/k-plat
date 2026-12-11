@@ -188,3 +188,14 @@ For a salve stack, place an `RpgPickup` rectangle on walkable ground and set `pi
 ## SavePoint (7A.2)
 
 Add a gameplay rectangle with class `SavePoint`, a stable `id`, and `entry` referring to an existing named Entry in that room. In Tiled, choose the `SavePoint` class from `k-plat.tiled-project`. Leave `trigger` at `interact` for a visible manual post. Use `overlap` for a visible leave-to-rearm autosave. Use `checkpoint`, `entry` or `outcome` with the matching string `event` for a commit-triggered autosave. Omit `event` for area triggers. Optional `condition` is a world condition ID and `label` is displayed on the post and in feedback. The native patch and Tiled rectangle share the same engine marker. Set the game descriptor's `savePolicy` to activate it. See [SAVE_REFERENCE.md](SAVE_REFERENCE.md#authoring).
+
+## NPC and inspectable placements (7B)
+
+Open `content/tiled/k-plat.tiled-project` and `maps/dialogue-station.tmj`, `maps/dialogue-annex.tmj` or `maps/dialogue-walk.tmj`. Place the class in the Gameplay layer and give the object a stable string `id`. The standard `object:<number>` fallback works, but explicit IDs make map copies and debugging easier.
+
+| Class | Shape and required properties | Optional properties |
+| --- | --- | --- |
+| `Npc` | A point at the feet or a positive rectangle whose bottom center gives the feet. String `npc` references an NPC catalog ID. A point generates a 48×96 interaction rectangle above its feet. A rectangle supplies its own area. | String `conversation` overrides the NPC default. Float or int `range` defaults to 40. Int `facing` overrides the sprite facing. |
+| `DialogueTrigger` | A positive rectangle and string `conversation`. | Float or int `range` defaults to 0. The `interact` variant draws an inspectable post. The `overlap` variant is invisible during ordinary play. |
+
+Both classes accept int `priority` (0), int `requireFacing` (-1, 0 default, 1), string `condition` (optional named dialogue/world condition), string `prompt` (optional label) and string `activation` (`interact` default or `overlap`). Omit inapplicable optional properties. Use `range=0` to require collider overlap with the unexpanded rectangle. Place an automatic trigger far enough from an arrival to give the player a chance to leave its area and rearm it. F1 draws the authored rectangles and shows the selected placement. For a native equivalent and validation limits, see [DIALOGUE_REFERENCE.md](DIALOGUE_REFERENCE.md#placement).

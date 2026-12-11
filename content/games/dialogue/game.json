@@ -1,0 +1,7 @@
+{
+  "id": "dialogue",
+  "title": "Dialogue Lab",
+  "description": "Talk to the station crew, open the survey gate, and save your decisions at the Station Post.",
+  "manifest": "../../dialogue-game.json",
+  "savePolicy": "both"
+}

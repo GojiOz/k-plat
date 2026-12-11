@@ -8,7 +8,7 @@ public sealed record WorldCatalog(string Start, IReadOnlyDictionary<string, Worl
   IReadOnlyDictionary<string, ProgressionGrant>? Discoveries = null,
   IReadOnlyList<string>? Flags = null, IReadOnlyList<string>? Counters = null,
   bool OpenAtStart = false, bool Available = true, bool Enabled = true) {
-  private static ProgressionCondition Condition(ProgressionCondition condition) => condition with {
+  internal static ProgressionCondition Condition(ProgressionCondition condition) => condition with {
     Terms = condition.Terms is null ? null : Array.AsReadOnly(condition.Terms.Select(Condition).ToArray())
   };
 
@@ -25,13 +25,13 @@ public sealed record WorldCatalog(string Start, IReadOnlyDictionary<string, Worl
     Flags = List(Flags), Counters = List(Counters)
   };
 
-  private static ProgressionGrant? Grant(ProgressionGrant? grant) => grant is null ? null : grant with {
+  internal static ProgressionGrant? Grant(ProgressionGrant? grant) => grant is null ? null : grant with {
     Discover = List(grant.Discover), Unlock = List(grant.Unlock),
     Flags = grant.Flags?.ToFrozenDictionary(StringComparer.Ordinal),
     Add = grant.Add?.ToFrozenDictionary(StringComparer.Ordinal),
     Rpg = grant.Rpg is { } rpg ? rpg with { Items = rpg.Items?.ToFrozenDictionary(StringComparer.Ordinal) } : null
   };
 
-  private static IReadOnlyList<string>? List(IReadOnlyList<string>? values) =>
+  internal static IReadOnlyList<string>? List(IReadOnlyList<string>? values) =>
     values is null ? null : Array.AsReadOnly(values.ToArray());
 }
