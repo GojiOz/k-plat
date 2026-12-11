@@ -185,7 +185,9 @@ internal sealed partial class SandboxContent {
     }
 
     TravelValidation.Graph(Definitions.Values, Rules.Travel);
+    LoadLoadout(path, environmentCatalog);
     LoadCharacters(path);
+    ValidateLoadoutCharacters();
     foreach (var scene in Definitions.Values.Where(_ => Manifest.Characters is null)) {
       foreach (var exit in scene.Markers?.Exits ?? [])
         CombatValidation.Require(Profiles.Any(p => Eligible(scene.Id, p) && Eligible(exit.Scene, p)),

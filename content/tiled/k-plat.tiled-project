@@ -487,6 +487,50 @@
           "value": ""
         }
       ]
+    },
+    {
+      "id": 22,
+      "name": "Loadout",
+      "type": "class",
+      "color": "#ffe8ac62",
+      "drawFill": true,
+      "useAs": [
+        "object"
+      ],
+      "members": [
+        {
+          "name": "pickup",
+          "type": "string",
+          "value": ""
+        },
+        {
+          "name": "activation",
+          "type": "string",
+          "value": "overlap"
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "name": "PowerUp",
+      "type": "class",
+      "color": "#ffe8ac62",
+      "drawFill": true,
+      "useAs": [
+        "object"
+      ],
+      "members": [
+        {
+          "name": "pickup",
+          "type": "string",
+          "value": ""
+        },
+        {
+          "name": "activation",
+          "type": "string",
+          "value": "overlap"
+        }
+      ]
     }
   ]
 }

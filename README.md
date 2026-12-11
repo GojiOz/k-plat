@@ -13,9 +13,11 @@ dotnet restore KPlat.slnx
 dotnet build KPlat.slnx --no-restore
 dotnet run --project src/Sandbox/Sandbox.csproj --no-build
 dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --characters
+dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --loadout
 dotnet run --project tests/Simulation/Simulation.csproj --no-build
 dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --validate-content
 dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --characters --validate-content
+dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --loadout --validate-content
 dotnet publish src/Sandbox/Sandbox.csproj -c Release -r win-x64 --self-contained false
 ```
 
@@ -165,6 +167,30 @@ The Concourse floor door links to the Foundry for every character. Jump over the
 25. Flip from rest beneath the static roof and from a jump. Tap and hold Jump from inverted support. Jump down onto a world-facing one-way top and fly up through a slope underside. Ride beneath the moving ceiling and walk out of the return zone. Try flipping while carrying a crate and confirm it stays held.
 26. Crawl up the lab shaft, turn left across the ceiling and down the other wall. Jump outward, test a premature reattach, and try releasing at an exposed edge. Take damage during an exotic move. Verify the checkpoint clears the attachment and restores default orientation.
 27. Pause and resume while holding Grapple, then cycle out and back with F3 while attached. Verify neither action creates another edge. Run the older physical and conventional traversal stations, including a moving/airborne throw. Repeat the lab with a physical controller, including using the D-pad while clicking a stick and testing diagonal aim.
+
+## Power-up and weapon lab
+
+Launch with `--loadout`. Press V or Back + D-pad Left to confirm Switchback on the character selector. Dockhand is a movement-only option for the corridor. The desktop controls come from `content/loadout-input.json`.
+
+| Action | Keyboard | Controller |
+| --- | --- | --- |
+| Move and aim | WASD or arrows | Left stick or D-pad |
+| Jump / run | K or Space / Shift | Bottom face / right trigger |
+| Melee / ranged / special | J / I / U | Left face / top face / left trigger |
+| Previous / next weapon | Z / X | Back + D-pad Up / Down |
+| Select form / transform | B / V | Back + D-pad Right / Left |
+| Dash / directional flight / grapple | O / Q / R | Right bumper / left bumper / left-stick click |
+| Interact / grab or throw | E / L | Right face, context-sensitive |
+| Pause / debug / fresh run | Tab / F1 / F2 | Start for pause |
+
+- Pick up Surge to run faster and temporarily unlock Dash. Use the floor door or reach the gantry with the Flyer. Wheels fit under the low ceiling. Try returning to Walker under it and check that the transition waits for clearance or is refused as appropriate.
+- Cycle Arc Driver and Reactor Repeater as Walker. Hold I to charge the repeater and switch before releasing. Check that the charge cancels and neither pool pays. Complete another charge to spend two cells and the authored flux cost.
+- Defeat the guard to acquire Ion Lance. Compare its piercing shots against bolt resistance. Try Wheels with its shared cell reserve and Flyer with the fixed Wing Lance. Re-enter the foundry and verify there is one guard claim and that reserves remain spent.
+- Head-hit the boots block and compare jumps. Pickup Laminate in the corridor, then compare resistance and cell capacity in Walker and Wheels. Use the Dash license near the checkpoint to unlock Dash for the run.
+- Take a hit during and after the timed shield. Enter Armored Tier, collect Powered Tier while standing clear, and take hits to step back through Armored Tier to Walker. Tab, focus loss, and combat hit-stop pause loadout clocks. Use F1 for ownership, compatibility, pool costs, effects, and claims. F2 starts a new run.
+- Open the two `power-*.tmj` maps in the Tiled project. Move a typed marker, keep its stable ID, save, and run the loadout validator. Repeat the basic transformation, combat, and prop-interaction smoke checks in the original `--characters` lab.
+
+Equipment auto-equips on acquisition and uses one item per slot. Enemy loot is a fixed pickup. The loadout is scoped to the current run. The automated harness covers simulation and content loading. Windows rendering, physical-controller chords, and interactive Tiled editing require manual playtesting.
 
 ## Milestone limits
 

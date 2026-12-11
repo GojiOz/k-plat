@@ -180,5 +180,61 @@
     "footX": 35,
     "footY": 59,
     "frames": 3
+  },
+  "power-walker": {
+    "width": 80,
+    "height": 112,
+    "footX": 40,
+    "footY": 112,
+    "frames": 3,
+    "scale": 1
+  },
+  "power-wheels": {
+    "width": 100,
+    "height": 72,
+    "footX": 50,
+    "footY": 72,
+    "frames": 3,
+    "scale": 1
+  },
+  "power-flight": {
+    "width": 100,
+    "height": 104,
+    "footX": 50,
+    "footY": 104,
+    "frames": 3,
+    "scale": 1
+  },
+  "power-standard": {
+    "width": 28,
+    "height": 24,
+    "footX": 14,
+    "footY": 24,
+    "frames": 1,
+    "scale": 1
+  },
+  "power-rapid": {
+    "width": 28,
+    "height": 24,
+    "footX": 14,
+    "footY": 24,
+    "frames": 1,
+    "scale": 1
+  },
+  "power-ion": {
+    "width": 28,
+    "height": 24,
+    "footX": 14,
+    "footY": 24,
+    "frames": 1,
+    "scale": 1
+  },
+  "power-ion-bolt": {
+    "width": 36,
+    "height": 16,
+    "footX": 18,
+    "footY": 16,
+    "frames": 1,
+    "scale": 1
   }
 }

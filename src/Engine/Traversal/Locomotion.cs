@@ -237,6 +237,7 @@ public sealed class Locomotion(TraversalSettings settings) {
       }
     }
 
+    if (Mode is ("dash" or "slide") && motor.Character?.Loadout is not null && !motor.AbilityAllowed(AbilityAction.Dash)) CancelMotion();
     if (Mode is ("dash" or "slide") && (jump || remaining == 0)) Mode = "normal";
     bool startingDash = false;
     if (Mode is not ("dash" or "slide") && !jump && !restricted && pressed.HasFlag(Actions.Dash) && Cooldown == 0 &&

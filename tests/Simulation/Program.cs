@@ -21,7 +21,8 @@ using System.Numerics;
   .. ExoticChecks.All,
   .. TiledChecks.All,
   .. TravelChecks.All,
-  .. CharacterChecks.All
+  .. CharacterChecks.All,
+  .. LoadoutChecks.All
 ];
 int failed = 0;
 foreach (var test in checks) {

@@ -121,3 +121,19 @@ Open `maps/forms-concourse.tmj` or `maps/forms-foundry.tmj` in the same project.
 | `Unlock` | Rectangle | Required string `kind` (`form` or `ability`) and string `target` (the matching catalog ID). Use a stable string `id`. |
 
 For the Kite license, place an Unlock rectangle where the player can overlap it. Set `id="kite-license"`, `kind="form"`, and `target="kite"`. Place a second rectangle with `kind="ability"` and `target="winch"` to grant the authored grapple cost binding. The marker grants once for a compatible run and remains claimed across reentry and ordinary death. Existing character ownership and scene availability remain separate. A marker with an unknown ID or disabled subsystem fails content validation. Validate the lab with `dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --characters --validate-content`.
+
+## Milestone 5B power-up markers
+
+Open `content/tiled/k-plat.tiled-project` and the editable `maps/power-corridor.tmj` and `maps/power-foundry.tmj` maps. Their scene patches and `content/loadout-game.json` supply the catalog and connected travel configuration.
+
+| Object class | Shape | Properties |
+| --- | --- | --- |
+| PowerUp or Loadout | Rectangle | `pickup` string, required catalog ID. `activation` string, `overlap` by default or `interact`. Optional stable `id` string follows the ordinary object ID rules. |
+| Pickup | Rectangle | With `pickup`, uses the typed marker fields. Existing `hp` and `ammo` still use the legacy pickup. Mixing legacy and typed payloads is invalid. |
+| Unlock | Rectangle | Existing `kind` and `target` fields. Use a typed pickup for a combined payload. |
+
+For example, a Loadout object with `pickup = power:dash-license` and `activation = interact` awards the dash license on interaction. A PowerUp object with `pickup = power:surge` applies the catalog's timed effect on overlap. Keep the authored ID stable when moving the marker. The ID and scene qualify the claim. The map does not duplicate duration, ammo or equipment statistics.
+
+On an Actor, use `catalog` to select an actor with a `dropPickup` field in the manifest's combat catalog. On an Environment reward block, use `catalog` to select a definition with `rewardPickup` and reference a Drop rectangle with the existing `drop` object property. Use the owning map or tileset for asset-relative paths and the manifest directory for the loadout catalog path.
+
+Validate with `dotnet run --project src/Sandbox/Sandbox.csproj --no-build -- --loadout --validate-content` after building.

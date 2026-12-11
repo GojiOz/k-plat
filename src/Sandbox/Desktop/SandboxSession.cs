@@ -103,7 +103,7 @@ internal sealed class SandboxSession {
   internal void Advance(double elapsed, Actions held, Actions taps, bool hasFocus) {
     const Actions gameplayActions = Actions.Left | Actions.Right | Actions.Up | Actions.Down | Actions.Jump | Actions.Run |
       Actions.Primary | Actions.Secondary | Actions.Special | Actions.Interact | Actions.Grab | Actions.Context | Actions.Dash | Actions.Traversal |
-      Actions.Grapple | Actions.GravityFlip | Actions.Transform | Actions.NextForm;
+      Actions.Grapple | Actions.GravityFlip | Actions.Transform | Actions.NextForm | Actions.PreviousWeapon | Actions.NextWeapon;
     gameplay.Sample(held & gameplayActions, taps & gameplayActions);
     commands.Sample(held & ~gameplayActions, taps & ~gameplayActions);
     Actions pressed = commands.Consume().Pressed;
@@ -209,7 +209,12 @@ internal sealed class SandboxSession {
         snapshot.Released, (snap, tick) => {
           Track(snap, tick);
           return Viewport;
-        }, TravelDestination);
+        }, TravelDestination, session: patch, formTarget: id => content.CharacterTarget(sceneId, id));
+      if (outcome.Replacement is { } pickupForm) {
+        if (Scene.Combat is null) movementCache[sceneId] = movementActor = pickupForm;
+        Rules = Effective();
+        gameplay.SuppressHeld();
+      }
       if (outcome.Active) ActiveSeconds += FixedStep.Seconds;
       else if (Scene.Combat?.GameOver != true) gameplay.SuppressHeld();
       if (outcome.Died) {
@@ -299,6 +304,17 @@ internal sealed class SandboxSession {
     run.AbilitiesEnabled = CharacterFlag(r => r.Abilities);
     run.Restrict(content.CharacterRestrictions(sceneId, r => r.BlockedForms),
       content.CharacterRestrictions(sceneId, r => r.BlockedAbilities));
+    if (run.Loadout is { } loadout) {
+      loadout.Enabled = content.LoadoutEnabled(sceneId);
+      loadout.Restrict(content.LoadoutRestrictions(sceneId, r => r.BlockedWeapons),
+        content.LoadoutRestrictions(sceneId, r => r.BlockedEquipment),
+        content.LoadoutRestrictions(sceneId, r => r.BlockedEffects));
+      loadout.ShowHud = content.LoadoutHud(sceneId, r => r.ShowHud);
+      loadout.ShowWeapon = content.LoadoutHud(sceneId, r => r.ShowWeapon);
+      loadout.ShowEffects = content.LoadoutHud(sceneId, r => r.ShowEffects);
+      loadout.ShowEquipment = content.LoadoutHud(sceneId, r => r.ShowEquipment);
+      loadout.ShowSelector = content.LoadoutHud(sceneId, r => r.ShowSelector);
+    }
     Scene.BindCharacter(Actor, run, target?.Physical);
     if (Scene.Combat is { } combat)
       combat.CharacterRespawn = () => content.CharacterTarget(sceneId, run.Form)!.Combat!;

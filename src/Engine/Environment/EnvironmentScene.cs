@@ -29,7 +29,9 @@ public sealed class EnvironmentScene {
   internal EnvironmentMemory Remember() => new(new(keys, StringComparer.Ordinal),
     Objects.Where(o => o.Definition.Spec.Kind == "key" && o.Spent).Select(o => o.Definition.Placement.Id).ToHashSet(),
     Objects.Where(o => o.KeyOpen).Select(o => o.Definition.Placement.Id).ToHashSet(),
-    Objects.Where(o => o.RewardClaimed).Select(o => o.Definition.Placement.Id).ToHashSet());
+    Objects.Where(o => o.RewardClaimed).Select(o => o.Definition.Placement.Id).ToHashSet(),
+    Objects.Where(o => o.RewardPending && o.Definition.Spec.RewardPickup is not null)
+      .Select(o => o.Definition.Placement.Id).ToHashSet());
 
   internal void Restore(EnvironmentMemory memory) {
     foreach (var (key, count) in memory.Keys) keys[key] = count;
@@ -38,7 +40,10 @@ public sealed class EnvironmentScene {
       obj.KeyOpen = memory.Unlocked.Contains(id);
       obj.Engaged |= obj.KeyOpen;
       obj.RewardClaimed = memory.Rewards.Contains(id);
-      obj.Spent = memory.SpentKeys.Contains(id) || obj.RewardClaimed;
+      if (obj.Definition.Spec.RewardPickup is not null)
+        obj.RewardPending = memory.TypedPending.Contains(id) && !obj.RewardClaimed;
+      obj.Spent = memory.SpentKeys.Contains(id) || obj.RewardClaimed ||
+        obj.RewardPending && obj.Definition.Spec.Kind == "reward";
       obj.UpdateCollider();
     }
   }

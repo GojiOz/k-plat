@@ -7,11 +7,13 @@ public sealed class CharacterRun {
   private string? startupForm;
   private int startup;
   private string? returnReason;
+  private string? downgrade;
   private bool flightContinuing;
   public string Id { get; }
   public string BaseForm { get; }
   public string Form { get; private set; }
   public string Selected { get; private set; }
+  public LoadoutRun? Loadout { get; init; }
   public AbilityResources Resources { get; }
   public int Remaining { get; private set; }
   public int Cooldown { get; private set; }
@@ -53,8 +55,24 @@ public sealed class CharacterRun {
     Remaining = this.forms[startingForm].Duration;
   }
 
+  internal Motor ActivatePickup(SceneInstance scene, Motor motor, string requested, FormTarget? target) {
+    if (!Available || requested == Form || PendingReturn || Cooldown > 0 || restrictedForms.Contains(requested) ||
+        !forms.TryGetValue(requested, out var destination) || destination.Startup != 0 ||
+        destination.From is { } from && !from.Contains(Form)) return motor;
+    if (target is null || (scene.Combat is null) != (target.Combat is null) ||
+        target.Combat is { } combat && target.Size != new System.Numerics.Vector2(combat.Spec.Width, combat.Spec.Height) ||
+        !scene.CanChangeForm(motor, target.Size, false, out _)) return motor;
+    if (destination.Activation is { } ability &&
+        (!CanGrantAbility(ability) || !Resources.TryUse(ability, AbilityAction.Transform))) return motor;
+    unlocked.Add(requested);
+    Selected = requested;
+    return CommitForm(scene, motor, requested, target, destination);
+  }
+
   public void Advance(bool supported) {
     if (AbilitiesEnabled) Resources.Tick(supported);
+    Loadout?.Configure(Form);
+    Loadout?.Advance(supported);
     if (Effect > 0) Effect--;
     if (Cooldown > 0) Cooldown--;
     if (startup > 0) startup--;
@@ -67,15 +85,22 @@ public sealed class CharacterRun {
     flightContinuing = false;
   }
 
+  internal bool CanGrantAbility(string id) =>
+    AbilitiesEnabled && !restrictedAbilities.Contains(id) && Resources.Contains(id);
+
+  internal bool CanGrantForm(string id) => Available && forms.ContainsKey(id) &&
+    !restrictedForms.Contains(id) && !unlocked.Contains(id);
+
   internal bool CanContinue(AbilityAction action) => !PendingReturn &&
     (forms[Form].Actions?.TryGetValue(action, out var id) != true ||
-      AbilitiesEnabled && !restrictedAbilities.Contains(id!) && Resources.Owned(id!));
+      AbilitiesEnabled && !restrictedAbilities.Contains(id!) && (Resources.Owned(id!) || Loadout?.Grants(id!) == true));
 
-  internal bool CanUse(AbilityAction action, bool probe = false, bool continuing = false) {
+  internal bool CanUse(AbilityAction action, bool probe = false, bool continuing = false, string? binding = null) {
     if (PendingReturn) return false;
-    if (forms[Form].Actions?.TryGetValue(action, out string? id) != true) return true;
+    string? id = binding ?? forms[Form].Actions?.GetValueOrDefault(action);
+    if (id is null) return true;
     if (!AbilitiesEnabled || restrictedAbilities.Contains(id!)) return Reject($"Ability '{id}' is restricted here.");
-    bool used = Resources.TryUse(id!, action, continuing && flightContinuing, probe);
+    bool used = Resources.TryUse(id!, action, continuing && flightContinuing, probe, Loadout?.Grants(id!) == true);
     if (action == AbilityAction.Flight && !probe) {
       flightContinuing = used;
       if (!used && continuing && forms[Form].RevertOnDepletion) ForceReturn("flight depleted");
@@ -83,16 +108,19 @@ public sealed class CharacterRun {
     return used;
   }
 
-  internal void Checkpoint() {
+  internal void Checkpoint(string scene) {
     if (AbilitiesEnabled) Resources.Checkpoint();
+    Loadout?.Checkpoint(scene);
   }
 
   public void Death() {
     Resources.Death();
     CancelInput();
     if (!RetainOnDeath || PendingReturn) Form = BaseForm;
+    Loadout?.Configure(Form);
+    Loadout?.Death();
     if (Form == BaseForm) Remaining = 0;
-    returnReason = null;
+    returnReason = downgrade = null;
     Effect = 0;
   }
 
@@ -115,12 +143,15 @@ public sealed class CharacterRun {
     string policy = forms[Form].Damage;
     if (Form == BaseForm || PendingReturn || policy == "normal") return false;
     ForceReturn("form lost on damage");
+    if (forms[Form].Downgrade is { } target && unlocked.Contains(target) && !restrictedForms.Contains(target))
+      downgrade = target;
     return policy == "absorb" && !oneHitOrLethal;
   }
 
   private void ForceReturn(string reason) {
     if (Form == BaseForm) return;
     returnReason = reason;
+    downgrade = null;
     CancelInput();
   }
 
@@ -143,10 +174,11 @@ public sealed class CharacterRun {
 
   public Motor TickForm(SceneInstance scene, Motor motor, Actions pressed, Func<string, FormTarget?> resolve) {
     if (!Available && Form != BaseForm) ForceReturn("forms disabled");
+    if (downgrade is { } lower && (!unlocked.Contains(lower) || restrictedForms.Contains(lower))) downgrade = null;
     if (!Available && !PendingReturn) return motor;
     if (pressed.HasFlag(Actions.NextForm)) SelectNext();
     bool forced = PendingReturn;
-    string? requested = forced ? BaseForm : startupForm;
+    string? requested = forced ? downgrade ?? BaseForm : startupForm;
     if (!forced && pressed.HasFlag(Actions.Transform)) {
       if (startupForm is not null) {
         CancelInput();
@@ -184,10 +216,15 @@ public sealed class CharacterRun {
       return motor;
     }
     if (!forced && destination.Activation is { } purchase) Resources.TryUse(purchase, AbilityAction.Transform);
+    return CommitForm(scene, motor, requested, target, destination);
+  }
+
+  private Motor CommitForm(SceneInstance scene, Motor motor, string requested, FormTarget target, FormPolicy destination) {
     var replacement = scene.ChangeForm(motor, target, destination);
     Form = requested;
+    Loadout?.Configure(Form);
     CancelInput();
-    returnReason = null;
+    returnReason = downgrade = null;
     Denied = null;
     Cooldown = Math.Max(Cooldown, destination.Cooldown + 1);
     Remaining = destination.Duration;
