@@ -21,7 +21,8 @@ Each commission has acceptance tests and a standalone specification. Implement i
    - **6A World structure**: stage selection, branching node/world maps, secret outcomes, completion records, ability gates, stage lifecycle and in-memory progression.
    - **6B Optional RPG progression**: inventory, stats, XP/levels, learnable abilities, equipment management and character recruitment.
 7. **Narrative and persistence** (separately commissioned parts):
-   - **7A Game discovery and persistence**: independent game selection, versioned save slots, safe capture/restore and durable world/character state.
+   - **7A.1 Game discovery and slots**: independent game selection, versioned save-slot infrastructure and static movement proof of concept (original 7A).
+   - **7A.2 Save-point persistence**: authored save points and autosaves, durable adventure state and safe named-anchor reconstruction; supersedes arbitrary-position persistence.
    - **7B NPCs and dialogue**: portraits, conditional conversations, choices and persistent dialogue state.
    - **7C Narrative events and economy**: shops, quests, flags, typed scripts/events and their persistence.
 8. **Procedural adventures**: authored segment assembly, compatible entrances/exits, capability-aware reachability, seeded generation and resolved-layout persistence.
