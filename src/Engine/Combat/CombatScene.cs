@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace KPlat.Engine;
 
-public sealed class CombatScene {
+public sealed partial class CombatScene {
   public PartyRun? Party { get; internal set; }
   public IEnumerable<PartyMember> Allies => Party?.Allies(scene.Definition.Id) ?? [];
   public CombatRules Rules { get; }
@@ -795,17 +795,22 @@ public sealed class CombatScene {
   }
 
   private void UpdateTriggers(Actions pressed) {
-    if (Rules.Checkpoints)
-      foreach (CheckpointSpec checkpoint in course.Checkpoints ?? [])
-        if (Controller.Motor.Collider.Overlaps(checkpoint.Area) && scene.Safe(new(checkpoint.X, checkpoint.Y), Player.Motor.Size)) {
-          if (Checkpoint != checkpoint) {
-            Player.Motor.Character?.Checkpoint(scene.Definition.Id);
-            Controller.Motor.LocalResources?.Checkpoint();
-          }
-          bool activated = Checkpoint != checkpoint;
-          Checkpoint = checkpoint;
-          if (activated || pressed.HasFlag(Actions.Interact)) Party?.Recover(scene);
-        }
+    if (resumeCheckpointOverlaps.Count > 0)
+      foreach (var checkpoint in course.Checkpoints ?? [])
+        if (!Controller.Motor.Collider.Overlaps(checkpoint.Area)) resumeCheckpointOverlaps.Remove(checkpoint.Id);
+    var activeCheckpoint = Rules.Checkpoints ? (course.Checkpoints ?? []).LastOrDefault(point =>
+      !resumeCheckpointOverlaps.Contains(point.Id) && Controller.Motor.Collider.Overlaps(point.Area) &&
+      scene.Safe(new(point.X, point.Y), Player.Motor.Size)) : null;
+    if (activeCheckpoint is not null) {
+      bool activated = Checkpoint != activeCheckpoint;
+      if (activated) {
+        CheckpointActivations++;
+        Player.Motor.Character?.Checkpoint(scene.Definition.Id);
+        Controller.Motor.LocalResources?.Checkpoint();
+      }
+      Checkpoint = activeCheckpoint;
+      if (activated || pressed.HasFlag(Actions.Interact)) Party?.Recover(scene);
+    }
     foreach (PickupSpec pickup in course.Pickups ?? []) {
       bool heals = pickup.Hp > 0 && Player.Hp < Player.MaxHp;
       bool reloads = pickup.Ammo > 0 && Player.Ammo is < 9999;

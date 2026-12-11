@@ -31,7 +31,8 @@ using System.Numerics;
   .. PartyChecks.All,
   .. WorldChecks.All,
   .. RpgChecks.All,
-  .. SaveChecks.All
+  .. SaveChecks.All,
+  .. AdventureSaveChecks.All
 ];
 int failed = 0;
 foreach (var test in checks) {

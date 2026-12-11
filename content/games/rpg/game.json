@@ -2,5 +2,6 @@
   "id": "rpg",
   "title": "RPG Adventure Lab",
   "description": "Recruit companions, level up and learn abilities.",
-  "manifest": "../../rpg-game.json"
+  "manifest": "../../rpg-game.json",
+  "savePolicy": "both"
 }

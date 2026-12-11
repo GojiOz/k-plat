@@ -1,6 +1,6 @@
 namespace KPlat.Engine;
 
-public sealed class RpgInventory(RpgCatalog catalog) {
+public sealed partial class RpgInventory(RpgCatalog catalog) {
   private readonly Dictionary<string, int> counts = new(StringComparer.Ordinal);
   public int UsedSlots => counts.Count;
   public int? Slots => catalog.Slots;

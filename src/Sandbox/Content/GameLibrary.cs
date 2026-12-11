@@ -35,7 +35,7 @@ internal sealed class GameLibrary {
               !ValidText(descriptor.Title, 80) || !ValidText(descriptor.Description, 320) ||
               descriptor.Author is { } author && !ValidText(author, 80) ||
               descriptor.Version is { } version && !ValidText(version, 64) ||
-              descriptor.SavePolicy is not ("none" or "manual"))
+              descriptor.SavePolicy is not ("none" or "manual" or "savePoints" or "autosaves" or "both"))
             throw new InvalidDataException("Invalid descriptor folder, display metadata or save policy.");
           string manifest = ContentPath.Resolve(Root, file, descriptor.Manifest);
           string? cover = descriptor.Cover is { } art ? ContentPath.Resolve(Root, file, art) : null;
@@ -44,6 +44,7 @@ internal sealed class GameLibrary {
           _ = new DesktopInput(content.InputPath);
           if (descriptor.SavePolicy == "manual" && !content.SupportsMovementSave())
             throw new InvalidDataException("Manual slots currently require a single static movement scene.");
+          content.ValidateSavePolicy(descriptor.SavePolicy);
           games.Add(new(descriptor, manifest, cover));
         } catch (Exception error) when (error is IOException or InvalidDataException or InvalidOperationException or
             ArgumentException or UnauthorizedAccessException or System.Text.Json.JsonException or NullReferenceException) {

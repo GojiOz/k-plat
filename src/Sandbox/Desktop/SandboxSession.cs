@@ -92,11 +92,15 @@ internal sealed partial class SandboxSession {
   private float? zoom;
   private int selection;
 
-  public SandboxSession(SandboxContent content) {
+  public SandboxSession(SandboxContent content, string savePolicy = "none") : this(content, savePolicy, false) { }
+
+  private SandboxSession(SandboxContent content, string savePolicy, bool restoring) {
     this.content = content;
+    SavePolicy = savePolicy;
     travel = new(content.Rules.Travel);
     sceneIds = content.Scenes.Keys.ToArray();
     sceneId = content.Manifest.Entry;
+    if (restoring) return;
     if (content.Characters is { } catalog) {
       SelectingCharacter = catalog.Roster is not null && !content.PartyEnabled;
       StartCharacter(catalog.Protagonist);
@@ -116,6 +120,7 @@ internal sealed partial class SandboxSession {
         float x = (mouse.X - fit.X) * TrackingCamera.Width / fit.Width;
         float y = (mouse.Y - fit.Y) * TrackingCamera.Height / fit.Height;
         SelectWorldPointer(x, y);
+        EvaluateSaveTick(null, false);
         return;
       }
     }
@@ -130,6 +135,13 @@ internal sealed partial class SandboxSession {
     gameplay.Sample(held & gameplayActions, taps & gameplayActions);
     commands.Sample(held & ~gameplayActions, taps & ~gameplayActions);
     Actions pressed = commands.Consume().Pressed;
+    if (pressed.HasFlag(Actions.Reset)) {
+      runTicks = 0;
+      savedRooms.Clear();
+      overlapSaves.Clear();
+      SaveStatus = null;
+      LastSaveLocation = null;
+    }
     if (hasFocus != focused) {
       focused = hasFocus;
       gameplay.SuppressHeld();
@@ -162,7 +174,10 @@ internal sealed partial class SandboxSession {
         return;
       }
       pressed &= ~(Actions.Scene | Actions.Profile);
-      if (AdvanceWorld(pressed)) return;
+      if (AdvanceWorld(pressed)) {
+        EvaluateSaveTick(null, false);
+        return;
+      }
     }
 
     if (content.Characters is { } catalog) {
@@ -227,6 +242,11 @@ internal sealed partial class SandboxSession {
     clock.Advance(elapsed, () => {
       if (respawn || transitioned) return;
       var snapshot = gameplay.ConsumeEdges();
+      var manual = ManualPoint;
+      if (manual is not null && (snapshot.Pressed & (Actions.Interact | Actions.Context)) != 0) {
+        snapshot = (snapshot.Held, snapshot.Pressed & ~(Actions.Interact | Actions.Context), snapshot.Released);
+      } else manual = null;
+      autoEvent = null;
       if (Character is { } run && !movementRespawnPending && !Actor.Beyond(Scene.Definition.Bounds) &&
           Scene.Combat is not ({ Freeze: > 0 } or { GameOver: true } or { RespawnPending: true })) {
         int memberStep = (snapshot.Pressed.HasFlag(Actions.NextMember) ? 1 : 0) -
@@ -267,6 +287,7 @@ internal sealed partial class SandboxSession {
       var tuning = Character is { PendingReturn: true } returning
         ? content.FormRules(sceneId, returning.BaseForm).Movement : Rules.Movement;
       var previousScene = Scene;
+      long checkpoints = previousScene.Combat?.CheckpointActivations ?? 0;
       var previousSeat = Scene.Vehicles?.Occupied;
       var outcome = travel.Tick(Scene, Actor, tuning, snapshot.Held, snapshot.Pressed,
         snapshot.Released, (snap, tick) => {
@@ -279,6 +300,7 @@ internal sealed partial class SandboxSession {
         Rules = Effective();
         gameplay.SuppressHeld();
       }
+      if (outcome.Active) runTicks++;
       if (outcome.Active && Scene == previousScene) ActiveSeconds += FixedStep.Seconds;
       else if (Scene.Combat?.GameOver != true) gameplay.SuppressHeld();
       if (outcome.Died) {
@@ -292,8 +314,14 @@ internal sealed partial class SandboxSession {
       if (outcome.Arrival is { } arrival) {
         ApplyArrival(arrival);
         World?.Visit(sceneId, entryId);
+        QueueAuto("entry", entryId);
         transitioned = true;
       }
+      if (!outcome.Active || outcome.Died) return;
+      if (Scene == previousScene && Scene.Combat is { Checkpoint: { } checkpoint } combat &&
+          combat.CheckpointActivations != checkpoints) QueueAuto("checkpoint", checkpoint.Id);
+      EvaluateSaveTick(manual, !transitioned);
+      if (manual is not null && PendingManualSave is not null) transitioned = true;
     });
     if (transitioned) { clock.Reset(); return; }
     if (Scene.Combat?.GameOver == true) HandleGameOver();
@@ -399,16 +427,20 @@ internal sealed partial class SandboxSession {
 
   private void BindMember(SceneInstance scene, Motor motor, CharacterRun run, FormTarget? target) {
     ApplyMemberRules(scene.Definition.Id, run);
-    scene.BindCharacter(motor, run, target?.Physical);
+    scene.BindCharacter(motor, run, target?.Physical, applyRewards: !restoringSave);
     if (run.Rpg is not null && scene.Combat is null) travel.ClampDormantHp(target?.EffectiveHp(run));
   }
 
-  private void StartCharacter(string id) {
+  private void CreateIdentities(string id) {
     var rpg = content.Rpg is { Available: true } catalog ? new RpgRun(catalog) : null;
     RpgOpen = false;
     solo = content.PartyEnabled ? null : content.CreateCharacter(id, rpg: rpg);
     partyClaims = content.PartyEnabled ? new() : null;
     Party = travel.Party = partyClaims is null ? null : content.CreateParty(partyClaims, BindMember, rpg);
+  }
+
+  private void StartCharacter(string id) {
+    CreateIdentities(id);
     sceneId = content.Manifest.Entry;
     travel.Reset();
     sceneCache.Clear();
@@ -539,6 +571,7 @@ internal sealed partial class SandboxSession {
       room = new(definition) { TravelEnabled = travel.Enabled(definition) };
       if (player is not null)
         room.EnableCombat(content.Catalog!, content.CombatRules[id], content.Enemies[id], player);
+      if (savedRooms.TryGetValue(id, out var saved)) room.RestoreSave(saved, content.Enemies.GetValueOrDefault(id) ?? []);
     }
     if (target is not null) return new(room, target.Size, target.Traversal, target.Combat, target.Physical, rebuild);
     Vector2 size = player is null ? (profileIndex % 2 == 0 ? new(44, 104) : new(52, 110)) :
@@ -551,9 +584,11 @@ internal sealed partial class SandboxSession {
 
   private void ApplyArrival(TravelArrival arrival) {
     if (Character is not null) movementCache.Remove(sceneId);
+    overlapScene = null;
     Scene = arrival.Scene;
     sceneId = Scene.Definition.Id;
     pendingRebuild.Remove(sceneId);
+    savedRooms.Remove(sceneId);
     entryId = arrival.Entry;
     movementActor = arrival.Actor;
     sceneCache[sceneId] = Scene;

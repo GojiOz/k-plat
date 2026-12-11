@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace KPlat.Engine;
 
-public sealed class PartyRun(IReadOnlyList<PartyMember> members, PartyMember leader, string defeat,
+public sealed partial class PartyRun(IReadOnlyList<PartyMember> members, PartyMember leader, string defeat,
   Func<string, string, FormTarget?> resolve, Func<string, PartyRules> rules,
   Action<SceneInstance, Motor, CharacterRun, FormTarget?> bind, int maxSize = 8) {
   public IReadOnlyList<PartyMember> Members { get; } = members;

@@ -10,7 +10,7 @@
   "tilewidth": 64,
   "tileheight": 64,
   "nextlayerid": 4,
-  "nextobjectid": 5,
+  "nextobjectid": 7,
   "tilesets": [
     {
       "firstgid": 1,
@@ -749,6 +749,58 @@
               "name": "activation",
               "type": "string",
               "value": "interact"
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "name": "survey-resume",
+          "type": "Entry",
+          "x": 560,
+          "y": 768,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "survey-resume"
+            },
+            {
+              "name": "entry",
+              "type": "string",
+              "value": "survey-resume"
+            }
+          ],
+          "point": true
+        },
+        {
+          "id": 6,
+          "name": "survey-post",
+          "type": "SavePoint",
+          "x": 520,
+          "y": 616,
+          "width": 80,
+          "height": 152,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "survey-post"
+            },
+            {
+              "name": "entry",
+              "type": "string",
+              "value": "survey-resume"
+            },
+            {
+              "name": "label",
+              "type": "string",
+              "value": "Survey Post"
             }
           ]
         }

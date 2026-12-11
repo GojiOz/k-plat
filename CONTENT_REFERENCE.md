@@ -15,7 +15,7 @@ Add `content/games/<id>/game.json` and point it to a manifest. For example, `con
 | `author` | string | Optional display text, 1–80 characters. |
 | `version` | string | Optional display text, 1–64 characters. |
 | `cover` | string | Optional relative PNG path. |
-| `savePolicy` | string | Defaults to `none`. `manual` is available for a single static movement scene. |
+| `savePolicy` | string | Defaults to `none`. Use `savePoints`, `autosaves` or `both` for authored schema-2 writes. `manual` supports reading compatible static movement schema-1 slots. |
 
 Display text must be nonblank and excludes control characters. Individual descriptor errors are reported to the terminal during discovery. Duplicate IDs and case-colliding game directories are excluded from selection.
 
@@ -771,3 +771,7 @@ A party member's optional `candidate` bool defaults to false. The fixed leader s
 World conditions add `level`, `experience`, `currency` (no `id`, use `minimum`), `rank` and `item` (ID plus `minimum`), and `learned` (learn ID). Scope defaults to `controlled`, with `any` checking eligible recruited members. Absent or suppressed systems return false for their positive checks. Existing `not` negates that result. The existing `member` condition requires actual recruited, eligible membership.
 
 XP, ranks, points, learned IDs, inventories, equipment, currency and recruitment live for one run, including retries, travel and ordinary death. Room/stage restrictions suppress use while preserving ownership. F2 creates fresh state. No disk persistence, shops, discard, crafting, respec, dismissal or revive items are provided.
+
+## Authored save points (7A.2)
+
+Use the descriptor policy to activate scene markers. The native scene patch supports optional `saveEntries` and `savePoints` when the scene uses a code-built layout. `saveEntries` maps stable names to feet in world units. `savePoints` is an array of source-neutral records with required `id`, `area`, and `entry` and optional `trigger`, `event`, `condition` and `label`. The Tiled adapter produces the same records. All coordinates are world units. Repeatable pickups use their existing renewal policy. Keyed gates, once/latched objects and non-resetting destroyed blocks derive disk persistence from their existing authored policy. See [SAVE_REFERENCE.md](SAVE_REFERENCE.md#authoring) for exact trigger types, defaults, validation and anchor constraints.

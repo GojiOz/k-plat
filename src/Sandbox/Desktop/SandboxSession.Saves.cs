@@ -24,8 +24,8 @@ internal sealed partial class SandboxSession {
       throw new InvalidOperationException("This game uses runtime systems beyond the supported movement snapshot.");
   }
 
-  public static SandboxSession RestoreMovement(SandboxContent content, MovementSave state) {
-    var candidate = new SandboxSession(content);
+  public static SandboxSession RestoreMovement(SandboxContent content, MovementSave state, string policy = "none") {
+    var candidate = new SandboxSession(content, policy);
     candidate.RequireMovementSave();
     if (state.Scene != candidate.sceneId || state.Entry != candidate.entryId ||
         state.ActiveTicks is < 0 or > 10_000_000_000L)

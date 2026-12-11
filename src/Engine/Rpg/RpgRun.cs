@@ -1,6 +1,6 @@
 namespace KPlat.Engine;
 
-public sealed class RpgRun(RpgCatalog catalog) {
+public sealed partial class RpgRun(RpgCatalog catalog) {
   private readonly RpgInventory shared = new(catalog);
   private readonly HashSet<string> claims = new(StringComparer.Ordinal);
   private readonly Dictionary<string, CharacterRun> equipment = new(StringComparer.Ordinal);

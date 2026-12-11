@@ -55,7 +55,7 @@ internal static class SaveChecks {
     using var temp = new TemporaryDirectory();
     new SaveStore(temp.Path, Content, "movement", "test").Write(1, Snapshot(state), false);
     var read = new SaveStore(temp.Path, Content, "movement", "test").Read(1);
-    var restored = SandboxSession.RestoreMovement(content, read.Movement);
+    var restored = SandboxSession.RestoreMovement(content, read.Movement!);
     Require(restored.CaptureMovement() == state);
 
     Reject(() => SandboxSession.RestoreMovement(content, state with { Profile = "missing" }));
@@ -79,7 +79,7 @@ internal static class SaveChecks {
     using var temp = new TemporaryDirectory();
     var store = new SaveStore(temp.Path, Content, "movement", "test");
     var first = Snapshot(new("course", "default", "precise", 20, new(192, 1536, 1, "runway", 0), 960, 1200));
-    var second = first with { Movement = first.Movement with { ActiveTicks = 30 } };
+    var second = first with { Movement = first.Movement! with { ActiveTicks = 30 } };
     store.Write(1, first, false);
     Reject(() => store.Write(1, second, false));
     Require(store.Read(1) == first);

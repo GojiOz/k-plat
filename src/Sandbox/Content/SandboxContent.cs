@@ -142,7 +142,17 @@ internal sealed partial class SandboxContent {
           HasExoticArt |= traversal.Resolve(true, profile: profile.Traversal, placement: patch.TraversalPlayer,
             height: 104)?.UsesExoticTraversal == true;
         var vehicleSpawns = ResolveVehicles(id, scenePath, patch, map, layout, combatRules, traversal, vehicleCatalog);
-        SceneDefinition definition = new(layout.Id, layout.Bounds, layout.Geometry, layout.Entry, course, environment, physical, traversal, layout.Markers, patch.Rules?.Travel, vehicleSpawns,
+        var markers = layout.Markers;
+        if (patch.SavePoints is not null || patch.SaveEntries is not null) {
+          CombatValidation.Require(map is null, $"{id}: place save points in the Tiled map.");
+          markers ??= new("default", new Dictionary<string, System.Numerics.Vector2> { ["default"] = layout.Entry },
+            [], new Dictionary<string, Box>());
+          var entries = new Dictionary<string, System.Numerics.Vector2>(markers.Entries, StringComparer.Ordinal);
+          foreach (var (name, entry) in patch.SaveEntries ?? [])
+            CombatValidation.Require(name != "default" && entries.TryAdd(name, entry.Vector), $"{id}/{name}: duplicate or reserved entry.");
+          markers = markers with { Entries = entries, SavePoints = patch.SavePoints ?? markers.SavePoints };
+        }
+        SceneDefinition definition = new(layout.Id, layout.Bounds, layout.Geometry, layout.Entry, course, environment, physical, traversal, markers, patch.Rules?.Travel, vehicleSpawns,
           patch.Rules?.Vehicles?.ShowHud ?? Rules.Vehicles?.ShowHud ?? true, vehicleCatalog.Keys.ToHashSet(StringComparer.Ordinal));
         if (map is not null) {
           ValidateMapIds(definition, map);
@@ -201,6 +211,7 @@ internal sealed partial class SandboxContent {
     LoadRpg(path);
     LoadParty(path);
     LoadWorld(path);
+    ValidateSavePolicy("none");
     foreach (var scene in Definitions.Values.Where(_ => Manifest.Characters is null)) {
       foreach (var exit in scene.Markers?.Exits ?? [])
         CombatValidation.Require(Profiles.Any(p => Eligible(scene.Id, p) && Eligible(exit.Scene, p)),

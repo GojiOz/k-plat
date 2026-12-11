@@ -97,8 +97,27 @@
               "currency": 8
             }
           }
+        },
+        "archive": {
+          "name": "Hidden archive recovered",
+          "kind": "secret",
+          "destination": "hub",
+          "node": "station",
+          "entry": "lift",
+          "grant": {
+            "flags": {
+              "archive-opened": true
+            },
+            "rpg": {
+              "experience": 10,
+              "currency": 4
+            }
+          }
         }
       }
     }
-  }
+  },
+  "flags": [
+    "archive-opened"
+  ]
 }

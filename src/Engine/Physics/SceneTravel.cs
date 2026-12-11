@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace KPlat.Engine;
 
-public sealed class SceneTravel(TravelRules? game = null) {
+public sealed partial class SceneTravel(TravelRules? game = null) {
   public PartyRun? Party { get; set; }
   public Func<SceneInstance, Motor, SceneExit, string?>? ExitGate { get; set; }
   public Action<SceneInstance, Motor, WorldMarker>? Progression { get; set; }

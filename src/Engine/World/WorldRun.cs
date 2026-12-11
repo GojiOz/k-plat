@@ -1,6 +1,6 @@
 namespace KPlat.Engine;
 
-public sealed class WorldRun(WorldCatalog catalog, LoadoutClaims? sharedClaims = null) {
+public sealed partial class WorldRun(WorldCatalog catalog, LoadoutClaims? sharedClaims = null) {
   public WorldCatalog Catalog { get; } = catalog;
   public string Node { get; private set; } = catalog.Start;
   public string StageId => Catalog.Nodes[Node].Stage;

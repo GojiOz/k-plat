@@ -89,6 +89,7 @@ internal sealed partial class SandboxSession {
     long score = WorldScore;
     int deaths = WorldDeaths;
     string region = world.Catalog.Nodes[world.Node].Region;
+    string stage = world.StageId;
     WorldError = null;
     if ((!world.Claimed($"outcome:{world.StageId}/{id}") || outcome.RepeatReward) &&
         !world.CanGrant(outcome.Grant, Actor, Party, Scene)) {
@@ -110,6 +111,10 @@ internal sealed partial class SandboxSession {
     else if (outcome.Results) WorldModeChange("results");
     else if (resultRegion is not null) OpenWorld(resultRegion);
     else WorldModeChange("play");
+    if (!failure) {
+      if (arrival is not null) QueueAuto("entry", entryId);
+      QueueAuto("outcome", $"{stage}/{id}");
+    }
   }
 
   private string? GateExit(SceneInstance room, Motor actor, SceneExit exit) =>
@@ -215,7 +220,7 @@ internal sealed partial class SandboxSession {
     }
   }
 
-  private void ResetWorld() {
+  private void ResetWorld(bool restoring = false) {
     pendingRebuild.Clear();
     mapTrail.Clear();
     resultRegion = failurePending = WorldError = WorldRegionId = SelectedNode = null;
@@ -231,7 +236,7 @@ internal sealed partial class SandboxSession {
       WorldActive(room.Definition.Id) &&
       (marker.Kind != "StageOutcome" || World!.InAttempt) &&
       (marker.Kind != "Progression" || !World!.Claimed(Placement(room, marker)));
-    if (World is null) return;
+    if (World is null || restoring) return;
     var boot = World.Stage;
     if (WorldActive(sceneId) && (boot.Entry != "default" && boot.Entry != entryId || boot.RefillLives.HasValue ||
         boot.RefillHp.HasValue || boot.RefillAmmo.HasValue || boot.RefillAbilities)) {
@@ -263,6 +268,8 @@ internal sealed partial class SandboxSession {
     failurePending = resultRegion = null;
     CommitNode(id, arrival);
     WorldModeChange("play");
+    QueueAuto("entry", entryId);
+
   }
 
   private bool WorldActive(string scene) => World is { } world && content.WorldEnabled(scene, world.Stage);
