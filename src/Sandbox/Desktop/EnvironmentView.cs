@@ -13,12 +13,15 @@ internal sealed class EnvironmentView : IDisposable {
   public EnvironmentView(string art, IEnumerable<string> ids, DesktopInput input) {
     help = input.Help(Actions.Interact, Actions.Context);
     grab = input.Help(Actions.Grab, Actions.Context, Actions.Interact);
-    foreach (string id in ids) {
-      var texture = LoadTexture(Path.Combine(art, id + ".png"));
-      if (texture.Id == 0 || texture.Width != EnvironmentArtwork.Size * EnvironmentArtwork.Frames ||
-          texture.Height != EnvironmentArtwork.Size) throw new InvalidDataException($"Invalid texture {id}.");
-      SetTextureFilter(texture, TextureFilter.Point);
-      textures.Add(id, texture);
+    try {
+      foreach (string id in ids) {
+        var texture = SandboxView.LoadArt(art, id + ".png", EnvironmentArtwork.Size * EnvironmentArtwork.Frames,
+          EnvironmentArtwork.Size);
+        textures.Add(id, texture);
+      }
+    } catch {
+      Dispose();
+      throw;
     }
   }
 

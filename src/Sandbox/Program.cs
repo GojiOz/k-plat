@@ -8,6 +8,8 @@ try {
     "KPlat", "saves");
   string? game = null;
   string? legacy = null;
+  bool workbench = false;
+  string? contentRoot = null;
   bool validate = false;
   bool validateAll = false;
   HashSet<string> options = new(StringComparer.Ordinal);
@@ -17,30 +19,45 @@ try {
     switch (option) {
       case "--game":
       case "--save-root":
+      case "--content-root":
         if (++i == args.Length || args[i].StartsWith("--", StringComparison.Ordinal))
           throw new InvalidDataException($"Missing value for '{option}'.");
         if (option == "--game") game = args[i];
+        else if (option == "--content-root") contentRoot = Path.GetFullPath(args[i]);
         else saveRoot = Path.GetFullPath(args[i]);
         break;
+      case "--workbench": workbench = true; break;
       case "--validate-content": validate = true; break;
       case "--validate-all": validateAll = true; break;
       default:
-        string? file = option switch {
-          "--sandbox" => "game.json",
-          "--characters" => "character-game.json",
-          "--loadout" => "loadout-game.json",
-          "--vehicles" => "vehicle-game.json",
-          "--party" => "party-game.json",
-          "--party-reserve" => "party-reserve-game.json",
-          "--world" => "world-game.json",
-          "--rpg" => "rpg-game.json",
-          _ => null
-        };
+        string? file = LegacyGames.Files.GetValueOrDefault(option);
         if (file is null || legacy is not null) throw new InvalidDataException($"Unexpected option '{option}'.");
         legacy = file;
         break;
     }
   }
+  if (contentRoot is not null && !workbench)
+    throw new InvalidDataException("--content-root requires --workbench.");
+  if (workbench) {
+    if (legacy is not null || validate || validateAll || options.Contains("--save-root"))
+      throw new InvalidDataException("--workbench accepts only --game ID and --content-root PATH.");
+    OpenWindow();
+    try {
+      bool launcherRequested;
+      using (var desktop = new WorkbenchDesktop(contentRoot ?? root, game)) {
+        desktop.Run();
+        launcherRequested = desktop.OpenNormalLauncher;
+      }
+      if (launcherRequested) {
+        using var normal = new GameLauncher(new GameLibrary(root), saveRoot);
+        normal.Run(null);
+      }
+    } finally {
+      CloseWindow();
+    }
+    return 0;
+  }
+
   if (game is not null && legacy is not null || validateAll && (validate || legacy is not null || game is not null))
     throw new InvalidDataException("Use --validate-all alone or choose a single game for --validate-content.");
 

@@ -20,6 +20,7 @@ internal sealed partial class SandboxSession {
   }
 
   private void RequireMovementSave() {
+    if (IsWorkbench) throw new InvalidOperationException("Saving is disabled in test runs.");
     if (!content.SupportsMovementSave())
       throw new InvalidOperationException("This game uses runtime systems beyond the supported movement snapshot.");
   }

@@ -843,3 +843,7 @@ Ordinary materials and consumables can be bought or sold. Key items cannot be of
 ## Scripted events
 
 The optional manifest `events` path identifies an external event catalog. Game and scene rules accept `events.enabled` and `events.showFeedback`. A native scene patch can carry an `events` array of triggers. Tiled gameplay layers use `EventTrigger` rectangles. The shared condition `eventCompleted` tests a sequence ID. The [event reference](EVENT_REFERENCE.md) specifies the action vocabulary, defaults, ranges, scene bindings and examples.
+
+## Workbench inspection
+
+The workbench uses the existing authoring schemas. Its content records show loaded fields, normalized map/placement data, relevant catalog references and source paths. The tuning pane edits the existing movement and camera session overrides. The optional movement clipboard patch uses the same movement field names and ranges documented above. See [WORKBENCH_REFERENCE.md](WORKBENCH_REFERENCE.md) for startup, fresh runs and reload.

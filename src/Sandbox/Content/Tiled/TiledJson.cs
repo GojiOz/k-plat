@@ -55,8 +55,12 @@ internal sealed class TiledJson(JsonElement value, string context) {
   public static (int Width, int Height) Png(string path) {
     Span<byte> header = stackalloc byte[24];
     using var stream = File.OpenRead(path);
-    if (!Path.GetExtension(path).Equals(".png", StringComparison.OrdinalIgnoreCase) ||
-        stream.ReadAtLeast(header, header.Length, false) != header.Length ||
+    int length = stream.ReadAtLeast(header, header.Length, false);
+    return Png(path, header[..length]);
+  }
+
+  internal static (int Width, int Height) Png(string path, ReadOnlySpan<byte> header) {
+    if (!Path.GetExtension(path).Equals(".png", StringComparison.OrdinalIgnoreCase) || header.Length < 24 ||
         !header[..8].SequenceEqual(new byte[] {137, 80, 78, 71, 13, 10, 26, 10}) ||
         BinaryPrimitives.ReadInt32BigEndian(header[8..]) != 13 || !header[12..16].SequenceEqual("IHDR"u8))
       throw new InvalidDataException($"{path}: expected an atlas or image-layer PNG.");

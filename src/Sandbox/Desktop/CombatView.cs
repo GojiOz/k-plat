@@ -19,10 +19,8 @@ internal sealed class CombatView : IDisposable {
     bindings = input.Help(Actions.Primary, Actions.Secondary, Actions.Special);
     try {
       foreach (var (id, sprite) in sprites) {
-        Texture2D texture = LoadTexture(Path.Combine(root, id + ".png"));
-        if (texture.Id == 0) throw new InvalidDataException($"Could not decode combat artwork {id}.");
+        Texture2D texture = SandboxView.LoadArt(root, id + ".png", sprite.Width * sprite.Frames, sprite.Height);
         art.Add(id, (sprite, texture));
-        SetTextureFilter(texture, TextureFilter.Point);
       }
     } catch {
       Dispose();

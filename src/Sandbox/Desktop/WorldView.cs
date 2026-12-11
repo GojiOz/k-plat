@@ -16,7 +16,7 @@ internal sealed class WorldView : IDisposable {
   private void Art(string? path, Rectangle destination) {
     if (path is null) return;
     if (!textures.TryGetValue(path, out var texture)) {
-      texture = LoadTexture(path);
+      texture = WorkbenchImages.Load(path);
       SetTextureFilter(texture, TextureFilter.Point);
       textures.Add(path, texture);
     }

@@ -24,7 +24,7 @@ public sealed partial class EnvironmentScene {
     byId = Objects.ToDictionary(o => o.Definition.Placement.Id, StringComparer.Ordinal);
   }
 
-  internal int CountKey(string key) => keys.GetValueOrDefault(key);
+  public int CountKey(string key) => keys.GetValueOrDefault(key);
 
   internal EnvironmentMemory Remember() => new(new(keys, StringComparer.Ordinal),
     Objects.Where(o => o.Definition.Spec.Kind == "key" && o.Spent).Select(o => o.Definition.Placement.Id).ToHashSet(),

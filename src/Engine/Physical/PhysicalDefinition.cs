@@ -7,6 +7,7 @@ public sealed class PhysicalDefinition {
   public string Source { get; }
   public PhysicalSettings Player { get; }
   public IReadOnlyList<PhysicalProp> Props { get; }
+  public IEnumerable<string> PropIds => catalog.Keys;
   private readonly IReadOnlyDictionary<string, PhysicalSpec> catalog;
   private readonly bool combat;
   private readonly PhysicalRulesPatch? game;
@@ -44,19 +45,7 @@ public sealed class PhysicalDefinition {
     Props = Array.AsReadOnly(placements.OrderBy(p => p.Id, StringComparer.Ordinal).Select(p => {
       CombatValidation.Id(p.Id);
       CombatValidation.Require(ids.Add(p.Id), $"{p.Id}: duplicate physical placement.");
-      CombatValidation.Require(catalog.TryGetValue(p.Prop, out PhysicalSpec? spec), $"{p.Id}: unknown prop {p.Prop}.");
-      var settings = PhysicalSettings.Resolve(game?.Props, scene?.Props, spec!.Rules, p.Rules);
-      var rule = settings.Values;
-      CombatValidation.Require(!Enabled || rule.Enabled != true || combat || rule.ThrowDamage == 0 && spec.FallDamage == 0,
-        $"{p.Id}: damaging throws and falls require combat.");
-      CombatValidation.Require(!spec.Rooted || rule.Lift == true && rule.Push == false && rule.Pull == false,
-        $"{p.Id}: rooted props require lift and cannot push or pull.");
-      CombatValidation.Require(spec.Surface != "oneWay" || rule.Push == false && rule.Pull == false,
-        $"{p.Id}: one-way prop bodies cannot be pushed or pulled.");
-      CombatValidation.Require(rule.BlocksPlatforms == true || spec.Surface == "oneWay",
-        $"{p.Id}: solid props must block moving geometry.");
-      CombatValidation.Require(rule.SelfDamage == 0 || spec.Hp.HasValue, $"{p.Id}: self damage requires HP.");
-      return new PhysicalProp(p, spec, settings);
+      return ResolveProp(p);
     }).ToArray());
   }
 
@@ -68,6 +57,22 @@ public sealed class PhysicalDefinition {
   internal bool Accepts(PhysicalProp prop) =>
     catalog.TryGetValue(prop.Placement.Prop, out var spec) && spec == prop.Spec &&
     (combat || prop.Settings.Values.ThrowDamage == 0 && spec.FallDamage == 0);
+
+  internal PhysicalProp ResolveProp(PhysicalPlacement p) {
+    CombatValidation.Require(catalog.TryGetValue(p.Prop, out PhysicalSpec? spec), $"{p.Id}: unknown prop {p.Prop}.");
+    var settings = PhysicalSettings.Resolve(game?.Props, scene?.Props, spec!.Rules, p.Rules);
+    var rule = settings.Values;
+    CombatValidation.Require(!Enabled || rule.Enabled != true || combat || rule.ThrowDamage == 0 && spec.FallDamage == 0,
+      $"{p.Id}: damaging throws and falls require combat.");
+    CombatValidation.Require(!spec.Rooted || rule.Lift == true && rule.Push == false && rule.Pull == false,
+      $"{p.Id}: rooted props require lift and cannot push or pull.");
+    CombatValidation.Require(spec.Surface != "oneWay" || rule.Push == false && rule.Pull == false,
+      $"{p.Id}: one-way prop bodies cannot be pushed or pulled.");
+    CombatValidation.Require(rule.BlocksPlatforms == true || spec.Surface == "oneWay",
+      $"{p.Id}: solid props must block moving geometry.");
+    CombatValidation.Require(rule.SelfDamage == 0 || spec.Hp.HasValue, $"{p.Id}: self damage requires HP.");
+    return new PhysicalProp(p, spec, settings);
+  }
 
   internal void ValidateGeometry(SceneDefinition definition) {
     var initial = new List<Box>();

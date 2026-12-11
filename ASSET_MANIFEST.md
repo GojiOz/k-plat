@@ -196,3 +196,7 @@ Replace an NPC sprite or portrait through its catalog path. Keep alpha around sp
 ### Copperline cutscenes
 
 `errand-station.tmj` and `errand-vault.tmj` reuse the station and vault collision, tilesets and sign art. The event uses the existing Mara sprite and portraits under `content/dialogue/art` and the existing Warden combat art. Captions and fades are drawn at runtime. No new image replacement files or anchors are required.
+
+## Workbench preview and PNG replacement
+
+Use **Art** in the workbench to inspect the loaded PNG and its source frame, pose, facing, anchor and scale. Tiled previews report source rectangles, GIDs, margin, spacing and offset. Replace PNGs in the source tree or a complete temporary content copy at the existing paths. Preserve the declared dimensions, sheet ordering and anchors or update the owning metadata together with the image. Use **Reload** to decode the candidate before replacing the running preview or playtest. See [WORKBENCH_REFERENCE.md](WORKBENCH_REFERENCE.md).

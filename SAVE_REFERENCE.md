@@ -84,3 +84,7 @@ An exclusive per-slot lock covers overwrite validation and the write. A unique s
 ### Scripted event history
 
 Adventure schema 2 optionally stores an `events` object with sorted `completed` sequence IDs, `placements` as `scene/trigger`, and `claims` as `event:sequence/step`. Available event catalogs expect this section. Data is validated against the exact content revision and against the matching shared and RPG claims. Legacy games omit the object. The existing named save anchor reconstructs the scene and leaves the event runner idle. Save requests during an active sequence are refused. Terminal travel can use the existing entry autosave after event completion. See [EVENT_REFERENCE.md](EVENT_REFERENCE.md).
+
+## Workbench test runs
+
+`--workbench` starts an isolated test run with saving disabled. Ordinary slots and revisions are never opened in this mode. The inspector shows authored save markers. Choosing **Exit to normal launcher** ends the test and opens the regular launcher at its usual storage location. See [WORKBENCH_REFERENCE.md](WORKBENCH_REFERENCE.md).

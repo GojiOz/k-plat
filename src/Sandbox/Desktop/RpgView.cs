@@ -50,7 +50,7 @@ internal sealed class RpgView : IDisposable {
 
   private Texture2D Icon(string path) {
     if (icons.TryGetValue(path, out var icon)) return icon;
-    icon = LoadTexture(path);
+    icon = WorkbenchImages.Load(path);
     SetTextureFilter(icon, TextureFilter.Point);
     icons.Add(path, icon);
     return icon;

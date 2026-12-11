@@ -1,6 +1,9 @@
 namespace KPlat.Sandbox;
 
 internal static class ContentPath {
+  [ThreadStatic]
+  internal static HashSet<string>? ReferencedImages;
+
   public static string Resolve(string root, string owner, string path) {
     if (path is null) throw new InvalidDataException($"{owner}: missing relative content path.");
     string portable = path.Replace('\\', '/');
@@ -24,6 +27,8 @@ internal static class ContentPath {
       if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
         throw new InvalidDataException($"{owner}: symbolic link in content path '{path}'.");
     }
+    if (Path.GetExtension(resolved).Equals(".png", StringComparison.OrdinalIgnoreCase))
+      ReferencedImages?.Add(resolved);
     return resolved;
   }
 }

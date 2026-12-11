@@ -64,7 +64,7 @@ internal sealed partial class SandboxContent {
           Characters!.Characters.Values.All(c => c.StartingEquipment?.Contains(item.Equipment) != true) &&
           Loadout.Pickups?.Values.All(p => p.Equipment != item.Equipment) != false : item.Equipment is null),
         $"Invalid RPG item '{id}'.");
-      if (item.Icon is { } icon) TiledJson.Png(Resolve(path, icon));
+      if (item.Icon is { } icon) TiledJson.Png(RpgArt(icon)!);
     }
     foreach (var (id, definition) in learn) {
       Id(id);

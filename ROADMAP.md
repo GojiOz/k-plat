@@ -27,6 +27,6 @@ Each commission has acceptance tests and a standalone specification. Implement i
    - **7C.1 Quests and shops**: quest state, objectives, journal, checked economic transactions and persistence.
    - **7C.2 Scripted events**: typed event sequences, cutscenes, coordinated narrative/world changes and persistence.
 8. **Procedural adventures (deferred by owner)**: authored segment assembly, compatible entrances/exits, capability-aware reachability, seeded generation and resolved-layout persistence. Not required for the initial framework; prioritize hand-crafted levels. May be recommissioned later.
-9. **Development workbench (next; final initial milestone)**: isolated playtest, sprite/animation preview, browser, validation, reload, spawning, step/freeze, tuning and inspect effective rules/source.
+9. **Development workbench (final initial milestone)**: isolated playtest, sprite/animation preview, browser, validation, reload, spawning, step/freeze, tuning and inspect effective rules/source.
 
-All later specifications must retain optional subsystem design and actual content reference updates. Roadmap scope is planned, not implemented.
+All later specifications must retain optional subsystem design and actual content reference updates. See the individual milestones and content references for implemented scope.
